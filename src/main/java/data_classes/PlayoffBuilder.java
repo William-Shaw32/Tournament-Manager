@@ -59,7 +59,7 @@ public class PlayoffBuilder
                 games.add(game);
                 nextSlots.add(new Game.Slot(game));
             }
-            String name = "Knockout " + knockout;
+            String name = "Knockout Round " + knockout;
             if(complete)
             {
                 if(slots.size() == 8) name = "Quarterfinals";

@@ -1,49 +1,48 @@
 package controllers;
 
-// Custom imports
-import data_classes.Player;
-import data_classes.Game;
-import data_classes.Schedule;
-import data_classes.ScheduleBuilder;
-import utilities.MainControllerUtilities;
-import utilities.DragDropUtilities;
-import utilities.DynamicColouringUtilities;
-
 // Java imports
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Optional;
 import java.util.HashMap;
+import java.util.Optional;
+import java.util.Queue;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.Queue;
 
-// Javafx imports
-import javafx.fxml.FXML;
-import javafx.geometry.Insets;
-import javafx.scene.control.Spinner;
-import javafx.scene.control.Pagination;
-import javafx.scene.control.Label;
-import javafx.scene.control.ListView;
-import javafx.scene.control.ToggleButton;
-import javafx.scene.control.Button;
-import javafx.scene.control.TableView;
-import javafx.scene.control.TableColumn;
-import javafx.scene.control.TextField;
-import javafx.scene.control.Alert;
-import javafx.scene.control.ButtonType;
-import javafx.scene.control.ButtonBar;
-import javafx.scene.layout.Background;
-import javafx.scene.layout.StackPane;
-import javafx.scene.layout.VBox;
-import javafx.scene.layout.Region;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.BackgroundFill;
-import javafx.scene.layout.CornerRadii;
+import data_classes.Game;
+// Custom imports
+import data_classes.Player;
+import data_classes.Schedule;
+import data_classes.ScheduleBuilder;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.event.ActionEvent;
+// Javafx imports
+import javafx.fxml.FXML;
+import javafx.geometry.Insets;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListView;
+import javafx.scene.control.Pagination;
+import javafx.scene.control.Spinner;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.layout.Background;
+import javafx.scene.layout.BackgroundFill;
+import javafx.scene.layout.CornerRadii;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
+import utilities.DragDropUtilities;
+import utilities.DynamicColouringUtilities;
+import utilities.MainControllerUtilities;
 
 /**
  * This is the main controller class for the main-view fxml file
@@ -361,11 +360,6 @@ public class MainController
     {  
         if(currentGame == null)
             return;
-        if(currentGame.isPlayoff() && !schedule.playoffsStarted())
-        {
-            loadCurrentGame();
-            return;
-        }
         // Checks player scores
         int player1Score = player1Spinner.getValue();
         int player2Score = player2Spinner.getValue();
@@ -412,14 +406,6 @@ public class MainController
         if(currentGame == null)
         {
             clearScoreboard();
-            return;
-        }
-        if(currentGame.isPlayoff() && !schedule.playoffsStarted())
-        {
-            clearScoreboard();
-            endGameButton.setText("Start Playoffs");
-            endGameButton.setDisable(false);
-            roundsPagination.setCurrentPageIndex(schedule.getRoundIndex(currentGameIndex.get()));
             return;
         }
         loadCurrentGame();
@@ -624,10 +610,7 @@ public class MainController
             currentGame = schedule.getGame(currentGameIndex.get());
             clearScoreboard();
             if(currentGame != null)
-            {
-                endGameButton.setText("Start Playoffs");
-                endGameButton.setDisable(false);
-            }
+                loadCurrentGame();
         }
         refreshSchedule();
     }
@@ -647,7 +630,7 @@ public class MainController
             startEndTournamentButton.setDisable(schedule.isEmpty());
         if(schedule.isEmpty())
         {
-            roundTitleLabel.setText("Round 1");
+            roundTitleLabel.setText("");
             scheduleListView.getItems().clear();
             scheduleListView.setPrefHeight(scheduleListView.getMinHeight());
             return;

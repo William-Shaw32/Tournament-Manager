@@ -242,7 +242,7 @@
                               <!-- Balances the edit button so the round title stays centered over the schedule -->
                               <Region minWidth="28.0" prefWidth="28.0" maxWidth="28.0" />
                               <Region HBox.hgrow="ALWAYS" />
-                              <Label fx:id="roundTitleLabel" alignment="CENTER" minWidth="-Infinity" text="Round 1" textFill="#3eb9f2">
+                              <Label fx:id="roundTitleLabel" alignment="CENTER" minWidth="-Infinity" text="" textFill="#3eb9f2">
                                  <font>
                                     <Font name="Segoe UI Black" size="24.0" />
                                  </font>

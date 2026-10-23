@@ -54,7 +54,7 @@ public class Schedule
         for(int i = 0; i < games.size(); i += numGamesInFullRound)
         {
             ArrayList<Game> roundGames = new ArrayList<>(games.subList(i, Math.min(i + numGamesInFullRound, games.size())));
-            rounds.add(new Round("Round " + (rounds.size() + 1), false, roundGames));
+            rounds.add(new Round("Round Robin " + (rounds.size() + 1), false, roundGames));
         }
     }
 
