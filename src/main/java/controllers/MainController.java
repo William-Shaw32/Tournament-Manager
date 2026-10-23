@@ -124,6 +124,10 @@ public class MainController
             gamesEachSpinner, 
             root,
             generateScheduleButton);
+        // Clears the existing schedule when the number of games each is changed
+        gamesEachSpinner.getEditor().textProperty().addListener(
+            (obs, oldText, newText) -> clearSchedule()
+        );
         // Binds the rouund number label to the rounds paginator
         roundNumLabel.textProperty().bind(
             roundsPagination.currentPageIndexProperty().add(1).asString()
@@ -491,15 +495,9 @@ public class MainController
         clearScoreboard();
         startEndTournamentButton.setText("Start Tournament");
         currentGameIndex.set(0);
-        schedule.clear();
-        scheduleListView.getItems().clear();
-        numGamesRemaining = 0;
-        numGamesRemainingLabel.setText("0");
-        generateScheduleButton.setText("Generate");
+        clearSchedule();
         scheduleConfigHBox.setDisable(false);
         addPlayerButton.setDisable(false);
-        startEndTournamentButton.setDisable(true);
-        roundsPagination.setPageCount(Pagination.INDETERMINATE);
         scoreToWinTextField.setDisable(false);
     }
 
