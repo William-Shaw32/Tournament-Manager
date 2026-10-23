@@ -117,6 +117,7 @@ public class MainController
         endGameButton.setDisable(true);
         player1Spinner.setDisable(true);
         player2Spinner.setDisable(true);
+        roundsPagination.setDisable(true);
         root.setFocusTraversable(true);
         MainControllerUtilities.configurePlayerSpinners(player1Spinner, player2Spinner);
         // Configures the behaviour of the ganes each spinner
@@ -211,10 +212,10 @@ public class MainController
         schedule = sb.build(); 
         numGamesInFullRound.set(schedule.getNumGamesInFullRound());
         displayRound();  
-        MainControllerUtilities.resizeSchedule(scheduleListView, rightVBox, rightTopVBox, roundsPagination, paginationVSpacer);
         numGamesRemaining = (players.size() * numGamesEach) / 2;
         numGamesRemainingLabel.setText(Integer.toString(numGamesRemaining));
         roundsPagination.setPageCount(schedule.getNumRounds());
+        roundsPagination.setDisable(false);
         startEndTournamentButton.setDisable(false);
         if(hideScheduleToggle.isSelected())
         {
@@ -351,7 +352,7 @@ public class MainController
             return;
         schedule.updatePlayerName(player);
         displayRound();
-        if(!tournamentIsActive.get())
+        if(!tournamentIsActive.get() || currentGame == null)
             return;
         if(player == playerA)
             player1ScoreLabel.setText(player.getName());
@@ -425,9 +426,15 @@ public class MainController
      */
     private void displayRound()
     {
+        // Returns if there is no schedule to display
+        if(schedule == null || schedule.isEmpty())
+            return;
         int roundIndex = roundsPagination.getCurrentPageIndex();
         ArrayList<Game> gamesInRound = schedule.getGamesInRound(roundIndex);
         scheduleListView.getItems().setAll(gamesInRound);
+        MainControllerUtilities.resizeSchedule(
+        scheduleListView, rightVBox, rightTopVBox,
+        roundsPagination, paginationVSpacer);
     }
 
      /**
@@ -439,6 +446,9 @@ public class MainController
     {
         schedule.changeGameIndex(oldIndex, newIndex);
         displayRound();
+        // Only updates the scoreboard if the tournament is active
+        if(!tournamentIsActive.get())
+            return;
         if(oldIndex == currentGameIndex.get() || newIndex == currentGameIndex.get())
         {
             currentGame = schedule.getGame(currentGameIndex.get());  
@@ -550,6 +560,7 @@ public class MainController
     */
     private void clearSchedule()
     {
+        roundsPagination.setDisable(true);
         if(schedule != null && !schedule.isEmpty())
         {
             schedule.clear();
