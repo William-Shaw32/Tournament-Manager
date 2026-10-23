@@ -161,7 +161,7 @@ public class Schedule
         if(newIndex < start || newIndex > start + games.size())
             return;
         Game game = games.get(oldIndex - start);
-        if(game.getPlayed() || !game.isReady())
+        if(!game.canReorder())
             return;
         if(newIndex > oldIndex)
             newIndex--;
@@ -206,6 +206,18 @@ public class Schedule
      * @return True once seeds have been assigned
      */
     public boolean playoffsStarted() { return playoffsStarted; }
+
+    /**
+     * Checks whether a playoff bracket has been generated
+     * @return True if the schedule contains elimination rounds
+     */
+    public boolean hasPlayoffs()
+    {
+        for(Round round : rounds)
+            if(round.playoff)
+                return true;
+        return false;
+    }
 
     /**
      * Clears the schedule and assigned seeds

@@ -140,9 +140,9 @@ public class DragDropUtilities
                 if (e.getButton() != MouseButton.PRIMARY) return;
 
 
-                 // Blocks dragging for played or undetermined games
+                 // Blocks dragging for played games
                 T item = cell.getItem();
-                if (item instanceof Game g && (g.getPlayed() || !g.isReady()))
+                if (item instanceof Game g && !g.canReorder())
                     return;
 
                 Dragboard db = cell.startDragAndDrop(TransferMode.MOVE);
@@ -162,9 +162,9 @@ public class DragDropUtilities
                 if (!db.hasContent(DRAG_INDEX)) return;
                 if (cell.isEmpty()) return;
 
-                // Blocks using played or undetermined games as drop targets
+                // Blocks using played games as drop targets
                 T target = cell.getItem();
-                if (target instanceof Game g && (g.getPlayed() || !g.isReady()))
+                if (target instanceof Game g && !g.canReorder())
                     return;
 
                 e.acceptTransferModes(TransferMode.MOVE);

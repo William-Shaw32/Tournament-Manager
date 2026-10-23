@@ -65,8 +65,9 @@ public class MainController
     @FXML private VBox rightCenterVBox;
     @FXML private Region paginationVSpacer;
     @FXML private ToggleButton hideScheduleToggle;
-    @FXML private HBox roundsHBox;
+    @FXML private StackPane roundsStackPane;
     @FXML private ToggleButton editScheduleToggle;
+    @FXML private Button viewBracketButton;
     @FXML private Button generateScheduleButton;
     @FXML private Button startEndTournamentButton;
     @FXML private Label numGamesRemainingLabel;
@@ -123,6 +124,8 @@ public class MainController
         player1Spinner.setDisable(true);
         player2Spinner.setDisable(true);
         roundsPagination.setDisable(true);
+        editScheduleToggle.setDisable(true);
+        viewBracketButton.setDisable(true);
         generateScheduleButton.setDisable(true);
         root.setFocusTraversable(true);
         MainControllerUtilities.configurePlayerSpinners(player1Spinner, player2Spinner);
@@ -232,12 +235,12 @@ public class MainController
         if(hideScheduleToggle.isSelected())
         {
             rightCenterVBox.setVisible(false);
-            roundsHBox.setVisible(false);
+            roundsStackPane.setVisible(false);
         }
         else if(!hideScheduleToggle.isSelected())
         {   
             rightCenterVBox.setVisible(true);
-            roundsHBox.setVisible(true);
+            roundsStackPane.setVisible(true);
         }
     }
 
@@ -673,8 +676,12 @@ public class MainController
         player1Spinner.setDisable(!playing);
         player2Spinner.setDisable(!playing);
         scoreToWinTextField.setDisable(active && currentGame == null);
-        editScheduleToggle.setDisable(editingBracket);
-        dragDropEnabled.set(!editingBracket && editScheduleToggle.isSelected());
+        // Clears reorder mode and its highlight when no schedule remains
+        if(schedule.isEmpty())
+            editScheduleToggle.setSelected(false);
+        editScheduleToggle.setDisable(editingBracket || schedule.isEmpty());
+        viewBracketButton.setDisable(!schedule.hasPlayoffs());
+        dragDropEnabled.set(!editScheduleToggle.isDisabled() && editScheduleToggle.isSelected());
         playersTableView.setEditable(!editingBracket);
         if(active)
         {

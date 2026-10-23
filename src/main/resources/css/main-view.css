@@ -276,7 +276,8 @@
     -fx-background-color: #243847;
 }
 
-.icon-toggle .edit-icon 
+.icon-toggle .edit-icon,
+.icon-toggle .bracket-icon
 {
     -fx-fill: white;
 }

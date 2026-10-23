@@ -136,6 +136,15 @@ public class Game
     public boolean isReady() { return getPlayerA() != null && getPlayerB() != null; }
 
     /**
+     * Checks whether a game can be reordered, including games with undetermined players
+     * @return True if the game has not been played
+     */
+    public boolean canReorder()
+    {
+        return !played;
+    }
+
+    /**
      * Getter for played
      * @return True if the game has already been played
      */
