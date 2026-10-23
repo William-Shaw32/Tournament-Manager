@@ -19,6 +19,19 @@
     -fx-font-family: "Segoe UI Black";
 }
 
+/* Keeps the schedule configuration spinners easy to read and interact with */
+.schedule-spinner .text-field
+{
+    -fx-font-size: 22px;
+    -fx-font-family: "Segoe UI Black";
+}
+
+.schedule-spinner .increment-arrow-button,
+.schedule-spinner .decrement-arrow-button
+{
+    -fx-padding: 7px 12px;
+}
+
 .spinner .increment-arrow-button,
 .spinner .decrement-arrow-button 
 {

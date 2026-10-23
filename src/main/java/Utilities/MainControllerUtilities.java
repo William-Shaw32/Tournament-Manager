@@ -78,12 +78,47 @@ public class MainControllerUtilities
     }
 
     /**
+     * This function configures the behaviour of the players advancing spinner
+     * It accepts non-negative integers and starts at 0
+     * @param playersAdvancingSpinner The players advancing spinner UI element
+     */
+    public static void configurePlayersAdvancingSpinner(Spinner<Integer> playersAdvancingSpinner)
+    {
+        playersAdvancingSpinner.setValueFactory(
+            new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 0, 0, 1)
+        );
+        playersAdvancingSpinner.setEditable(false);
+        playersAdvancingSpinner.setDisable(true);
+        playersAdvancingSpinner.getEditor().clear();
+    }
+
+    /**
+     * This function updates the players advancing spinner when players are added or removed
+     * It limits the value to the number of players and leaves the spinner empty if fewer than 2 players remain
+     * @param playersAdvancingSpinner The players advancing spinner UI element
+     * @param numPlayers The number of players in the tournament
+     */
+    public static void updatePlayersAdvancingSpinner(Spinner<Integer> playersAdvancingSpinner, int numPlayers)
+    {
+        SpinnerValueFactory.IntegerSpinnerValueFactory vf =
+            (SpinnerValueFactory.IntegerSpinnerValueFactory) playersAdvancingSpinner.getValueFactory();
+        playersAdvancingSpinner.setDisable(numPlayers < 2);
+        vf.setMax(numPlayers);
+        if(numPlayers < 2)
+        {
+            vf.setValue(0);
+            playersAdvancingSpinner.getEditor().clear();
+            return;
+        }
+        playersAdvancingSpinner.getEditor().setText(String.valueOf(vf.getValue()));
+    }
+
+    /**
      * This function configures the behaviour of the games each spinner
      * @param gamesEachSpinner       The games each spinner UI element
-     * @param root                   The root stackpane UI element
      * @param generateScheduleButton The generate schedule button
      */
-    public static void configureGamesEachSpinner(Spinner<Integer> gamesEachSpinner, StackPane root, Button generateScheduleButton)
+    public static void configureGamesEachSpinner(Spinner<Integer> gamesEachSpinner, Button generateScheduleButton)
     {
         SpinnerValueFactory.IntegerSpinnerValueFactory vf =
                 new SpinnerValueFactory.IntegerSpinnerValueFactory(
@@ -91,15 +126,10 @@ public class MainControllerUtilities
                 );
 
         gamesEachSpinner.setValueFactory(vf);
-        gamesEachSpinner.setEditable(true);
+        gamesEachSpinner.setEditable(false);
         gamesEachSpinner.getEditor().clear();
         gamesEachSpinner.setDisable(true);
         generateScheduleButton.setDisable(true);
-        
-        TextFormatter<String> formatter = new TextFormatter<>(change ->
-                change.getControlNewText().matches("\\d*") ? change : null
-        );
-        gamesEachSpinner.getEditor().setTextFormatter(formatter);
         
         gamesEachSpinner.getEditor().textProperty().addListener((obs, oldText, newText) -> {
             generateScheduleButton.setText("Generate");
@@ -109,41 +139,6 @@ public class MainControllerUtilities
                 generateScheduleButton.setDisable(false);
         });
 
-        gamesEachSpinner.getEditor().setOnAction(e -> {
-            commitSpinner(gamesEachSpinner, generateScheduleButton);
-            root.requestFocus();
-        });
-
-        gamesEachSpinner.getEditor().focusedProperty().addListener((obs, was, is) -> {
-            if (!is) {
-                commitSpinner(gamesEachSpinner, generateScheduleButton);
-            }
-        });
-
-        root.setFocusTraversable(true);
-        root.addEventFilter(MouseEvent.MOUSE_PRESSED, e -> 
-        {
-            Node n = (Node) e.getTarget();
-            while (n != null) 
-            {
-                if (n == gamesEachSpinner)
-                    return;
-            n = n.getParent();
-            }
-        root.requestFocus();
-        });
-    }
-    
-    /**
-     * Helper function to commit the current value to the spinner
-     * @param gamesEachSpinner The games each spinner UI element
-     * @param generateScheduleButton The generate schedule button
-     */
-    private static void commitSpinner(Spinner<Integer> gamesEachSpinner, Button generateScheduleButton)
-    {
-        gamesEachSpinner.increment(0);
-        gamesEachSpinner.getEditor().setText(
-                String.valueOf(gamesEachSpinner.getValue()));
     }
 
     /**

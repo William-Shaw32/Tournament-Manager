@@ -55,6 +55,7 @@ public class MainController
     // UI objects
     @FXML private StackPane root;
     @FXML private Spinner<Integer> gamesEachSpinner;
+    @FXML private Spinner<Integer> playersAdvancingSpinner;
     @FXML private Pagination roundsPagination;
     @FXML private Label roundNumLabel;
     @FXML private ListView<Game> scheduleListView;
@@ -68,7 +69,7 @@ public class MainController
     @FXML private Button generateScheduleButton;
     @FXML private Button startEndTournamentButton;
     @FXML private Label numGamesRemainingLabel;
-    @FXML private HBox scheduleConfigHBox;
+    @FXML private VBox scheduleConfigVBox;
     @FXML private Button addPlayerButton;
     @FXML private TableView<Player> playersTableView;
     @FXML private TableColumn<Player, String> nameColumn;
@@ -120,10 +121,11 @@ public class MainController
         roundsPagination.setDisable(true);
         root.setFocusTraversable(true);
         MainControllerUtilities.configurePlayerSpinners(player1Spinner, player2Spinner);
+        // Configures the behaviour of the players advancing spinner
+        MainControllerUtilities.configurePlayersAdvancingSpinner(playersAdvancingSpinner);
         // Configures the behaviour of the ganes each spinner
         MainControllerUtilities.configureGamesEachSpinner( 
-            gamesEachSpinner, 
-            root,
+            gamesEachSpinner,
             generateScheduleButton);
         // Clears the existing schedule when the number of games each is changed
         gamesEachSpinner.getEditor().textProperty().addListener(
@@ -301,6 +303,7 @@ public class MainController
         }
         Player newPlayer = new Player(name, colour);
         players.add(newPlayer);
+        MainControllerUtilities.updatePlayersAdvancingSpinner(playersAdvancingSpinner, players.size());
         playersTableView.getItems().add(newPlayer); 
         MainControllerUtilities.resizePlayersTable(playersTableView, rightVBox, rightTopVBox); 
         clearSchedule();
@@ -323,6 +326,7 @@ public class MainController
     private void removePlayer(ActionEvent e)
     {
         players.remove(selectedPlayer);
+        MainControllerUtilities.updatePlayersAdvancingSpinner(playersAdvancingSpinner, players.size());
         cachedColours.offer(selectedPlayer.getColour());
         playersTableView.getItems().setAll(players);
         MainControllerUtilities.resizePlayersTable(playersTableView, rightVBox, rightTopVBox);
@@ -463,7 +467,7 @@ public class MainController
     {
         tournamentIsActive.set(true);
         startEndTournamentButton.setText("End Tournament");
-        scheduleConfigHBox.setDisable(true);
+        scheduleConfigVBox.setDisable(true);
         addPlayerButton.setDisable(true);
         endGameButton.setDisable(false);
         player1Spinner.setDisable(false);
@@ -512,7 +516,7 @@ public class MainController
         startEndTournamentButton.setText("Start Tournament");
         currentGameIndex.set(0);
         clearSchedule();
-        scheduleConfigHBox.setDisable(false);
+        scheduleConfigVBox.setDisable(false);
         addPlayerButton.setDisable(false);
         scoreToWinTextField.setDisable(false);
     }
