@@ -533,6 +533,9 @@ public class MainController
         player2ScoreLabel.setBackground(b2);
         player1Spinner.getValueFactory().setValue(0);
         player2Spinner.getValueFactory().setValue(0);
+        // Displays the round containing the current game
+        int roundIndex = currentGameIndex.get() / numGamesInFullRound.get();
+        roundsPagination.setCurrentPageIndex(roundIndex);
     }
 
     /**
