@@ -338,7 +338,7 @@ public class MainController
 
     /**
      * This function is called when the user commits a name to the name column in the players table
-     * It updates their name in the table and cascades to update their name in the schedule as well
+     * It updates their name in the table and cascades to update their name in the schedule and scoreboard as well
      * @param e The event that triggered the handler
      */
     @FXML
@@ -351,6 +351,12 @@ public class MainController
             return;
         schedule.updatePlayerName(player);
         displayRound();
+        if(!tournamentIsActive.get())
+            return;
+        if(player == playerA)
+            player1ScoreLabel.setText(player.getName());
+        else if(player == playerB)
+            player2ScoreLabel.setText(player.getName());
     }
 
 
