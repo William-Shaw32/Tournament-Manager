@@ -294,7 +294,6 @@ public class MainController
             colour = DynamicColouringUtilities.generateNextColour(numColoursGenerated);
             numColoursGenerated++;
         }
-        numColoursGenerated++;
         Player newPlayer = new Player(name, colour);
         players.add(newPlayer);
         playersTableView.getItems().add(newPlayer); 
