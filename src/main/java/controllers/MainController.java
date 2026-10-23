@@ -298,6 +298,7 @@ public class MainController
         players.add(newPlayer);
         playersTableView.getItems().add(newPlayer); 
         MainControllerUtilities.resizePlayersTable(playersTableView, rightVBox, rightTopVBox); 
+        clearSchedule();
         if(players.size() >= 2)
         {
             gamesEachSpinner.getValueFactory().setValue(players.size()-1);
@@ -322,16 +323,7 @@ public class MainController
         MainControllerUtilities.resizePlayersTable(playersTableView, rightVBox, rightTopVBox);
         gamesEachSpinner.getValueFactory().setValue(players.size()-1);
         gamesEachSpinner.getEditor().setText(String.valueOf(players.size()-1));
-        if(schedule != null && !schedule.isEmpty())
-        {
-            schedule.clear();
-            scheduleListView.getItems().clear();
-            generateScheduleButton.setText("Generate");
-            numGamesRemaining = 0;
-            numGamesRemainingLabel.setText(Integer.toString(numGamesRemaining));
-            roundsPagination.setPageCount(Pagination.INDETERMINATE);
-            startEndTournamentButton.setDisable(true);
-        } 
+        clearSchedule();
         if(players.size() < 2)
         {
             gamesEachSpinner.setDisable(true);
@@ -548,5 +540,23 @@ public class MainController
         scoreToWinTextField.setDisable(true);
     }
 
+    /**
+    * This function clears the existing schedule when a player is added or removed
+    * It resets the schedule display and disables starting the tournament until a new schedule is generated
+    */
+    private void clearSchedule()
+    {
+        if(schedule != null && !schedule.isEmpty())
+        {
+            schedule.clear();
+            scheduleListView.getItems().clear();
+            generateScheduleButton.setText("Generate");
+            numGamesRemaining = 0;
+            numGamesRemainingLabel.setText("0");
+            roundsPagination.setPageCount(Pagination.INDETERMINATE);
+            startEndTournamentButton.setDisable(true);
+            scheduleListView.setPrefHeight(Region.USE_COMPUTED_SIZE);
+        }
+    }
       
 }
