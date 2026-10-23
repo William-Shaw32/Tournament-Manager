@@ -59,6 +59,15 @@ public class Game
         }
 
         /**
+         * Gets the earlier game feeding this bracket position
+         * @return The source game, or null for a seeded position
+         */
+        public Game getSourceGame()
+        {
+            return source;
+        }
+
+        /**
          * Gets the name or placeholder displayed for this position
          * @return A player name, ordinal seed, or TBD
          */
@@ -122,6 +131,33 @@ public class Game
      * @return Player B, or null if undetermined
      */
     public Player getPlayerB() { return slotB == null ? playerB : slotB.getPlayer(); }
+
+    /**
+     * Gets the first bracket position
+     * @return The slot containing a seed or an earlier game's winner
+     */
+    public Slot getSlotA()
+    {
+        return slotA;
+    }
+
+    /**
+     * Gets the second bracket position
+     * @return The slot containing a seed or an earlier game's winner
+     */
+    public Slot getSlotB()
+    {
+        return slotB;
+    }
+
+    /**
+     * Gets the recorded winner without storing individual game scores
+     * @return The winner, or null if the game has not finished
+     */
+    public Player getWinner()
+    {
+        return winner;
+    }
 
     /**
      * Checks whether this is a playoff game

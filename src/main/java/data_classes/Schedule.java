@@ -36,6 +36,24 @@ public class Schedule
             this.playoff = playoff;
             this.games = games;
         }
+
+        /**
+         * Gets the round title for the bracket viewer
+         * @return The round title
+         */
+        public String getName()
+        {
+            return name;
+        }
+
+        /**
+         * Gets a copy of the games without exposing their mutable play order
+         * @return The games belonging to this round
+         */
+        public ArrayList<Game> getGames()
+        {
+            return new ArrayList<>(games);
+        }
     }
 
     /**
@@ -217,6 +235,32 @@ public class Schedule
             if(round.playoff)
                 return true;
         return false;
+    }
+
+    /**
+     * Gets only elimination rounds for the read-only bracket viewer
+     * @return Playoff rounds from the opening round through the final
+     */
+    public ArrayList<Round> getPlayoffRounds()
+    {
+        ArrayList<Round> playoffRounds = new ArrayList<>();
+        for(Round round : rounds)
+            if(round.playoff)
+                playoffRounds.add(round);
+        return playoffRounds;
+    }
+
+    /**
+     * Gets the qualifying count from the generated bracket rather than pending spinner edits
+     * @return The number of playoff players, or 0 if no bracket exists
+     */
+    public int getPlayoffPlayerCount()
+    {
+        int games = 0;
+        for(Round round : rounds)
+            if(round.playoff)
+                games += round.games.size();
+        return games == 0 ? 0 : games + 1;
     }
 
     /**

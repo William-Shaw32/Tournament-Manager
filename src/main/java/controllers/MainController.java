@@ -1,6 +1,7 @@
 package controllers;
 
 // Java imports
+import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -20,7 +21,11 @@ import javafx.css.PseudoClass;
 import javafx.event.ActionEvent;
 // Javafx imports
 import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
 import javafx.geometry.Insets;
+import javafx.geometry.Rectangle2D;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
@@ -33,6 +38,7 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.Background;
 import javafx.scene.layout.BackgroundFill;
 import javafx.scene.layout.CornerRadii;
@@ -41,6 +47,8 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
+import javafx.stage.Screen;
+import javafx.stage.Stage;
 import utilities.DragDropUtilities;
 import utilities.DynamicColouringUtilities;
 import utilities.MainControllerUtilities;
@@ -96,6 +104,8 @@ public class MainController
     private Game currentGame;
     private Player playerA;
     private Player playerB;
+    private Stage bracketStage;
+    private BracketController bracketController;
 
     // Primatives
     private AtomicBoolean dragDropEnabled = new AtomicBoolean(false);
@@ -126,6 +136,7 @@ public class MainController
         roundsPagination.setDisable(true);
         editScheduleToggle.setDisable(true);
         viewBracketButton.setDisable(true);
+        viewBracketButton.setTooltip(new Tooltip("View Bracket"));
         generateScheduleButton.setDisable(true);
         root.setFocusTraversable(true);
         MainControllerUtilities.configurePlayerSpinners(player1Spinner, player2Spinner);
@@ -192,6 +203,55 @@ public class MainController
     // ===========================================================================================================================================
     // Event Handlers (Called through fxml)
     // ===========================================================================================================================================
+
+    /**
+     * This function opens the read-only bracket window or brings the existing window to the front
+     * @param e The action-event that triggered the handler
+     */
+    @FXML
+    private void viewBracket(ActionEvent e)
+    {
+        int numAdvancing = schedule.getPlayoffPlayerCount();
+        if(numAdvancing < 2 || numAdvancing > BracketController.MAX_PLAYERS)
+            return;
+        if(bracketStage == null)
+        {
+            try
+            {
+                FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/bracket-view.fxml"));
+                Parent bracketRoot = loader.load();
+                bracketController = loader.getController();
+                Stage owner = (Stage)root.getScene().getWindow();
+                Stage window = new Stage();
+                window.initOwner(owner);
+                window.setTitle("Tournament Bracket");
+                window.getIcons().addAll(owner.getIcons());
+                window.setScene(new Scene(bracketRoot));
+                window.setMinWidth(560);
+                window.setMinHeight(400);
+                Rectangle2D screen = Screen.getScreensForRectangle(owner.getX(), owner.getY(),
+                    owner.getWidth(), owner.getHeight()).get(0).getVisualBounds();
+                int capacity = Integer.highestOneBit(numAdvancing - 1) * 2;
+                int numRounds = Integer.numberOfTrailingZeros(capacity);
+                window.setWidth(Math.min(screen.getWidth() * 0.92, Math.max(760, numRounds * 240 + 80)));
+                window.setHeight(Math.min(screen.getHeight() * 0.92, Math.max(500, capacity / 2 * 82 + 130)));
+                window.setX(screen.getMinX() + (screen.getWidth() - window.getWidth()) / 2);
+                window.setY(screen.getMinY() + (screen.getHeight() - window.getHeight()) / 2);
+                bracketStage = window;
+            }
+            catch(IOException exception)
+            {
+                MainControllerUtilities.createBasicAlert(Alert.AlertType.ERROR, "Bracket View",
+                    "Unable to open bracket", exception.getMessage()).showAndWait();
+                return;
+            }
+        }
+        refreshBracketView();
+        bracketStage.show();
+        bracketStage.toFront();
+        bracketStage.requestFocus();
+    }
+
 
     /**
      * This function generates a schedule when the user clicks the generate schedule button
@@ -354,6 +414,7 @@ public class MainController
         Player player = e.getRowValue();
         player.setName(e.getNewValue());
         playersTableView.refresh();
+        refreshBracketView();
         if(schedule == null || schedule.isEmpty())
             return;
         displayRound();
@@ -680,7 +741,11 @@ public class MainController
         if(schedule.isEmpty())
             editScheduleToggle.setSelected(false);
         editScheduleToggle.setDisable(editingBracket || schedule.isEmpty());
-        viewBracketButton.setDisable(!schedule.hasPlayoffs());
+        int playoffPlayers = schedule.getPlayoffPlayerCount();
+        viewBracketButton.setDisable(playoffPlayers < 2 || playoffPlayers > BracketController.MAX_PLAYERS);
+        viewBracketButton.getTooltip().setText(playoffPlayers > BracketController.MAX_PLAYERS ?
+            "Bracket view supports up to " + BracketController.MAX_PLAYERS + " advancing players" : "View Bracket");
+        refreshBracketView();
         dragDropEnabled.set(!editScheduleToggle.isDisabled() && editScheduleToggle.isSelected());
         playersTableView.setEditable(!editingBracket);
         if(active)
@@ -716,6 +781,16 @@ public class MainController
             return;
         }
         displayRound();
+    }
+
+    /**
+     * This function keeps an existing bracket window synchronized with schedule and player changes
+     */
+    private void refreshBracketView()
+    {
+        if(bracketController == null)
+            return;
+        bracketController.refreshBracket(schedule, currentGame);
     }
       
 }

@@ -1,0 +1,109 @@
+/* This is the css file for the read-only bracket window */
+/* It is loaded after main-view.css to share the application's visual style */
+
+.bracket-root,
+.bracket-scroll,
+.bracket-scroll > .viewport,
+.bracket-diagram
+{
+    -fx-background-color: #1b1f23;
+}
+
+.bracket-scroll
+{
+    -fx-padding: 0;
+    -fx-background-insets: 0;
+    -fx-border-width: 0;
+}
+
+/* Small windows scroll rather than compressing names or overlapping matches */
+.bracket-scroll .scroll-bar,
+.bracket-scroll .scroll-bar .track,
+.bracket-scroll .corner
+{
+    -fx-background-color: #1b1f23;
+}
+
+.bracket-scroll .scroll-bar .thumb
+{
+    -fx-background-color: #496071;
+    -fx-background-radius: 5;
+}
+
+.bracket-scroll .scroll-bar .increment-button,
+.bracket-scroll .scroll-bar .decrement-button
+{
+    -fx-background-color: #243847;
+}
+
+.bracket-scroll .scroll-bar .increment-arrow,
+.bracket-scroll .scroll-bar .decrement-arrow
+{
+    -fx-background-color: #c9a24d;
+}
+
+.bracket-title
+{
+    -fx-font-family: "Segoe UI Black";
+    -fx-font-size: 27px;
+    -fx-text-fill: #3eb9f2;
+}
+
+.bracket-status
+{
+    -fx-font-family: "Segoe UI";
+    -fx-font-size: 14px;
+    -fx-text-fill: #a6bac6;
+}
+
+.bracket-round-title
+{
+    -fx-font-family: "Segoe UI Black";
+    -fx-text-fill: #3eb9f2;
+    -fx-alignment: CENTER;
+}
+
+.bracket-match
+{
+    -fx-background-color: #243847;
+    -fx-background-radius: 7;
+    -fx-border-color: #496071;
+    -fx-border-radius: 7;
+    -fx-border-width: 1;
+    -fx-padding: 2;
+    -fx-spacing: 1;
+}
+
+.bracket-match:current
+{
+    -fx-border-color: #c9a24d;
+    -fx-border-width: 2;
+    -fx-padding: 1;
+}
+
+.bracket-player
+{
+    -fx-font-family: "Segoe UI Black";
+    -fx-text-fill: white;
+    -fx-alignment: CENTER;
+    -fx-padding: 0 7;
+}
+
+.bracket-player .text
+{
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.45), 3, 0.2, 1, 1);
+}
+
+.bracket-player:winner
+{
+    -fx-border-color: #c9a24d;
+    -fx-border-radius: 4;
+    -fx-border-width: 2;
+}
+
+.bracket-connection
+{
+    -fx-stroke: #73909f;
+    -fx-stroke-width: 1.75;
+    -fx-fill: transparent;
+}
