@@ -148,29 +148,18 @@ public class MainControllerUtilities
     /**
      * This function configures the behaviour of the games each spinner
      * @param gamesEachSpinner       The games each spinner UI element
-     * @param generateScheduleButton The generate schedule button
      */
-    public static void configureGamesEachSpinner(Spinner<Integer> gamesEachSpinner, Button generateScheduleButton)
+    public static void configureGamesEachSpinner(Spinner<Integer> gamesEachSpinner)
     {
         SpinnerValueFactory.IntegerSpinnerValueFactory vf =
                 new SpinnerValueFactory.IntegerSpinnerValueFactory(
-                        1, Integer.MAX_VALUE, 0
+                        0, Integer.MAX_VALUE, 0
                 );
 
         gamesEachSpinner.setValueFactory(vf);
         gamesEachSpinner.setEditable(false);
         gamesEachSpinner.getEditor().clear();
         gamesEachSpinner.setDisable(true);
-        generateScheduleButton.setDisable(true);
-        
-        gamesEachSpinner.getEditor().textProperty().addListener((obs, oldText, newText) -> {
-            generateScheduleButton.setText("Generate");
-            if(newText == null || newText.isEmpty())
-                generateScheduleButton.setDisable(true);
-            else
-                generateScheduleButton.setDisable(false);
-        });
-
     }
 
     /**

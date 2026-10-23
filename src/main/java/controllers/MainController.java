@@ -102,6 +102,7 @@ public class MainController
     private ArrayList<Player> seedOrder = new ArrayList<>();
     private HashMap<Player, Player> preliminaryStats = new HashMap<>();
     private boolean updatingPlayers;
+    private boolean editingBracket;
     private BooleanProperty tournamentIsActive = new SimpleBooleanProperty(false);
     private int numGamesRemaining = 0;
     private int numColoursGenerated;
@@ -121,22 +122,22 @@ public class MainController
         player1Spinner.setDisable(true);
         player2Spinner.setDisable(true);
         roundsPagination.setDisable(true);
+        generateScheduleButton.setDisable(true);
         root.setFocusTraversable(true);
         MainControllerUtilities.configurePlayerSpinners(player1Spinner, player2Spinner);
         // Configures the behaviour of the players advancing spinner
         MainControllerUtilities.configurePlayersAdvancingSpinner(playersAdvancingSpinner);
         // Configures the behaviour of the ganes each spinner
-        MainControllerUtilities.configureGamesEachSpinner( 
-            gamesEachSpinner,
-            generateScheduleButton);
+        MainControllerUtilities.configureGamesEachSpinner(gamesEachSpinner);
         // Clears the existing schedule when the number of games each is changed
-        gamesEachSpinner.getEditor().textProperty().addListener(
-            (obs, oldText, newText) -> clearSchedule()
-        );
-        // Rebuilds playoff rounds when the qualifying count changes
+        gamesEachSpinner.valueProperty().addListener((obs, oldValue, newValue) -> {
+            if(!updatingPlayers && !tournamentIsActive.get())
+                clearSchedule();
+        });
+        // Clears setup schedules when the qualifying count changes, leaving live edits pending until confirmation
         playersAdvancingSpinner.valueProperty().addListener((obs, oldValue, newValue) -> {
-            if(!updatingPlayers)
-                rebuildPlayoffs();
+            if(!updatingPlayers && !tournamentIsActive.get())
+                clearSchedule();
         });
         // Creates an event listener for viewing a different round
         roundsPagination.currentPageIndexProperty().addListener(
@@ -190,11 +191,19 @@ public class MainController
 
     /**
      * This function generates a schedule when the user clicks the generate schedule button
+     * During preliminary play it enters bracket editing or confirms the pending bracket changes
      * @param e The action-event that triggered the handler
      */
     @FXML
     private void generateSchedule(ActionEvent e)
     {
+        if(tournamentIsActive.get())
+        {
+            editBracket();
+            return;
+        }
+        if(players.size() < 2)
+            return;
         int numGamesEach = gamesEachSpinner.getValue();
         if(numGamesEach % 2 == 1 && players.size() % 2 == 1)
         {
@@ -204,13 +213,12 @@ public class MainController
                 "If the number of players is odd, then each player must play an even number of games.").showAndWait();
             return;
         }
-        schedule = new ScheduleBuilder(players, numGamesEach).build();
+        schedule = numGamesEach == 0 ? new Schedule() : new ScheduleBuilder(players, numGamesEach).build();
         preliminaryStats.clear();
         schedule.setPlayoffs(playersAdvancingSpinner.getValue());
         currentGameIndex.set(0);
         refreshSchedule();
         roundsPagination.setCurrentPageIndex(0);
-        generateScheduleButton.setText("Regenerate");
     }  
 
     /**
@@ -239,6 +247,8 @@ public class MainController
     @FXML
     private void toggleEditSchedule(ActionEvent e)
     {
+        if(editingBracket)
+            return;
         if(editScheduleToggle.isSelected())
         {
             dragDropEnabled.set(true);
@@ -256,6 +266,8 @@ public class MainController
     @FXML
     private void startEndTournament(ActionEvent e)
     {
+        if(editingBracket)
+            return;
         if(tournamentIsActive.get() == false)
             startTournament();
         else if(tournamentIsActive.get() == true)
@@ -286,10 +298,8 @@ public class MainController
         seedOrder.add(newPlayer);
         updatingPlayers = true;
         MainControllerUtilities.updatePlayersAdvancingSpinner(playersAdvancingSpinner, players.size());
-        updatingPlayers = false;
         playersTableView.getItems().add(newPlayer); 
         MainControllerUtilities.resizePlayersTable(playersTableView, rightVBox, rightTopVBox); 
-        clearSchedule();
         if(players.size() >= 2)
         {
             gamesEachSpinner.getValueFactory().setValue(players.size()-1);
@@ -297,6 +307,8 @@ public class MainController
             gamesEachSpinner.setDisable(false);
             generateScheduleButton.setDisable(false);
         }
+        updatingPlayers = false;
+        clearSchedule();
     }
 
     /**
@@ -312,19 +324,19 @@ public class MainController
         seedOrder.remove(selectedPlayer);
         updatingPlayers = true;
         MainControllerUtilities.updatePlayersAdvancingSpinner(playersAdvancingSpinner, players.size());
-        updatingPlayers = false;
         cachedColours.offer(selectedPlayer.getColour());
         playersTableView.getItems().setAll(players);
         MainControllerUtilities.resizePlayersTable(playersTableView, rightVBox, rightTopVBox);
         gamesEachSpinner.getValueFactory().setValue(players.size()-1);
         gamesEachSpinner.getEditor().setText(String.valueOf(players.size()-1));
-        clearSchedule();
         if(players.size() < 2)
         {
             gamesEachSpinner.setDisable(true);
             generateScheduleButton.setDisable(true);
             gamesEachSpinner.getEditor().clear();
         }
+        updatingPlayers = false;
+        clearSchedule();
     }
 
     /**
@@ -358,7 +370,7 @@ public class MainController
     @FXML
     private void endGame(ActionEvent e)
     {  
-        if(currentGame == null)
+        if(currentGame == null || editingBracket)
             return;
         // Checks player scores
         int player1Score = player1Spinner.getValue();
@@ -406,6 +418,7 @@ public class MainController
         if(currentGame == null)
         {
             clearScoreboard();
+            updateTournamentControls();
             return;
         }
         loadCurrentGame();
@@ -441,6 +454,8 @@ public class MainController
      */
     private void reorderGame(int oldIndex, int newIndex)
     {
+        if(editingBracket)
+            return;
         schedule.changeGameIndex(oldIndex, newIndex);
         displayRound();
         if(!tournamentIsActive.get() || currentGame == null)
@@ -478,6 +493,8 @@ public class MainController
      */
     private void endTournament()
     {
+        if(editingBracket)
+            return;
         if(numGamesRemaining > 0)
         {
             Optional<ButtonType> result = MainControllerUtilities.createDecisionAlert(
@@ -507,6 +524,7 @@ public class MainController
             
         } 
         tournamentIsActive.set(false);
+        editingBracket = false;
         clearScoreboard();
         startEndTournamentButton.setText("Start Tournament");
         currentGameIndex.set(0);
@@ -516,13 +534,7 @@ public class MainController
         updatingPlayers = true;
         playersAdvancingSpinner.getValueFactory().setValue(0);
         updatingPlayers = false;
-        playersAdvancingSpinner.setDisable(players.size() < 2);
         refreshSchedule();
-        gamesEachSpinner.setDisable(players.size() < 2);
-        generateScheduleButton.setDisable(players.size() < 2);
-        generateScheduleButton.setText("Generate");
-        addPlayerButton.setDisable(false);
-        scoreToWinTextField.setDisable(false);
     }
 
     /**
@@ -559,6 +571,7 @@ public class MainController
         scoreToWinTextField.setDisable(false);
         roundsPagination.setCurrentPageIndex(schedule.getRoundIndex(currentGameIndex.get()));
         displayRound();
+        updateTournamentControls();
     }
 
     /**
@@ -582,7 +595,7 @@ public class MainController
     }
 
     /**
-    * This function clears the existing schedule when a player is added or removed
+    * This function clears the existing schedule when setup parameters or players change
     * It resets the schedule display and disables starting the tournament until a new schedule is generated
     */
     private void clearSchedule()
@@ -593,26 +606,63 @@ public class MainController
         preliminaryStats.clear();
         currentGame = null;
         currentGameIndex.set(0);
-        generateScheduleButton.setText("Generate");
-        rebuildPlayoffs();
+        refreshSchedule();
     }
 
     /**
-     * This function rebuilds playoff rounds without changing round robin games or scores
+     * This function pauses play for bracket editing and applies the new bracket on confirmation
      */
-    private void rebuildPlayoffs()
+    private void editBracket()
     {
         if(schedule.playoffsStarted())
             return;
-        schedule.setPlayoffs(players.size() < 2 ? 0 : playersAdvancingSpinner.getValue());
-        if(tournamentIsActive.get() && (currentGame == null || currentGame.isPlayoff()))
+        if(!editingBracket)
+        {
+            editingBracket = true;
+            updateTournamentControls();
+            return;
+        }
+        schedule.setPlayoffs(playersAdvancingSpinner.getValue());
+        editingBracket = false;
+        refreshSchedule();
+        // A completed preliminary stage can begin a newly added bracket immediately
+        if(currentGame == null)
         {
             currentGame = schedule.getGame(currentGameIndex.get());
-            clearScoreboard();
             if(currentGame != null)
                 loadCurrentGame();
         }
-        refreshSchedule();
+        updateTournamentControls();
+    }
+
+    /**
+     * This function keeps setup, bracket editing, and scoring controls consistent with the tournament stage
+     * It pauses interactions during bracket edits without resetting the current game or its scores
+     */
+    private void updateTournamentControls()
+    {
+        boolean active = tournamentIsActive.get();
+        boolean playing = active && currentGame != null && !editingBracket;
+        gamesEachSpinner.setDisable(active || players.size() < 2);
+        playersAdvancingSpinner.setDisable(players.size() < 2 || (active && !editingBracket));
+        addPlayerButton.setDisable(active);
+        startEndTournamentButton.setDisable(editingBracket || (!active && schedule.isEmpty()));
+        endGameButton.setDisable(!playing);
+        player1Spinner.setDisable(!playing);
+        player2Spinner.setDisable(!playing);
+        scoreToWinTextField.setDisable(active && currentGame == null);
+        editScheduleToggle.setDisable(editingBracket);
+        dragDropEnabled.set(!editingBracket && editScheduleToggle.isSelected());
+        playersTableView.setEditable(!editingBracket);
+        if(active)
+        {
+            generateScheduleButton.setText(editingBracket ? "Confirm Edit" : "Edit Bracket");
+            generateScheduleButton.setDisable(schedule.playoffsStarted());
+            return;
+        }
+        generateScheduleButton.setText(schedule.isEmpty() ? "Generate" : "Regenerate");
+        generateScheduleButton.setDisable(players.size() < 2 ||
+            (gamesEachSpinner.getValue() == 0 && playersAdvancingSpinner.getValue() == 0));
     }
 
     /**
@@ -628,6 +678,7 @@ public class MainController
         roundsPagination.setCurrentPageIndex(Math.min(page, Math.max(0, schedule.getNumRounds() - 1)));
         if(!tournamentIsActive.get())
             startEndTournamentButton.setDisable(schedule.isEmpty());
+        updateTournamentControls();
         if(schedule.isEmpty())
         {
             roundTitleLabel.setText("");
