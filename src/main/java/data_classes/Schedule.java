@@ -1,152 +1,243 @@
 package data_classes;
 
 import java.util.ArrayList;
+import java.util.List;
 
 /**
- * This class represents the long term attributes and behaviour of a schedule
- * All creational logic belongs to the schedule builder which constructs schedules
- * There is generally only 1 schedule instance at a time
+ * This class represents a schedule containing rounds of different sizes
+ * Round robin and playoff rounds share the same ordering and navigation
  * @author William Shaw
  */
-public class Schedule 
+public class Schedule
 {
-    private ArrayList<Game> games;   // List of games
-	private int numGamesInFullRound; // The number of games in a full round
-	
-	/**
-	 * Constructor
-	 * Called by the schedule builder once the schedule builder has produced a list of games
-	 * @param games List of games
-	 * @param numGamesInFullRound The number of games in a full round
-	 */
-	public Schedule(ArrayList<Game> games, int numGamesInFullRound)
-	{
-		this.games = games;
-		this.numGamesInFullRound = numGamesInFullRound;
-	}
+    private ArrayList<Round> rounds = new ArrayList<>();
+    private ArrayList<Player> rankings = new ArrayList<>();
+    private int numGamesInFullRound;
+    private boolean playoffsStarted;
 
-	/**
-	 * Returns a game from the list of games by index
-	 * @param index The index of the requested game
-	 * @return The requested game
-	 */
-	public Game getGame(int index)
-	{
-		if(index >= games.size())
-			return null;
-		return games.get(index);
-	}
+    /**
+     * This class holds the games and title belonging to a single round
+     */
+    public static class Round
+    {
+        private String name;
+        private boolean playoff;
+        private ArrayList<Game> games;
 
-	/**
-	 * Gets all games in a given round by round index
-	 * The round could be full or partial
-	 * @param roundIndex The index of the round being requested
-	 * @return A list of games in a single round to be displayed
-	 */
-	public ArrayList<Game> getGamesInRound(int roundIndex)
-	{
-		int startIndex = roundIndex * numGamesInFullRound;
-		if(startIndex >= games.size())
-			return new ArrayList<>();
-		int endIndex = startIndex + numGamesInFullRound;
-		endIndex = Math.min(endIndex, games.size());
-		ArrayList<Game> gamesInRound = new ArrayList<>(games.subList(startIndex, endIndex));
-		return gamesInRound;
-	}
+        /**
+         * Constructor
+         * @param name The round title
+         * @param playoff True for elimination rounds
+         * @param games The games in play order
+         */
+        public Round(String name, boolean playoff, ArrayList<Game> games)
+        {
+            this.name = name;
+            this.playoff = playoff;
+            this.games = games;
+        }
+    }
 
-	/**
-	 * Gets the number of rounds in the schedule
-	 * @return The number of rounds
-	 */
-	public int getNumRounds()
-	{
-		if(games.size() % numGamesInFullRound == 0)
-			return games.size() / numGamesInFullRound;
-		else
-			return (games.size() / numGamesInFullRound) + 1;
-	}
+    /**
+     * Constructor for a schedule without round robin games
+     */
+    public Schedule() {}
 
-	/**
-	 * Getter for the number of games in a full round
-	 * @return The number of games in a full round
-	 */
-	public int getNumGamesInFullRound()
-	{
-		return numGamesInFullRound;
-	}
+    /**
+     * Constructor called by the round robin schedule builder
+     * @param games The generated games
+     * @param numGamesInFullRound The number of games in a complete round robin
+     */
+    public Schedule(ArrayList<Game> games, int numGamesInFullRound)
+    {
+        this.numGamesInFullRound = numGamesInFullRound;
+        for(int i = 0; i < games.size(); i += numGamesInFullRound)
+        {
+            ArrayList<Game> roundGames = new ArrayList<>(games.subList(i, Math.min(i + numGamesInFullRound, games.size())));
+            rounds.add(new Round("Round " + (rounds.size() + 1), false, roundGames));
+        }
+    }
 
-	/**
-	 * Changes the index of a game in the schedule
-	 * Used to reorder the schedule
-	 * @param oldIndex The old index of the game 
-	 * @param newIndex The new index where the game will go
-	 */
-	public void changeGameIndex(int oldIndex, int newIndex)
-	{
-		Game game = games.remove(oldIndex);
-		if(newIndex > oldIndex)
-			newIndex--;
-		games.add(newIndex, game);
-	}	
+    /**
+     * Rebuilds only the playoff rounds while keeping preliminary games intact
+     * @param numAdvancing The number of qualifying players
+     */
+    public void setPlayoffs(int numAdvancing)
+    {
+        if(playoffsStarted)
+            return;
+        rounds.removeIf(round -> round.playoff);
+        rankings.clear();
+        if(numAdvancing < 2)
+            return;
+        rounds.addAll(new PlayoffBuilder(numAdvancing, rankings).build());
+    }
 
-	/**
-	 * Clears the schedule
-	 */
-	public void clear()
-	{
-		games.clear();
-	}
+    /**
+     * Assigns seeds once and locks the bracket when playoffs begin
+     * @param players Players in qualifying order
+     */
+    public void startPlayoffs(List<Player> players)
+    {
+        if(playoffsStarted)
+            return;
+        rankings.addAll(players);
+        playoffsStarted = true;
+    }
 
-	/**
-	 * Checks if the schedule is empty
-	 * @return True if empty, false otherwise
-	 */
-	public boolean isEmpty()
-	{
-		return games.isEmpty();
-	}
+    /**
+     * Gets a game by its index across all rounds
+     * @param index The game index
+     * @return The game, or null when no game exists at that index
+     */
+    public Game getGame(int index)
+    {
+        if(index < 0)
+            return null;
+        for(Round round : rounds)
+        {
+            if(index < round.games.size())
+                return round.games.get(index);
+            index -= round.games.size();
+        }
+        return null;
+    }
 
+    /**
+     * Gets the games displayed on one page
+     * @param roundIndex The round index
+     * @return A copy of the games in that round
+     */
+    public ArrayList<Game> getGamesInRound(int roundIndex)
+    {
+        if(roundIndex < 0 || roundIndex >= rounds.size())
+            return new ArrayList<>();
+        return new ArrayList<>(rounds.get(roundIndex).games);
+    }
 
-	/**
-	 * Updates all occurances of a player's name in the schedule
-	 * @param player The player whose name was changed
-	 */
-	public void updatePlayerName(Player player)
-	{
-		for(int i = 0; i < games.size(); i++)
-		{
-			Player playerA = games.get(i).getPlayerA();
-			Player playerB = games.get(i).getPlayerB();
-			if(player == playerA)
-				playerA.setName(player.getName());
-			else if(player == playerB)
-				playerB.setName(player.getName());
-		}
-	}
+    /**
+     * Gets the first global game index of a round
+     * @param roundIndex The round index
+     * @return The number of games in preceding rounds
+     */
+    public int getRoundStartIndex(int roundIndex)
+    {
+        int start = 0;
+        for(int i = 0; i < roundIndex && i < rounds.size(); i++)
+            start += rounds.get(i).games.size();
+        return start;
+    }
 
-	/**
-	 * Marks a game as played in the schedule by index
-	 * @param index The index of the game to be marked as played
-	 */
-	public void markGamePlayed(int index)
-	{
-		games.get(index).markPlayed();
-	}
-	
-	/**
-	 * Prints the list of games out to a terminal
-	 * Used for testing the schedule builder with terminal testing
-	 */
-	public void printGames()
-	{
-		int roundNumber = 1;
-		System.out.println("Round 1: ");
-		System.out.println(games.get(0));
-		for(int i = 1; i < games.size(); i++)
-		{
-			if(i % numGamesInFullRound == 0)
-				System.out.println("\nRound " + ++roundNumber + ":");
-			System.out.println(games.get(i));
-		}
-	}
+    /**
+     * Finds the round containing a game
+     * @param gameIndex The global game index
+     * @return The round index, or -1 if the game does not exist
+     */
+    public int getRoundIndex(int gameIndex)
+    {
+        if(gameIndex < 0)
+            return -1;
+        for(int i = 0; i < rounds.size(); i++)
+        {
+            if(gameIndex < rounds.get(i).games.size())
+                return i;
+            gameIndex -= rounds.get(i).games.size();
+        }
+        return -1;
+    }
+
+    /**
+     * Changes the play order within a round without changing bracket connections
+     * @param oldIndex The original global index
+     * @param newIndex The insertion index before removal
+     */
+    public void changeGameIndex(int oldIndex, int newIndex)
+    {
+        int roundIndex = getRoundIndex(oldIndex);
+        if(roundIndex < 0)
+            return;
+        int start = getRoundStartIndex(roundIndex);
+        ArrayList<Game> games = rounds.get(roundIndex).games;
+        if(newIndex < start || newIndex > start + games.size())
+            return;
+        Game game = games.get(oldIndex - start);
+        if(game.getPlayed() || !game.isReady())
+            return;
+        if(newIndex > oldIndex)
+            newIndex--;
+        games.remove(oldIndex - start);
+        games.add(newIndex - start, game);
+    }
+
+    /**
+     * Gets the title of a round
+     * @param index The round index
+     * @return The round title
+     */
+    public String getRoundName(int index) { return rounds.get(index).name; }
+
+    /**
+     * Gets the number of rounds
+     * @return The number of rounds
+     */
+    public int getNumRounds() { return rounds.size(); }
+
+    /**
+     * Gets the original round robin size for terminal tools
+     * @return Games in a complete round robin
+     */
+    public int getNumGamesInFullRound() { return numGamesInFullRound; }
+
+    /**
+     * Counts games which have not been played
+     * @return The number of remaining games
+     */
+    public int getNumGamesRemaining()
+    {
+        int remaining = 0;
+        for(Round round : rounds)
+            for(Game game : round.games)
+                if(!game.getPlayed()) remaining++;
+        return remaining;
+    }
+
+    /**
+     * Checks whether playoffs have started
+     * @return True once seeds have been assigned
+     */
+    public boolean playoffsStarted() { return playoffsStarted; }
+
+    /**
+     * Clears the schedule and assigned seeds
+     */
+    public void clear()
+    {
+        rounds.clear();
+        rankings.clear();
+        playoffsStarted = false;
+    }
+
+    /**
+     * Checks whether there are any rounds
+     * @return True if there are no rounds
+     */
+    public boolean isEmpty() { return rounds.isEmpty(); }
+
+    /**
+     * Marks a game as played
+     * @param index The global game index
+     */
+    public void markGamePlayed(int index) { getGame(index).markPlayed(); }
+
+    /**
+     * Prints all rounds for terminal inspection
+     */
+    public void printGames()
+    {
+        for(Round round : rounds)
+        {
+            System.out.println(round.name + ":");
+            for(Game game : round.games) System.out.println(game);
+        }
+    }
 }

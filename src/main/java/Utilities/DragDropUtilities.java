@@ -72,7 +72,7 @@ public class DragDropUtilities
      * @param player2Spinner        The spinner for player B
      * @param roundsPagination      The rounds pagination
      * @param currentGameIndex      The index of the current game (atomic)
-     * @param numGamesInFullRound   The number of games in a full round (atomic)
+     * @param displayedRoundStart   The first game index of the displayed round (atomic)
      */
     public static <T> void configureDragDrop(
         ListView<T> listView,
@@ -83,7 +83,7 @@ public class DragDropUtilities
         Spinner<Integer> player2Spinner, 
         Pagination roundsPagination,
         AtomicInteger currentGameIndex,
-        AtomicInteger numGamesInFullRound
+        AtomicInteger displayedRoundStart
     )
     {
         // Sets the cell factory on the list view
@@ -138,13 +138,14 @@ public class DragDropUtilities
                 if (!dragDropEnabled.get()) return;
                 if (cell.isEmpty()) return;
                 if (e.getButton() != MouseButton.PRIMARY) return;
-                Dragboard db = cell.startDragAndDrop(TransferMode.MOVE);
 
-                 // Blocks dragging for played games
+
+                 // Blocks dragging for played or undetermined games
                 T item = cell.getItem();
-                if (item instanceof Game g && g.getPlayed())
+                if (item instanceof Game g && (g.getPlayed() || !g.isReady()))
                     return;
 
+                Dragboard db = cell.startDragAndDrop(TransferMode.MOVE);
                 ClipboardContent content = new ClipboardContent();
                 content.put(DRAG_INDEX, cell.getIndex());
                 db.setContent(content);
@@ -161,9 +162,9 @@ public class DragDropUtilities
                 if (!db.hasContent(DRAG_INDEX)) return;
                 if (cell.isEmpty()) return;
 
-                // Blocks using played games as drop targets
+                // Blocks using played or undetermined games as drop targets
                 T target = cell.getItem();
-                if (target instanceof Game g && g.getPlayed())
+                if (target instanceof Game g && (g.getPlayed() || !g.isReady()))
                     return;
 
                 e.acceptTransferModes(TransferMode.MOVE);
@@ -208,7 +209,7 @@ public class DragDropUtilities
 
                 // Checks if the current game is being reordered
                 int currentIndex = currentGameIndex.get();
-                int baseIndex = roundsPagination.getCurrentPageIndex() * numGamesInFullRound.get();
+                int baseIndex = displayedRoundStart.get();
                 int oldIndex = baseIndex + dragIndex;
                 int newIndex = baseIndex + dropIndex;
                 // Ignores drops that leave the game in its original position

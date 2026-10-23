@@ -79,13 +79,45 @@ public class MainControllerUtilities
 
     /**
      * This function configures the behaviour of the players advancing spinner
-     * It accepts non-negative integers and starts at 0
+     * It starts at 0 for no playoffs and skips 1 because a playoff needs at least 2 players
      * @param playersAdvancingSpinner The players advancing spinner UI element
      */
     public static void configurePlayersAdvancingSpinner(Spinner<Integer> playersAdvancingSpinner)
     {
         playersAdvancingSpinner.setValueFactory(
             new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 0, 0, 1)
+            {
+                /**
+                 * Increments the qualifying count while skipping 1
+                 * @param steps The number of spinner steps
+                 */
+                @Override
+                public void increment(int steps)
+                {
+                    move(steps);
+                }
+
+                /**
+                 * Decrements the qualifying count while skipping 1
+                 * @param steps The number of spinner steps
+                 */
+                @Override
+                public void decrement(int steps)
+                {
+                    move(-(long)steps);
+                }
+
+                /**
+                 * Moves through 0, 2, 3 and subsequent valid values without exceeding the player count
+                 * @param steps The signed number of spinner steps
+                 */
+                private void move(long steps)
+                {
+                    long position = getValue() == 0 ? 0 : getValue() - 1L;
+                    position = Math.max(0, Math.min(Math.max(0, getMax() - 1L), position + steps));
+                    setValue(position == 0 ? 0 : (int)position + 1);
+                }
+            }
         );
         playersAdvancingSpinner.setEditable(false);
         playersAdvancingSpinner.setDisable(true);
@@ -214,7 +246,10 @@ public class MainControllerUtilities
     public static void configureScheduleListView(ListView<Game> scheduleListView, StackPane root, ToggleButton editScheduleToggle)
     {
         scheduleListView.setFixedCellSize(36);
-        scheduleListView.setMinHeight(0);
+        // Sets the default empty size to the height of 6 games plus the border buffer
+        double defaultHeight = scheduleListView.getFixedCellSize() * 6 + 4;
+        scheduleListView.setMinHeight(defaultHeight);
+        scheduleListView.setPrefHeight(defaultHeight);
         scheduleListView.setMaxHeight(Region.USE_PREF_SIZE);
         VBox.setVgrow(scheduleListView, Priority.NEVER);
         root.sceneProperty().addListener((obs, oldScene, scene) -> {
@@ -292,6 +327,7 @@ public class MainControllerUtilities
 
     /**
      * This function sets the height of the schedule list view based on the content in the schedule list view
+     * It keeps short rounds at least as tall as the default empty schedule
      * @param scheduleListView The schedule list view
      * @param availableHeight The available height to expand into
      */
@@ -300,7 +336,9 @@ public class MainControllerUtilities
         int itemCount = scheduleListView.getItems().size();
         double buffer = 4;
         double contentHeight = scheduleListView.getFixedCellSize() * itemCount + buffer;
-        double cappedHeight = Math.min(contentHeight, availableHeight); 
+        // Keeps short rounds at the configured minimum resting size
+        double defaultHeight = scheduleListView.getMinHeight();
+        double cappedHeight = Math.max(defaultHeight, Math.min(contentHeight, availableHeight));
         scheduleListView.setPrefHeight(cappedHeight);
     } 
 

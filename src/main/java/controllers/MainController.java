@@ -13,6 +13,7 @@ import utilities.DynamicColouringUtilities;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Optional;
+import java.util.HashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.Queue;
@@ -57,7 +58,7 @@ public class MainController
     @FXML private Spinner<Integer> gamesEachSpinner;
     @FXML private Spinner<Integer> playersAdvancingSpinner;
     @FXML private Pagination roundsPagination;
-    @FXML private Label roundNumLabel;
+    @FXML private Label roundTitleLabel;
     @FXML private ListView<Game> scheduleListView;
     @FXML private VBox rightVBox;
     @FXML private VBox rightTopVBox;
@@ -69,7 +70,6 @@ public class MainController
     @FXML private Button generateScheduleButton;
     @FXML private Button startEndTournamentButton;
     @FXML private Label numGamesRemainingLabel;
-    @FXML private VBox scheduleConfigVBox;
     @FXML private Button addPlayerButton;
     @FXML private TableView<Player> playersTableView;
     @FXML private TableColumn<Player, String> nameColumn;
@@ -89,7 +89,7 @@ public class MainController
 
     // Data objects
     private ArrayList<Player> players = new ArrayList<>();
-    private Schedule schedule; 
+    private Schedule schedule = new Schedule();
     private Player selectedPlayer; 
     private Queue<Color> cachedColours = new ArrayDeque<>();
     private Game currentGame;
@@ -99,7 +99,10 @@ public class MainController
     // Primatives
     private AtomicBoolean dragDropEnabled = new AtomicBoolean(false);
     private AtomicInteger currentGameIndex = new AtomicInteger(0);
-    private AtomicInteger numGamesInFullRound = new AtomicInteger(0);
+    private AtomicInteger displayedRoundStart = new AtomicInteger(0);
+    private ArrayList<Player> seedOrder = new ArrayList<>();
+    private HashMap<Player, Player> preliminaryStats = new HashMap<>();
+    private boolean updatingPlayers;
     private BooleanProperty tournamentIsActive = new SimpleBooleanProperty(false);
     private int numGamesRemaining = 0;
     private int numColoursGenerated;
@@ -131,10 +134,11 @@ public class MainController
         gamesEachSpinner.getEditor().textProperty().addListener(
             (obs, oldText, newText) -> clearSchedule()
         );
-        // Binds the rouund number label to the rounds paginator
-        roundNumLabel.textProperty().bind(
-            roundsPagination.currentPageIndexProperty().add(1).asString()
-        );
+        // Rebuilds playoff rounds when the qualifying count changes
+        playersAdvancingSpinner.valueProperty().addListener((obs, oldValue, newValue) -> {
+            if(!updatingPlayers)
+                rebuildPlayoffs();
+        });
         // Creates an event listener for viewing a different round
         roundsPagination.currentPageIndexProperty().addListener(
             (obs, oldIndex, newIndex) -> displayRound()
@@ -147,7 +151,7 @@ public class MainController
             MainControllerUtilities.resizeSchedule(scheduleListView, rightVBox, rightTopVBox, roundsPagination, paginationVSpacer));
         // Makes the schedule list view draggable
         DragDropUtilities.configureDragDrop(scheduleListView, game -> new Label(game.toString()), this::reorderGame, dragDropEnabled, 
-        player1Spinner, player2Spinner, roundsPagination, currentGameIndex, numGamesInFullRound);
+        player1Spinner, player2Spinner, roundsPagination, currentGameIndex, displayedRoundStart);
         MainControllerUtilities.configurePlayersTable(playersTableView, removePlayerButton);
         MainControllerUtilities.configureNameColumn(nameColumn);
         // Configures the dynamic behaviour of the players table view
@@ -195,42 +199,19 @@ public class MainController
         int numGamesEach = gamesEachSpinner.getValue();
         if(numGamesEach % 2 == 1 && players.size() % 2 == 1)
         {
-            if (schedule != null) schedule.clear();
-            scheduleListView.getItems().clear();
-            generateScheduleButton.setText("Generate");
-            numGamesRemaining = 0;
-            numGamesRemainingLabel.setText(Integer.toString(numGamesRemaining));
-            roundsPagination.setPageCount(Pagination.INDETERMINATE);
-            startEndTournamentButton.setDisable(true);
+            clearSchedule();
             MainControllerUtilities.createBasicAlert(
-                Alert.AlertType.WARNING, "Warning", 
-                "Unable to generate schedule", 
-                "If the number of players is odd, then each player must play an even number of games. Please select an even number of games each").showAndWait();
+                Alert.AlertType.WARNING, "Warning", "Unable to generate schedule",
+                "If the number of players is odd, then each player must play an even number of games.").showAndWait();
             return;
         }
-        generateScheduleButton.setText("Regenerate");
+        schedule = new ScheduleBuilder(players, numGamesEach).build();
+        preliminaryStats.clear();
+        schedule.setPlayoffs(playersAdvancingSpinner.getValue());
+        currentGameIndex.set(0);
+        refreshSchedule();
         roundsPagination.setCurrentPageIndex(0);
-        ScheduleBuilder sb = new ScheduleBuilder(players, numGamesEach);
-        schedule = sb.build(); 
-        numGamesInFullRound.set(schedule.getNumGamesInFullRound());
-        displayRound();  
-        numGamesRemaining = (players.size() * numGamesEach) / 2;
-        numGamesRemainingLabel.setText(Integer.toString(numGamesRemaining));
-        roundsPagination.setPageCount(schedule.getNumRounds());
-        roundsPagination.setDisable(false);
-        startEndTournamentButton.setDisable(false);
-        if(hideScheduleToggle.isSelected())
-        {
-            int numGamesTotal = (players.size() * numGamesEach) / 2;
-            int numRounds = schedule.getNumRounds();
-            MainControllerUtilities.createBasicAlert(
-                Alert.AlertType.INFORMATION, "Success", 
-                "Schedule Generated Successfully!", 
-                "Games Each: " + numGamesEach + "\n" + 
-                "Games Total: " + numGamesTotal + "\n" + 
-                "Rounds Needed: " + numRounds + "\n").showAndWait();
-            return;    
-        }
+        generateScheduleButton.setText("Regenerate");
     }  
 
     /**
@@ -303,7 +284,10 @@ public class MainController
         }
         Player newPlayer = new Player(name, colour);
         players.add(newPlayer);
+        seedOrder.add(newPlayer);
+        updatingPlayers = true;
         MainControllerUtilities.updatePlayersAdvancingSpinner(playersAdvancingSpinner, players.size());
+        updatingPlayers = false;
         playersTableView.getItems().add(newPlayer); 
         MainControllerUtilities.resizePlayersTable(playersTableView, rightVBox, rightTopVBox); 
         clearSchedule();
@@ -326,7 +310,10 @@ public class MainController
     private void removePlayer(ActionEvent e)
     {
         players.remove(selectedPlayer);
+        seedOrder.remove(selectedPlayer);
+        updatingPlayers = true;
         MainControllerUtilities.updatePlayersAdvancingSpinner(playersAdvancingSpinner, players.size());
+        updatingPlayers = false;
         cachedColours.offer(selectedPlayer.getColour());
         playersTableView.getItems().setAll(players);
         MainControllerUtilities.resizePlayersTable(playersTableView, rightVBox, rightTopVBox);
@@ -354,9 +341,8 @@ public class MainController
         playersTableView.refresh();
         if(schedule == null || schedule.isEmpty())
             return;
-        schedule.updatePlayerName(player);
         displayRound();
-        if(!tournamentIsActive.get() || currentGame == null)
+        if(!tournamentIsActive.get() || currentGame == null || !currentGame.isReady())
             return;
         if(player == playerA)
             player1ScoreLabel.setText(player.getName());
@@ -373,6 +359,13 @@ public class MainController
     @FXML
     private void endGame(ActionEvent e)
     {  
+        if(currentGame == null)
+            return;
+        if(currentGame.isPlayoff() && !schedule.playoffsStarted())
+        {
+            loadCurrentGame();
+            return;
+        }
         // Checks player scores
         int player1Score = player1Spinner.getValue();
         int player2Score = player2Spinner.getValue();
@@ -405,7 +398,12 @@ public class MainController
         playersTableView.getItems().setAll(players);
         playersTableView.refresh();
 
-        schedule.markGamePlayed(currentGameIndex.get());
+        if(!currentGame.isPlayoff())
+        {
+            preliminaryStats.get(playerA).updateStats(player1Score, player2Score);
+            preliminaryStats.get(playerB).updateStats(player2Score, player1Score);
+        }
+        currentGame.finish(player1Score > player2Score ? playerA : playerB);
         scheduleListView.refresh();
 
         // Pulls next game
@@ -414,6 +412,14 @@ public class MainController
         if(currentGame == null)
         {
             clearScoreboard();
+            return;
+        }
+        if(currentGame.isPlayoff() && !schedule.playoffsStarted())
+        {
+            clearScoreboard();
+            endGameButton.setText("Start Playoffs");
+            endGameButton.setDisable(false);
+            roundsPagination.setCurrentPageIndex(schedule.getRoundIndex(currentGameIndex.get()));
             return;
         }
         loadCurrentGame();
@@ -430,15 +436,16 @@ public class MainController
      */
     private void displayRound()
     {
-        // Returns if there is no schedule to display
-        if(schedule == null || schedule.isEmpty())
+        if(schedule.isEmpty())
             return;
         int roundIndex = roundsPagination.getCurrentPageIndex();
-        ArrayList<Game> gamesInRound = schedule.getGamesInRound(roundIndex);
-        scheduleListView.getItems().setAll(gamesInRound);
+        if(roundIndex >= schedule.getNumRounds())
+            return;
+        roundTitleLabel.setText(schedule.getRoundName(roundIndex));
+        displayedRoundStart.set(schedule.getRoundStartIndex(roundIndex));
+        scheduleListView.getItems().setAll(schedule.getGamesInRound(roundIndex));
         MainControllerUtilities.resizeSchedule(
-        scheduleListView, rightVBox, rightTopVBox,
-        roundsPagination, paginationVSpacer);
+            scheduleListView, rightVBox, rightTopVBox, roundsPagination, paginationVSpacer);
     }
 
      /**
@@ -450,14 +457,13 @@ public class MainController
     {
         schedule.changeGameIndex(oldIndex, newIndex);
         displayRound();
-        // Only updates the scoreboard if the tournament is active
-        if(!tournamentIsActive.get())
+        if(!tournamentIsActive.get() || currentGame == null)
             return;
-        if(oldIndex == currentGameIndex.get() || newIndex == currentGameIndex.get())
-        {
-            currentGame = schedule.getGame(currentGameIndex.get());  
-            loadCurrentGame();  
-        }
+        Game nextGame = schedule.getGame(currentGameIndex.get());
+        if(nextGame == currentGame)
+            return;
+        currentGame = nextGame;
+        loadCurrentGame();
     }
 
     /**
@@ -465,15 +471,18 @@ public class MainController
      */
     private void startTournament()
     {
+        if(schedule.isEmpty())
+            return;
         tournamentIsActive.set(true);
         startEndTournamentButton.setText("End Tournament");
-        scheduleConfigVBox.setDisable(true);
+        gamesEachSpinner.setDisable(true);
+        generateScheduleButton.setDisable(true);
         addPlayerButton.setDisable(true);
-        endGameButton.setDisable(false);
-        player1Spinner.setDisable(false);
-        player2Spinner.setDisable(false);
-
-        // Pulls first game
+        preliminaryStats.clear();
+        // Keeps qualifying results separate from stats retained from earlier tournaments
+        for(Player player : seedOrder)
+            preliminaryStats.put(player, new Player(player.getName(), player.getColour()));
+        currentGameIndex.set(0);
         currentGame = schedule.getGame(0);
         loadCurrentGame();
     }
@@ -515,8 +524,17 @@ public class MainController
         clearScoreboard();
         startEndTournamentButton.setText("Start Tournament");
         currentGameIndex.set(0);
-        clearSchedule();
-        scheduleConfigVBox.setDisable(false);
+        schedule = new Schedule();
+        preliminaryStats.clear();
+        currentGame = null;
+        updatingPlayers = true;
+        playersAdvancingSpinner.getValueFactory().setValue(0);
+        updatingPlayers = false;
+        playersAdvancingSpinner.setDisable(players.size() < 2);
+        refreshSchedule();
+        gamesEachSpinner.setDisable(players.size() < 2);
+        generateScheduleButton.setDisable(players.size() < 2);
+        generateScheduleButton.setText("Generate");
         addPlayerButton.setDisable(false);
         scoreToWinTextField.setDisable(false);
     }
@@ -525,21 +543,36 @@ public class MainController
      * This function is called when a game from the schedule needs to be loaded into the scoreboard
      * It assigns the player names and colours to the scoreboard labels and resets the spinners
      */
-     private void loadCurrentGame()
+    private void loadCurrentGame()
     {
+        if(currentGame == null)
+            return;
+        if(currentGame.isPlayoff() && !schedule.playoffsStarted())
+        {
+            ArrayList<Player> qualifiers = new ArrayList<>(seedOrder);
+            // Equal standings keep their original addition order
+            if(!preliminaryStats.isEmpty())
+                qualifiers.sort((a, b) -> preliminaryStats.get(a).compareTo(preliminaryStats.get(b)));
+            schedule.startPlayoffs(qualifiers);
+            playersAdvancingSpinner.setDisable(true);
+        }
+        if(!currentGame.isReady())
+            return;
         playerA = currentGame.getPlayerA();
         playerB = currentGame.getPlayerB();
         player1ScoreLabel.setText(playerA.getName());
         player2ScoreLabel.setText(playerB.getName());
-        Background b1 = new Background(new BackgroundFill(playerA.getColour(), CornerRadii.EMPTY, Insets.EMPTY));
-        Background b2 = new Background(new BackgroundFill(playerB.getColour(), CornerRadii.EMPTY, Insets.EMPTY));
-        player1ScoreLabel.setBackground(b1);
-        player2ScoreLabel.setBackground(b2);
+        player1ScoreLabel.setBackground(new Background(new BackgroundFill(playerA.getColour(), CornerRadii.EMPTY, Insets.EMPTY)));
+        player2ScoreLabel.setBackground(new Background(new BackgroundFill(playerB.getColour(), CornerRadii.EMPTY, Insets.EMPTY)));
         player1Spinner.getValueFactory().setValue(0);
         player2Spinner.getValueFactory().setValue(0);
-        // Displays the round containing the current game
-        int roundIndex = currentGameIndex.get() / numGamesInFullRound.get();
-        roundsPagination.setCurrentPageIndex(roundIndex);
+        player1Spinner.setDisable(false);
+        player2Spinner.setDisable(false);
+        endGameButton.setText("End Game");
+        endGameButton.setDisable(false);
+        scoreToWinTextField.setDisable(false);
+        roundsPagination.setCurrentPageIndex(schedule.getRoundIndex(currentGameIndex.get()));
+        displayRound();
     }
 
     /**
@@ -556,6 +589,7 @@ public class MainController
         player1Spinner.getValueFactory().setValue(0);
         player2Spinner.getValueFactory().setValue(0);  
         endGameButton.setDisable(true);
+        endGameButton.setText("End Game");
         player1Spinner.setDisable(true);
         player2Spinner.setDisable(true);   
         scoreToWinTextField.setDisable(true);
@@ -567,18 +601,58 @@ public class MainController
     */
     private void clearSchedule()
     {
-        roundsPagination.setDisable(true);
-        if(schedule != null && !schedule.isEmpty())
+        if(tournamentIsActive.get())
+            return;
+        schedule = new Schedule();
+        preliminaryStats.clear();
+        currentGame = null;
+        currentGameIndex.set(0);
+        generateScheduleButton.setText("Generate");
+        rebuildPlayoffs();
+    }
+
+    /**
+     * This function rebuilds playoff rounds without changing round robin games or scores
+     */
+    private void rebuildPlayoffs()
+    {
+        if(schedule.playoffsStarted())
+            return;
+        schedule.setPlayoffs(players.size() < 2 ? 0 : playersAdvancingSpinner.getValue());
+        if(tournamentIsActive.get() && (currentGame == null || currentGame.isPlayoff()))
         {
-            schedule.clear();
-            scheduleListView.getItems().clear();
-            generateScheduleButton.setText("Generate");
-            numGamesRemaining = 0;
-            numGamesRemainingLabel.setText("0");
-            roundsPagination.setPageCount(Pagination.INDETERMINATE);
-            startEndTournamentButton.setDisable(true);
-            scheduleListView.setPrefHeight(Region.USE_COMPUTED_SIZE);
+            currentGame = schedule.getGame(currentGameIndex.get());
+            clearScoreboard();
+            if(currentGame != null)
+            {
+                endGameButton.setText("Start Playoffs");
+                endGameButton.setDisable(false);
+            }
         }
+        refreshSchedule();
+    }
+
+    /**
+     * This function refreshes round navigation and the remaining games counter
+     */
+    private void refreshSchedule()
+    {
+        int page = roundsPagination.getCurrentPageIndex();
+        numGamesRemaining = schedule.getNumGamesRemaining();
+        numGamesRemainingLabel.setText(Integer.toString(numGamesRemaining));
+        roundsPagination.setDisable(schedule.isEmpty());
+        roundsPagination.setPageCount(Math.max(1, schedule.getNumRounds()));
+        roundsPagination.setCurrentPageIndex(Math.min(page, Math.max(0, schedule.getNumRounds() - 1)));
+        if(!tournamentIsActive.get())
+            startEndTournamentButton.setDisable(schedule.isEmpty());
+        if(schedule.isEmpty())
+        {
+            roundTitleLabel.setText("Round 1");
+            scheduleListView.getItems().clear();
+            scheduleListView.setPrefHeight(scheduleListView.getMinHeight());
+            return;
+        }
+        displayRound();
     }
       
 }

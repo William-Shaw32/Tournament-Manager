@@ -237,21 +237,17 @@
                            </children>
                         </VBox>
                         <Region minHeight="16.0" prefHeight="16.0" maxHeight="16.0" prefWidth="376.0" />
-                        <HBox fx:id="roundsHBox" alignment="CENTER_LEFT" prefHeight="20.0" prefWidth="376.0">
+                        <HBox fx:id="roundsHBox" alignment="CENTER" prefHeight="48.0" prefWidth="376.0" spacing="12.0">
                            <children>
-                              <Region minWidth="43.0" prefHeight="40.0" prefWidth="134.0" />
-                              <Label alignment="CENTER_RIGHT" minWidth="-Infinity" prefHeight="40.0" prefWidth="90.0" text="Round" textFill="#3eb9f2">
+                              <!-- Balances the edit button so the round title stays centered over the schedule -->
+                              <Region minWidth="28.0" prefWidth="28.0" maxWidth="28.0" />
+                              <Region HBox.hgrow="ALWAYS" />
+                              <Label fx:id="roundTitleLabel" alignment="CENTER" minWidth="-Infinity" text="Round 1" textFill="#3eb9f2">
                                  <font>
-                                    <Font name="Segoe UI Black" size="28.0" />
+                                    <Font name="Segoe UI Black" size="24.0" />
                                  </font>
                               </Label>
-                              <Region minWidth="15.0" prefHeight="100.0" prefWidth="15.0" />
-                              <Label fx:id="roundNumLabel" minWidth="-Infinity" prefHeight="48.0" prefWidth="35.0" text="n" textFill="#3eb9f2">
-                                 <font>
-                                    <Font name="Segoe UI Black" size="28.0" />
-                                 </font>
-                              </Label>
-                              <Region minWidth="15.0" prefHeight="40.0" prefWidth="70.0" />
+                              <Region HBox.hgrow="ALWAYS" />
                               <ToggleButton fx:id="editScheduleToggle" minWidth="28.0" onAction="#toggleEditSchedule" prefHeight="22.0" prefWidth="28.0" styleClass="icon-toggle" text="">
                                  <graphic>
                                     <SVGPath content="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25z" styleClass="edit-icon" />
