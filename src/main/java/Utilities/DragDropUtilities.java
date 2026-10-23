@@ -211,6 +211,14 @@ public class DragDropUtilities
                 int baseIndex = roundsPagination.getCurrentPageIndex() * numGamesInFullRound.get();
                 int oldIndex = baseIndex + dragIndex;
                 int newIndex = baseIndex + dropIndex;
+                // Ignores drops that leave the game in its original position
+                if(newIndex == oldIndex || newIndex == oldIndex + 1)
+                {
+                    clearIndicator.run();
+                    e.setDropCompleted(true);
+                    e.consume();
+                    return;
+                }
                 if (oldIndex == currentIndex || newIndex == currentIndex)
                 {
                     int score1 = (player1Spinner == null || player1Spinner.getValue() == null) ? 0 : player1Spinner.getValue();
