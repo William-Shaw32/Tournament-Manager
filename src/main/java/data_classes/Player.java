@@ -19,6 +19,7 @@ public class Player implements Comparable<Player>
 	private int ralliesWon;   // Total number of rallies won
 	private int ralliesLost;  // Total number of rallies lost
 	private double ratio;     // Ratio of total rallies won over total rallies lost 
+	private boolean eliminated; // True if the player did not qualify or lost a playoff game
 
 	
 	/**
@@ -46,6 +47,24 @@ public class Player implements Comparable<Player>
 	{
 		return name;
 	}
+
+    /**
+     * Checks whether the player has been eliminated from the current tournament
+     * @return True if the player is no longer competing in the playoffs
+     */
+    public boolean isEliminated()
+    {
+        return eliminated;
+    }
+
+    /**
+     * Updates the player's elimination state without changing their qualifying stats
+     * @param eliminated True if the player has been eliminated
+     */
+    public void setEliminated(boolean eliminated)
+    {
+        this.eliminated = eliminated;
+    }
 
 	/**
 	 * Getter for player colour

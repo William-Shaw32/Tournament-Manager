@@ -8,6 +8,7 @@ import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.css.PseudoClass;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
+import javafx.scene.paint.Color;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.Region;
@@ -403,12 +404,14 @@ public class MainControllerUtilities
                 if (empty || player == null)
                 {
                     setBackground(null);
+                    setOpacity(1.0);
                 }
                 else
                 {
                     setBackground(new Background(new BackgroundFill(
-                        player.getColour(), CornerRadii.EMPTY, Insets.EMPTY
+                        player.isEliminated() ? Color.web("#52606b") : player.getColour(), CornerRadii.EMPTY, Insets.EMPTY
                     )));
+                    setOpacity(player.isEliminated() ? 0.55 : 1.0);
                 }
             }
         });
@@ -530,6 +533,10 @@ public class MainControllerUtilities
         TableColumn<Player, Integer> playedColumn,
         TableColumn<Player, Double> ratioColumn)
     {
+        // Marks only the statistical columns for fading during playoffs
+        winsColumn.getStyleClass().add("stats-column");
+        playedColumn.getStyleClass().add("stats-column");
+        ratioColumn.getStyleClass().add("stats-column");
         nameColumn.setCellValueFactory(cellData ->
             new ReadOnlyObjectWrapper<>(cellData.getValue().getName())
         );   

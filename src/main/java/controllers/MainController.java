@@ -16,6 +16,7 @@ import data_classes.Schedule;
 import data_classes.ScheduleBuilder;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
+import javafx.css.PseudoClass;
 import javafx.event.ActionEvent;
 // Javafx imports
 import javafx.fxml.FXML;
@@ -397,19 +398,25 @@ public class MainController
         numGamesRemaining--;
         numGamesRemainingLabel.setText(Integer.toString(numGamesRemaining));
 
-        // Updates the player stats
-        playerA.updateStats(player1Score, player2Score);
-        playerB.updateStats(player2Score, player1Score);
-        players.sort(null);
-        playersTableView.getItems().setAll(players);
-        playersTableView.refresh();
-
+        // Freezes qualifying stats and the table order once elimination games begin
         if(!currentGame.isPlayoff())
         {
+            playerA.updateStats(player1Score, player2Score);
+            playerB.updateStats(player2Score, player1Score);
+            players.sort(null);
+            playersTableView.getItems().setAll(players);
+            playersTableView.refresh();
             preliminaryStats.get(playerA).updateStats(player1Score, player2Score);
             preliminaryStats.get(playerB).updateStats(player2Score, player1Score);
         }
         currentGame.finish(player1Score > player2Score ? playerA : playerB);
+        if(currentGame.isPlayoff())
+        {
+            // Fades the losing player in their original qualifying position
+            Player loser = player1Score > player2Score ? playerB : playerA;
+            loser.setEliminated(true);
+            playersTableView.refresh();
+        }
         scheduleListView.refresh();
 
         // Pulls next game
@@ -482,7 +489,10 @@ public class MainController
         preliminaryStats.clear();
         // Keeps qualifying results separate from stats retained from earlier tournaments
         for(Player player : seedOrder)
+        {
+            player.setEliminated(false);
             preliminaryStats.put(player, new Player(player.getName(), player.getColour()));
+        }
         currentGameIndex.set(0);
         currentGame = schedule.getGame(0);
         loadCurrentGame();
@@ -524,6 +534,10 @@ public class MainController
             
         } 
         tournamentIsActive.set(false);
+        // Restores all player rows for setup regardless of whether stats are kept
+        for(Player player : players)
+            player.setEliminated(false);
+        playersTableView.refresh();
         editingBracket = false;
         clearScoreboard();
         startEndTournamentButton.setText("Start Tournament");
@@ -552,6 +566,13 @@ public class MainController
             if(!preliminaryStats.isEmpty())
                 qualifiers.sort((a, b) -> preliminaryStats.get(a).compareTo(preliminaryStats.get(b)));
             schedule.startPlayoffs(qualifiers);
+            // Freezes the qualifying order and marks players outside the bracket as eliminated
+            for(int i = 0; i < qualifiers.size(); i++)
+                qualifiers.get(i).setEliminated(i >= playersAdvancingSpinner.getValue());
+            players.clear();
+            players.addAll(qualifiers);
+            playersTableView.getItems().setAll(players);
+            playersTableView.refresh();
             playersAdvancingSpinner.setDisable(true);
         }
         if(!currentGame.isReady())
@@ -642,6 +663,7 @@ public class MainController
     private void updateTournamentControls()
     {
         boolean active = tournamentIsActive.get();
+        playersTableView.pseudoClassStateChanged(PseudoClass.getPseudoClass("stats-frozen"), schedule.playoffsStarted());
         boolean playing = active && currentGame != null && !editingBracket;
         gamesEachSpinner.setDisable(active || players.size() < 2);
         playersAdvancingSpinner.setDisable(players.size() < 2 || (active && !editingBracket));

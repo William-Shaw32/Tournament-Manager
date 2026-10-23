@@ -100,6 +100,7 @@
                         <Font name="Gill Sans Ultra Bold" size="40.0" />
                      </font>
                   </Label>
+                  <Region minHeight="20.0" prefHeight="20.0" maxHeight="20.0" />
                   <ImageView fx:id="bannerImage" fitHeight="91.0" fitWidth="200.0" pickOnBounds="true" visible="true">
                      <image>
                         <Image url="@../images/space-table.png" />

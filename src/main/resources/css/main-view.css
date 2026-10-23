@@ -339,6 +339,13 @@
     -fx-alignment: CENTER;
 }
 
+/* Fades frozen playoff stats while keeping player names and row colours unchanged */
+.table-view:stats-frozen .table-cell.stats-column .text,
+.table-view:stats-frozen .column-header.stats-column .label
+{
+    -fx-opacity: 0.55;
+}
+
 .table-cell .text {
     -fx-fill: white;
     -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.5), 4, 0.3, 2, 2);
