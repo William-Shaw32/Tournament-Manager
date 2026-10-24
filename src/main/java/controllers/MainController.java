@@ -790,7 +790,7 @@ public class MainController
     {
         if(bracketController == null)
             return;
-        bracketController.refreshBracket(schedule, currentGame);
+        bracketController.refreshBracket(schedule);
     }
       
 }

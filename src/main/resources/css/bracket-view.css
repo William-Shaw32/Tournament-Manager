@@ -74,13 +74,6 @@
     -fx-spacing: 1;
 }
 
-.bracket-match:current
-{
-    -fx-border-color: #c9a24d;
-    -fx-border-width: 2;
-    -fx-padding: 1;
-}
-
 .bracket-player
 {
     -fx-font-family: "Segoe UI Black";
@@ -94,12 +87,6 @@
     -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.45), 3, 0.2, 1, 1);
 }
 
-.bracket-player:winner
-{
-    -fx-border-color: #c9a24d;
-    -fx-border-radius: 4;
-    -fx-border-width: 2;
-}
 
 .bracket-connection
 {

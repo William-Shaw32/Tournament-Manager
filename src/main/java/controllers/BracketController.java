@@ -7,7 +7,6 @@ import java.util.Map;
 import data_classes.Game;
 import data_classes.Player;
 import data_classes.Schedule;
-import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
 import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
@@ -34,15 +33,12 @@ import javafx.scene.shape.VLineTo;
 public class BracketController
 {
     public static final int MAX_PLAYERS = 32;
-    private static final PseudoClass CURRENT = PseudoClass.getPseudoClass("current");
-    private static final PseudoClass WINNER = PseudoClass.getPseudoClass("winner");
 
     @FXML private ScrollPane bracketScrollPane;
     @FXML private Pane bracketPane;
     @FXML private Label bracketStatusLabel;
 
     private ArrayList<Schedule.Round> rounds = new ArrayList<>();
-    private Game currentGame;
     private int numPlayers;
 
     /**
@@ -57,13 +53,11 @@ public class BracketController
     /**
      * This function refreshes the bracket from the same games used by the main schedule
      * @param schedule The current tournament schedule
-     * @param currentGame The game currently shown on the scoreboard
      */
-    public void refreshBracket(Schedule schedule, Game currentGame)
+    public void refreshBracket(Schedule schedule)
     {
         rounds = schedule.getPlayoffRounds();
         numPlayers = schedule.getPlayoffPlayerCount();
-        this.currentGame = currentGame;
         if(numPlayers == 0)
             bracketStatusLabel.setText("No playoff bracket");
         else if(numPlayers > MAX_PLAYERS)
@@ -144,11 +138,10 @@ public class BracketController
             VBox card = new VBox();
             card.setUserData(game);
             card.getStyleClass().add("bracket-match");
-            card.pseudoClassStateChanged(CURRENT, game == currentGame && !game.getPlayed());
             card.setManaged(false);
             card.setMouseTransparent(true);
-            card.getChildren().addAll(createPlayerLabel(game, game.getSlotA(), cardHeight, fontSize),
-                createPlayerLabel(game, game.getSlotB(), cardHeight, fontSize));
+            card.getChildren().addAll(createPlayerLabel(game.getSlotA(), cardHeight, fontSize),
+                createPlayerLabel(game.getSlotB(), cardHeight, fontSize));
             card.resizeRelocate(position.getX(), position.getY() - cardHeight / 2, cardWidth, cardHeight);
             bracketPane.getChildren().add(card);
         }
@@ -204,13 +197,12 @@ public class BracketController
 
     /**
      * This function creates a coloured player rectangle or a generic seed or TBD rectangle
-     * @param game The match containing this player
      * @param slot The player position
      * @param cardHeight The combined height of both player rows
      * @param fontSize The readable font size for this bracket density
      * @return The read-only player label
      */
-    private Label createPlayerLabel(Game game, Game.Slot slot, double cardHeight, double fontSize)
+    private Label createPlayerLabel(Game.Slot slot, double cardHeight, double fontSize)
     {
         Player player = slot.getPlayer();
         Label label = new Label(slot.getName());
@@ -223,7 +215,6 @@ public class BracketController
         label.setMaxWidth(Double.MAX_VALUE);
         label.setBackground(new Background(new BackgroundFill(
             player == null ? Color.web("#243847") : player.getColour(), new CornerRadii(4), Insets.EMPTY)));
-        label.pseudoClassStateChanged(WINNER, player != null && game.getWinner() == player);
         return label;
     }
 
