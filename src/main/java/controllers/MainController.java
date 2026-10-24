@@ -4,6 +4,7 @@ package controllers;
 import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Optional;
 import java.util.Queue;
@@ -545,6 +546,23 @@ public class MainController
     {
         if(schedule.isEmpty())
             return;
+        if(gamesEachSpinner.getValue() == 0)
+        {
+            Alert alert = MainControllerUtilities.createSeedShuffleAlert();
+            alert.initOwner(root.getScene().getWindow());
+            Optional<ButtonType> result = alert.showAndWait();
+            if(result.isEmpty() || result.get().getButtonData() == ButtonBar.ButtonData.CANCEL_CLOSE)
+                return;
+            if(result.get().getButtonData() == ButtonBar.ButtonData.YES)
+            {
+                // Shuffles seed assignments without changing the announced game order or bracket connections
+                Collections.shuffle(seedOrder);
+                players.clear();
+                players.addAll(seedOrder);
+                playersTableView.getItems().setAll(players);
+                playersTableView.refresh();
+            }
+        }
         tournamentIsActive.set(true);
         startEndTournamentButton.setText("End Tournament");
         gamesEachSpinner.setDisable(true);

@@ -228,6 +228,21 @@ public class MainControllerUtilities
     }
 
     /**
+     * This function creates the seed shuffle prompt for tournaments with no round robin
+     * @return A styled alert offering Shuffle, Preserve, and Cancel
+     */
+    public static Alert createSeedShuffleAlert()
+    {
+        Alert alert = createBasicAlert(Alert.AlertType.CONFIRMATION, "Playoff Seeding", "Shuffle Player Rankings?",
+            "You are playing a tournament with no round robin. Would you like to shuffle the player rankings so that the playoff bracket is seeded randomly?");
+        ButtonType shuffleButton = new ButtonType("Shuffle", ButtonBar.ButtonData.YES);
+        ButtonType preserveButton = new ButtonType("Preserve", ButtonBar.ButtonData.NO);
+        ButtonType cancelButton = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
+        alert.getButtonTypes().setAll(shuffleButton, preserveButton, cancelButton);
+        return alert;
+    }
+
+    /**
      * This function configures the dynamic behaviour of the schedule list view as well as its off-click behaviour
      * @param scheduleListView The schedule list view
      * @param root The root node of the main-view
