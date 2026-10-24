@@ -23,7 +23,7 @@ import javafx.event.ActionEvent;
 // Javafx imports
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
-import javafx.geometry.Insets;
+import javafx.geometry.Insets;  
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -497,6 +497,7 @@ public class MainController
             playerB.setEliminated(!schedule.hasRemainingPlayoffGame(playerB));
             playersTableView.refresh();
         }
+        updatePlacements();
         scheduleListView.refresh();
 
         // Pulls next game
@@ -588,6 +589,7 @@ public class MainController
         for(Player player : seedOrder)
         {
             player.setEliminated(false);
+            player.setPlacement(0);
             preliminaryStats.put(player, new Player(player.getName(), player.getColour()));
         }
         currentGameIndex.set(0);
@@ -633,7 +635,10 @@ public class MainController
         tournamentIsActive.set(false);
         // Restores all player rows for setup regardless of whether stats are kept
         for(Player player : players)
+        {
             player.setEliminated(false);
+            player.setPlacement(0);
+        }
         playersTableView.refresh();
         editingBracket = false;
         clearScoreboard();
@@ -742,6 +747,7 @@ public class MainController
         }
         schedule.setPlayoffs(playersAdvancingSpinner.getValue(), thirdPlaceGameCheckBox.isSelected());
         editingBracket = false;
+        updatePlacements();
         refreshSchedule();
         // A completed preliminary stage can begin a newly added bracket immediately
         if(currentGame == null)
@@ -827,6 +833,53 @@ public class MainController
         if(bracketController == null)
             return;
         bracketController.refreshBracket(schedule);
+    }
+
+    /**
+     * This function awards podium places only when their deciding results are known
+     * It leaves the qualifying order and each player's original colour unchanged
+     */
+    private void updatePlacements()
+    {
+        for(Player player : players)
+            player.setPlacement(0);
+        if(schedule.hasPlayoffs())
+        {
+            Game championship = schedule.getChampionshipGame();
+            if(championship.getWinner() != null)
+            {
+                championship.getWinner().setPlacement(1);
+                getLosingPlayer(championship).setPlacement(2);
+            }
+            Game bronze = schedule.getThirdPlaceGame();
+            if(bronze != null && bronze.getWinner() != null)
+                bronze.getWinner().setPlacement(3);
+            else if(bronze == null && schedule.getPlayoffPlayerCount() == 3)
+            {
+                Game opening = schedule.getPlayoffRounds().get(0).getGames().get(0);
+                if(opening.getWinner() != null)
+                    getLosingPlayer(opening).setPlacement(3);
+            }
+        }
+        else if(!schedule.isEmpty() && schedule.getNumGamesRemaining() == 0)
+        {
+            // Uses the displayed round robin standings and leaves exact tie handling unchanged
+            for(Player player : players)
+                player.setEliminated(true);
+            for(int i = 0; i < Math.min(3, players.size()); i++)
+                players.get(i).setPlacement(i + 1);
+        }
+        playersTableView.refresh();
+    }
+
+    /**
+     * Gets the other player after a game's winner has been recorded
+     * @param game A completed game
+     * @return The player who lost
+     */
+    private Player getLosingPlayer(Game game)
+    {
+        return game.getWinner() == game.getPlayerA() ? game.getPlayerB() : game.getPlayerA();
     }
       
 }

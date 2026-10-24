@@ -9,6 +9,9 @@ import javafx.css.PseudoClass;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.paint.Color;
+import javafx.scene.paint.CycleMethod;
+import javafx.scene.paint.LinearGradient;
+import javafx.scene.paint.Stop;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.Region;
@@ -44,6 +47,13 @@ public class MainControllerUtilities
 {
     // Pseudo css class for when the schedule list-view is put into edit mode
     private static final PseudoClass EDIT_MODE = PseudoClass.getPseudoClass("edit-mode");
+    private static final PseudoClass PODIUM_ROW = PseudoClass.getPseudoClass("podium");
+    private static final Background[] PODIUM_BACKGROUNDS = {
+        null,
+        createMedalBackground("#ce9b36", "#e5b951", "#f0d17b", "#d5a43d"),
+        createMedalBackground("#829ab0", "#a5bbcc", "#c1d1dd", "#91a8bc"),
+        createMedalBackground("#b57150", "#d19269", "#e2af85", "#bf805b")
+    };
 
     /**
      * This function configures the score to win text field
@@ -416,9 +426,17 @@ public class MainControllerUtilities
             protected void updateItem(Player player, boolean empty)
             {
                 super.updateItem(player, empty);
+                boolean podium = !empty && player != null && player.getPlacement() > 0;
+                pseudoClassStateChanged(PODIUM_ROW, podium);
                 if (empty || player == null)
                 {
                     setBackground(null);
+                    setOpacity(1.0);
+                }
+                else if(podium)
+                {
+                    // Awarded rows stay fully visible without replacing the player's original colour
+                    setBackground(PODIUM_BACKGROUNDS[player.getPlacement()]);
                     setOpacity(1.0);
                 }
                 else
@@ -482,12 +500,61 @@ public class MainControllerUtilities
             new TextFieldTableCell<Player, String>(new DefaultStringConverter())
             {
                 private TextField textField;
+                private Node trophy;
+                private int trophyPlacement;
                 private final javafx.beans.value.ChangeListener<Boolean> focusListener =
                     (obs, had, has) -> {
                         if (!has && isEditing() && textField != null) {
                             commitEdit(textField.getText());
                         }
                     };
+                /**
+                 * Updates the name and its trophy while resetting graphics on recycled cells
+                 * @param name The player's name
+                 * @param empty True if this cell has no player
+                 */
+                @Override
+                public void updateItem(String name, boolean empty)
+                {
+                    super.updateItem(name, empty);
+                    updateTrophy();
+                }
+
+                /**
+                 * Shows an award beside the name without interfering with the name editor
+                 */
+                private void updateTrophy()
+                {
+                    if(isEditing())
+                        return;
+                    Player player = getTableRow() == null ? null : getTableRow().getItem();
+                    int placement = isEmpty() || player == null ? 0 : player.getPlacement();
+                    if(placement == 0)
+                    {
+                        trophy = null;
+                        trophyPlacement = 0;
+                        setGraphic(null);
+                        return;
+                    }
+                    if(trophy == null || trophyPlacement != placement)
+                    {
+                        trophy = TrophyUtilities.createTrophy(placement);
+                        trophyPlacement = placement;
+                    }
+                    setGraphicTextGap(7);
+                    setGraphic(trophy);
+                }
+
+                /**
+                 * Restores the trophy after a name change is committed
+                 * @param name The new player name
+                 */
+                @Override
+                public void commitEdit(String name)
+                {
+                    super.commitEdit(name);
+                    updateTrophy();
+                }
                 /**
                  * Initializes editing for the cell and attaches a focus listener to the underlying text field when editing begins
                  */
@@ -514,6 +581,7 @@ public class MainControllerUtilities
                     {
                         textField.focusedProperty().removeListener(focusListener);
                     }
+                    updateTrophy();
                 }
             }
         );
@@ -564,5 +632,20 @@ public class MainControllerUtilities
         ratioColumn.setCellValueFactory(cellData ->
             new ReadOnlyObjectWrapper<>(cellData.getValue().getRatio())
         ); 
+    }
+
+    /**
+     * This function creates a playful medal background with a broad, soft diagonal shine
+     * @param colours The four tones used across the row
+     * @return A reusable gold, silver, or bronze background
+     */
+    private static Background createMedalBackground(String... colours)
+    {
+        double[] offsets = {0, 0.35, 0.65, 1};
+        Stop[] stops = new Stop[offsets.length];
+        for(int i = 0; i < offsets.length; i++)
+            stops[i] = new Stop(offsets[i], Color.web(colours[i]));
+        LinearGradient metal = new LinearGradient(0, 0, 1, 1, true, CycleMethod.NO_CYCLE, stops);
+        return new Background(new BackgroundFill(metal, CornerRadii.EMPTY, Insets.EMPTY));
     }
 }

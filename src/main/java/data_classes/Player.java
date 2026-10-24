@@ -20,6 +20,7 @@ public class Player implements Comparable<Player>
 	private int ralliesLost;  // Total number of rallies lost
 	private double ratio;     // Ratio of total rallies won over total rallies lost 
 	private boolean eliminated; // True if the player has no playoff games remaining
+	private int placement;     // Awarded tournament placement, or 0 when no placement has been decided
 
 	
 	/**
@@ -64,6 +65,24 @@ public class Player implements Comparable<Player>
     public void setEliminated(boolean eliminated)
     {
         this.eliminated = eliminated;
+    }
+
+    /**
+     * Gets the awarded placement for the current tournament
+     * @return 1, 2, or 3 for a podium finish, or 0 if no placement has been awarded
+     */
+    public int getPlacement()
+    {
+        return placement;
+    }
+
+    /**
+     * Updates the placement without changing the player's original colour or retained stats
+     * @param placement The awarded place, or 0 to clear the award
+     */
+    public void setPlacement(int placement)
+    {
+        this.placement = placement;
     }
 
 	/**

@@ -375,6 +375,39 @@
     /* -fx-effect: dropshadow(gaussian, black, 3, 1.0, 0, 0); */
 }
 
+/* Podium rows keep the app's bold white lettering and simple table borders */
+.table-view .table-row-cell:podium .table-cell .text
+{
+    -fx-fill: white;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.5), 4, 0.3, 2, 2);
+    -fx-opacity: 1;
+}
+
+.table-view:stats-frozen .table-row-cell:podium .table-cell.stats-column .text
+{
+    -fx-opacity: 0.55;
+}
+
+/* The ordinal is printed on the cup rather than styled like the surrounding player name */
+.table-view .table-cell .trophy-ordinal,
+.table-view .table-row-cell:podium .table-cell .trophy-ordinal
+{
+    -fx-alignment: CENTER;
+    -fx-padding: 0;
+    -fx-font-family: "Segoe UI Black";
+    -fx-font-size: 11px;
+    -fx-text-fill: #493a2d;
+}
+
+.table-view .table-cell .trophy-ordinal .text,
+.table-view .table-row-cell:podium .table-cell .trophy-ordinal .text
+{
+    -fx-fill: #493a2d;
+    -fx-font-size: 11px;
+    -fx-effect: null;
+    -fx-opacity: 1;
+}
+
 .table-view .text-field {
     -fx-text-fill: #243847;
     -fx-alignment: CENTER;
