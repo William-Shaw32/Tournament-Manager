@@ -27,7 +27,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.control.Alert;
+import javafx.scene.control.Alert;  
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
@@ -180,7 +180,9 @@ public class MainController
         rightTopVBox.heightProperty().addListener((obs, o, n) -> 
             MainControllerUtilities.resizeSchedule(scheduleListView, rightVBox, rightTopVBox, roundsPagination, paginationVSpacer));
         // Makes the schedule list view draggable
-        DragDropUtilities.configureDragDrop(scheduleListView, game -> new Label(game.toString()), this::reorderGame, dragDropEnabled, 
+        DragDropUtilities.configureDragDrop(scheduleListView, game -> new Label(game.toString()),
+        game -> MainControllerUtilities.getPlacementGameAccent(game.isThirdPlace() ? 3 : game == schedule.getChampionshipGame() ? 1 : 0),
+        this::reorderGame, dragDropEnabled,
         player1Spinner, player2Spinner, roundsPagination, currentGameIndex, displayedRoundStart);
         MainControllerUtilities.configurePlayersTable(playersTableView, removePlayerButton);
         MainControllerUtilities.configureNameColumn(nameColumn);

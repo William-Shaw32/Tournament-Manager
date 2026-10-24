@@ -2,6 +2,16 @@ package utilities;
 
 import javafx.scene.SnapshotParameters;
 import javafx.scene.control.ListCell;
+import javafx.scene.control.ContentDisplay;
+import javafx.scene.control.Label;
+import javafx.beans.binding.Bindings;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.layout.Background;
+import javafx.scene.layout.BackgroundFill;
+import javafx.scene.layout.CornerRadii;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.image.Image;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.DataFormat;
@@ -14,6 +24,8 @@ import javafx.scene.Node;
 
 import data_classes.Game;
 import java.util.Optional;
+import java.util.function.Function;
+import javafx.scene.paint.Color;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -32,6 +44,7 @@ public class DragDropUtilities
     private static final DataFormat DRAG_INDEX = new DataFormat("drag-index");               // The initial index of the list-view cell being dragged
     private static final PseudoClass DROP_ABOVE = PseudoClass.getPseudoClass("drop-above");  // CSS pseudo class for a list-view cell when droping above
     private static final PseudoClass DROP_BELOW = PseudoClass.getPseudoClass("drop-below");  // CSS psuedo class for a list-view cell when dropping below
+    private static final PseudoClass PLACEMENT_GAME = PseudoClass.getPseudoClass("placement-game");
 
     /**
      * Functional interface for building a draggable cell node used to reorder
@@ -66,6 +79,7 @@ public class DragDropUtilities
      * @param <T>                   The type of the list-view being set up for reordering (Game)
      * @param listView              The list-view being set up for reordering
      * @param renderer              The functional interface for building a draggable cell node used to reorder
+     * @param accentProvider        The edge marker for each game, or null for ordinary games
      * @param reorderGameHandler    Functional interface for reordering a game in the schedule list-view
      * @param dragDropEnabled       Atomic boolean used to store whether drag and drop is currently enabled
      * @param player1Spinner        The spinner for player A
@@ -77,6 +91,7 @@ public class DragDropUtilities
     public static <T> void configureDragDrop(
         ListView<T> listView,
         CellRenderer<T> renderer,
+        Function<T, Color> accentProvider,
         ReorderGameHandler reorderGameHandler,
         AtomicBoolean dragDropEnabled,
         Spinner<Integer> player1Spinner,
@@ -104,6 +119,28 @@ public class DragDropUtilities
             // Instantiates a template cell for the list-view
             ListCell<T> cell = new ListCell<>()
             {
+                private final Label matchupLabel = new Label();
+                private final Region placementStripe = new Region();
+                private final StackPane placementGraphic = new StackPane(matchupLabel, placementStripe);
+
+                {
+                    // Keeps the marker independent of selection, focus, and drag background styling
+                    placementGraphic.setMouseTransparent(true);
+                    placementGraphic.prefWidthProperty().bind(Bindings.createDoubleBinding(
+                        () -> Math.max(0, getWidth() - getInsets().getLeft() - getInsets().getRight()),
+                        widthProperty(), insetsProperty()));
+                    placementGraphic.prefHeightProperty().bind(Bindings.createDoubleBinding(
+                        () -> Math.max(0, getHeight() - getInsets().getTop() - getInsets().getBottom()),
+                        heightProperty(), insetsProperty()));
+                    matchupLabel.setAlignment(Pos.CENTER);
+                    matchupLabel.setMaxWidth(Double.MAX_VALUE);
+                    placementStripe.getStyleClass().add("placement-stripe");
+                    placementStripe.setMinWidth(7);
+                    placementStripe.setPrefWidth(7);
+                    placementStripe.setMaxWidth(7);
+                    StackPane.setAlignment(placementStripe, Pos.CENTER_LEFT);
+                }
+
                 /**
                  * Updates the visual representation of this cell
                  * @param item The item associated with the cell
@@ -115,6 +152,18 @@ public class DragDropUtilities
                     super.updateItem(item, empty);
                     pseudoClassStateChanged(DROP_ABOVE, false);
                     pseudoClassStateChanged(DROP_BELOW, false);
+                    // Resets recycled markers while leaving normal selection and drag indicators to CSS
+                    Color accent = empty || item == null ? null : accentProvider.apply(item);
+                    pseudoClassStateChanged(PLACEMENT_GAME, accent != null);
+                    setContentDisplay(accent == null ? ContentDisplay.LEFT : ContentDisplay.GRAPHIC_ONLY);
+                    if(accent == null)
+                        setGraphic(null);
+                    else
+                    {
+                        matchupLabel.setText(item.toString());
+                        placementStripe.setBackground(new Background(new BackgroundFill(accent, CornerRadii.EMPTY, Insets.EMPTY)));
+                        setGraphic(placementGraphic);
+                    }
                     if (empty || item == null)
                     {
                         setText(null);

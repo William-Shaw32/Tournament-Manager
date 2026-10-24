@@ -56,6 +56,20 @@ public class MainControllerUtilities
     };
 
     /**
+     * Gets a subtle edge marker for a placement game
+     * @param placement 1 for the championship or 3 for the third place game
+     * @return Gold or bronze for a placement game, or null for an ordinary game
+     */
+    public static Color getPlacementGameAccent(int placement)
+    {
+        if(placement == 1)
+            return Color.web("#c9a24d");
+        if(placement == 3)
+            return Color.web("#bf805b");
+        return null;
+    }
+
+    /**
      * This function configures the score to win text field
      * In particular it configures the text field to only accept decimal input
      * @param scoreToWinTextField The score to win text field

@@ -189,6 +189,12 @@
     -fx-background-color: #2f4a60;
 }
 
+/* Placement stripes are separate graphics so selection and focus cannot erase them */
+#scheduleListView .list-cell:placement-game
+{
+    -fx-padding: 0;
+}
+
 .list-view:edit-mode 
 {
     -fx-background-radius: 8;
