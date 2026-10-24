@@ -31,6 +31,7 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.Pagination;
@@ -66,6 +67,7 @@ public class MainController
     @FXML private StackPane root;
     @FXML private Spinner<Integer> gamesEachSpinner;
     @FXML private Spinner<Integer> playersAdvancingSpinner;
+    @FXML private CheckBox thirdPlaceGameCheckBox;
     @FXML private Pagination roundsPagination;
     @FXML private Label roundTitleLabel;
     @FXML private ListView<Game> scheduleListView;
@@ -152,6 +154,18 @@ public class MainController
         });
         // Clears setup schedules when the qualifying count changes, leaving live edits pending until confirmation
         playersAdvancingSpinner.valueProperty().addListener((obs, oldValue, newValue) -> {
+            // Clears the third place option when there cannot be two semifinal losers
+            if(newValue < 4)
+                thirdPlaceGameCheckBox.setSelected(false);
+            if(updatingPlayers)
+                return;
+            if(!tournamentIsActive.get())
+                clearSchedule();
+            else
+                updateTournamentControls();
+        });
+        // Treats the third place preference like the other setup parameters
+        thirdPlaceGameCheckBox.selectedProperty().addListener((obs, oldValue, newValue) -> {
             if(!updatingPlayers && !tournamentIsActive.get())
                 clearSchedule();
         });
@@ -235,7 +249,8 @@ public class MainController
                 int capacity = Integer.highestOneBit(numAdvancing - 1) * 2;
                 int numRounds = Integer.numberOfTrailingZeros(capacity);
                 window.setWidth(Math.min(screen.getWidth() * 0.92, Math.max(760, numRounds * 240 + 80)));
-                window.setHeight(Math.min(screen.getHeight() * 0.92, Math.max(500, capacity / 2 * 82 + 130)));
+                double minimumHeight = schedule.getThirdPlaceGame() == null ? 500 : 540;
+                window.setHeight(Math.min(screen.getHeight() * 0.92, Math.max(minimumHeight, capacity / 2 * 82 + 130)));
                 window.setX(screen.getMinX() + (screen.getWidth() - window.getWidth()) / 2);
                 window.setY(screen.getMinY() + (screen.getHeight() - window.getHeight()) / 2);
                 bracketStage = window;
@@ -280,7 +295,7 @@ public class MainController
         }
         schedule = numGamesEach == 0 ? new Schedule() : new ScheduleBuilder(players, numGamesEach).build();
         preliminaryStats.clear();
-        schedule.setPlayoffs(playersAdvancingSpinner.getValue());
+        schedule.setPlayoffs(playersAdvancingSpinner.getValue(), thirdPlaceGameCheckBox.isSelected());
         currentGameIndex.set(0);
         refreshSchedule();
         roundsPagination.setCurrentPageIndex(0);
@@ -477,9 +492,9 @@ public class MainController
         currentGame.finish(player1Score > player2Score ? playerA : playerB);
         if(currentGame.isPlayoff())
         {
-            // Fades the losing player in their original qualifying position
-            Player loser = player1Score > player2Score ? playerB : playerA;
-            loser.setEliminated(true);
+            // Fades players only when they have no remaining games, including a possible third place match
+            playerA.setEliminated(!schedule.hasRemainingPlayoffGame(playerA));
+            playerB.setEliminated(!schedule.hasRemainingPlayoffGame(playerB));
             playersTableView.refresh();
         }
         scheduleListView.refresh();
@@ -725,7 +740,7 @@ public class MainController
             updateTournamentControls();
             return;
         }
-        schedule.setPlayoffs(playersAdvancingSpinner.getValue());
+        schedule.setPlayoffs(playersAdvancingSpinner.getValue(), thirdPlaceGameCheckBox.isSelected());
         editingBracket = false;
         refreshSchedule();
         // A completed preliminary stage can begin a newly added bracket immediately
@@ -749,6 +764,9 @@ public class MainController
         boolean playing = active && currentGame != null && !editingBracket;
         gamesEachSpinner.setDisable(active || players.size() < 2);
         playersAdvancingSpinner.setDisable(players.size() < 2 || (active && !editingBracket));
+        boolean thirdPlaceEditable = playersAdvancingSpinner.getValue() >= 4 && (!active || editingBracket);
+        thirdPlaceGameCheckBox.setVisible(thirdPlaceEditable);
+        thirdPlaceGameCheckBox.setDisable(!thirdPlaceEditable);
         addPlayerButton.setDisable(active);
         startEndTournamentButton.setDisable(editingBracket || (!active && schedule.isEmpty()));
         endGameButton.setDisable(!playing);

@@ -19,7 +19,7 @@ public class Player implements Comparable<Player>
 	private int ralliesWon;   // Total number of rallies won
 	private int ralliesLost;  // Total number of rallies lost
 	private double ratio;     // Ratio of total rallies won over total rallies lost 
-	private boolean eliminated; // True if the player did not qualify or lost a playoff game
+	private boolean eliminated; // True if the player has no playoff games remaining
 
 	
 	/**

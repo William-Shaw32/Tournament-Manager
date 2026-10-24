@@ -7,6 +7,7 @@
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ListView?>
 <?import javafx.scene.control.Pagination?>
@@ -206,7 +207,7 @@
                         <Region minHeight="20.0" prefHeight="20.0" prefWidth="321.0" />
                         <VBox fx:id="scheduleConfigVBox" alignment="CENTER" minHeight="-Infinity" spacing="48.0" prefWidth="376.0">
                            <children>
-                              <HBox alignment="CENTER" spacing="16.0" minHeight="-Infinity">
+                              <HBox alignment="TOP_CENTER" fillHeight="false" spacing="16.0" minHeight="-Infinity">
                                  <children>
                                     <HBox alignment="CENTER" spacing="8.0" minWidth="-Infinity">
                                        <children>
@@ -218,16 +219,21 @@
                                           <Spinner fx:id="gamesEachSpinner" editable="false" minHeight="54.0" prefHeight="54.0" minWidth="96.0" prefWidth="96.0" maxWidth="96.0" styleClass="schedule-spinner" />
                                        </children>
                                     </HBox>
-                                    <HBox alignment="CENTER" spacing="8.0" minWidth="-Infinity">
+                                    <VBox alignment="CENTER_LEFT" spacing="10.0" minWidth="-Infinity">
                                        <children>
-                                          <Label alignment="CENTER_LEFT" minHeight="52.0" minWidth="-Infinity" text="Players&#10;Advancing" textAlignment="LEFT" textFill="#3eb9f2">
-                                             <font>
-                                                <Font name="Segoe UI Black" size="16.0" />
-                                             </font>
-                                          </Label>
-                                          <Spinner fx:id="playersAdvancingSpinner" editable="false" minHeight="54.0" prefHeight="54.0" minWidth="96.0" prefWidth="96.0" maxWidth="96.0" styleClass="schedule-spinner" />
+                                          <HBox alignment="CENTER" spacing="8.0" minWidth="-Infinity">
+                                             <children>
+                                                <Label alignment="CENTER_LEFT" minHeight="52.0" minWidth="-Infinity" text="Players&#10;Advancing" textAlignment="LEFT" textFill="#3eb9f2">
+                                                   <font>
+                                                      <Font name="Segoe UI Black" size="16.0" />
+                                                   </font>
+                                                </Label>
+                                                <Spinner fx:id="playersAdvancingSpinner" editable="false" minHeight="54.0" prefHeight="54.0" minWidth="96.0" prefWidth="96.0" maxWidth="96.0" styleClass="schedule-spinner" />
+                                             </children>
+                                          </HBox>
+                                          <CheckBox fx:id="thirdPlaceGameCheckBox" text="3rd Place Game" visible="false" mnemonicParsing="false" minWidth="-Infinity" minHeight="24.0" styleClass="schedule-checkbox" />
                                        </children>
-                                    </HBox>
+                                    </VBox>
                                  </children>
                               </HBox>
                               <Button fx:id="generateScheduleButton" minHeight="54.0" prefHeight="54.0" minWidth="190.0" prefWidth="190.0" mnemonicParsing="false" onAction="#generateSchedule" style="-fx-background-color: #243847;" styleClass="generate-button" text="Generate" textFill="#3eb9f2">

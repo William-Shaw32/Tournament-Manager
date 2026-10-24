@@ -15,6 +15,7 @@ public class Game
     private Slot slotB;
     private Player winner;
     private boolean played;
+    private boolean thirdPlace;
 
     /**
      * This class represents a seed or the winner of an earlier playoff game
@@ -23,6 +24,7 @@ public class Game
     {
         private int seed;
         private Game source;
+        private boolean useLoser;
         private List<Player> rankings;
 
         /**
@@ -46,13 +48,28 @@ public class Game
         }
 
         /**
+         * Constructor for a winner or loser advancing from an earlier game
+         * @param source The earlier game
+         * @param useLoser True to take the losing player for the third place game
+         */
+        public Slot(Game source, boolean useLoser)
+        {
+            this.source = source;
+            this.useLoser = useLoser;
+        }
+
+        /**
          * Gets the player currently occupying this position
          * @return The player, or null if the position is undetermined
          */
         public Player getPlayer()
         {
             if(source != null)
-                return source.winner;
+            {
+                if(source.winner == null || !useLoser)
+                    return source.winner;
+                return source.winner == source.getPlayerA() ? source.getPlayerB() : source.getPlayerA();
+            }
             if(rankings.size() < seed)
                 return null;
             return rankings.get(seed - 1);
@@ -118,6 +135,27 @@ public class Game
     {
         this.slotA = slotA;
         this.slotB = slotB;
+    }
+
+    /**
+     * Constructor for a playoff game with an explicit third place designation
+     * @param slotA The first bracket position
+     * @param slotB The second bracket position
+     * @param thirdPlace True for the bronze game rather than a championship elimination game
+     */
+    public Game(Slot slotA, Slot slotB, boolean thirdPlace)
+    {
+        this(slotA, slotB);
+        this.thirdPlace = thirdPlace;
+    }
+
+    /**
+     * Checks whether this is the third place game
+     * @return True for the bronze game
+     */
+    public boolean isThirdPlace()
+    {
+        return thirdPlace;
     }
 
     /**

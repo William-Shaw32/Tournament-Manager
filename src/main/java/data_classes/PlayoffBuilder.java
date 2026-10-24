@@ -13,6 +13,7 @@ public class PlayoffBuilder
 {
     private int numAdvancing;
     private List<Player> rankings;
+    private boolean thirdPlaceGame;
 
     /**
      * Constructor
@@ -21,8 +22,20 @@ public class PlayoffBuilder
      */
     public PlayoffBuilder(int numAdvancing, List<Player> rankings)
     {
+        this(numAdvancing, rankings, false);
+    }
+
+    /**
+     * Constructor for a bracket with an optional third place game
+     * @param numAdvancing The number of qualifying players
+     * @param rankings The shared seed assignments filled when playoffs start
+     * @param thirdPlaceGame Whether the semifinal losers should play for third place
+     */
+    public PlayoffBuilder(int numAdvancing, List<Player> rankings, boolean thirdPlaceGame)
+    {
         this.numAdvancing = numAdvancing;
         this.rankings = rankings;
+        this.thirdPlaceGame = thirdPlaceGame && numAdvancing >= 4;
     }
 
     /**
@@ -68,7 +81,17 @@ public class PlayoffBuilder
                 else if(slots.size() == 4) name = "Semifinals";
                 else if(slots.size() == 2) name = "Final";
             }
-            orderGames(games, previousLastGame);
+            if(slots.size() == 2 && thirdPlaceGame)
+            {
+                // Keeps the bronze game first by default without changing the championship connections
+                Game championship = games.get(0);
+                Game bronze = new Game(new Game.Slot(championship.getSlotA().getSourceGame(), true),
+                    new Game.Slot(championship.getSlotB().getSourceGame(), true), true);
+                games.add(0, bronze);
+                name = "Finals";
+            }
+            else
+                orderGames(games, previousLastGame);
             rounds.add(new Schedule.Round(name, true, games));
             previousLastGame = games.get(games.size() - 1);
             slots = nextSlots;

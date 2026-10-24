@@ -82,13 +82,23 @@ public class Schedule
      */
     public void setPlayoffs(int numAdvancing)
     {
+        setPlayoffs(numAdvancing, false);
+    }
+
+    /**
+     * Rebuilds playoff rounds with the confirmed third place preference
+     * @param numAdvancing The number of qualifying players
+     * @param thirdPlaceGame Whether to include a game between semifinal losers
+     */
+    public void setPlayoffs(int numAdvancing, boolean thirdPlaceGame)
+    {
         if(playoffsStarted)
             return;
         rounds.removeIf(round -> round.playoff);
         rankings.clear();
         if(numAdvancing < 2)
             return;
-        rounds.addAll(new PlayoffBuilder(numAdvancing, rankings).build());
+        rounds.addAll(new PlayoffBuilder(numAdvancing, rankings, thirdPlaceGame).build());
     }
 
     /**
@@ -226,6 +236,24 @@ public class Schedule
     public boolean playoffsStarted() { return playoffsStarted; }
 
     /**
+     * Checks whether a player still has an unplayed playoff game, including third place
+     * @param player The player whose remaining games are being checked
+     * @return True if the player still has a scheduled playoff appearance
+     */
+    public boolean hasRemainingPlayoffGame(Player player)
+    {
+        for(Round round : rounds)
+        {
+            if(!round.playoff)
+                continue;
+            for(Game game : round.games)
+                if(!game.getPlayed() && (game.getPlayerA() == player || game.getPlayerB() == player))
+                    return true;
+        }
+        return false;
+    }
+
+    /**
      * Checks whether a playoff bracket has been generated
      * @return True if the schedule contains elimination rounds
      */
@@ -259,8 +287,40 @@ public class Schedule
         int games = 0;
         for(Round round : rounds)
             if(round.playoff)
-                games += round.games.size();
+                for(Game game : round.games)
+                    if(!game.isThirdPlace())
+                        games++;
         return games == 0 ? 0 : games + 1;
+    }
+
+    /**
+     * Gets the championship independently of its editable position beside a third place game
+     * @return The championship game, or null if no playoff bracket exists
+     */
+    public Game getChampionshipGame()
+    {
+        if(!hasPlayoffs())
+            return null;
+        Round finalRound = rounds.get(rounds.size() - 1);
+        for(Game game : finalRound.games)
+            if(!game.isThirdPlace())
+                return game;
+        return null;
+    }
+
+    /**
+     * Gets the bronze game independently of its editable position in the finals round
+     * @return The third place game, or null if it was not selected
+     */
+    public Game getThirdPlaceGame()
+    {
+        if(!hasPlayoffs())
+            return null;
+        Round finalRound = rounds.get(rounds.size() - 1);
+        for(Game game : finalRound.games)
+            if(game.isThirdPlace())
+                return game;
+        return null;
     }
 
     /**

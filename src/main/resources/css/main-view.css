@@ -6,6 +6,27 @@
 /* Spinner Styling */
 /* ========================================= */
 
+/* Keeps the optional third place game visually grouped with playoff configuration */
+.schedule-checkbox
+{
+    -fx-font-family: "Segoe UI Black";
+    -fx-font-size: 14px;
+    -fx-text-fill: #3eb9f2;
+}
+
+.schedule-checkbox .box
+{
+    -fx-background-color: #243847;
+    -fx-border-color: #73909f;
+    -fx-border-radius: 3;
+    -fx-background-radius: 3;
+}
+
+.schedule-checkbox:selected .mark
+{
+    -fx-background-color: #c9a24d;
+}
+
 .spinner .text-field 
 {
     -fx-background-color:  #243847;

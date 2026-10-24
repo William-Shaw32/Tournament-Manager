@@ -40,6 +40,8 @@ public class BracketController
 
     private ArrayList<Schedule.Round> rounds = new ArrayList<>();
     private int numPlayers;
+    private Game championship;
+    private Game thirdPlace;
 
     /**
      * This function redraws the bracket when the available window space changes
@@ -58,13 +60,15 @@ public class BracketController
     {
         rounds = schedule.getPlayoffRounds();
         numPlayers = schedule.getPlayoffPlayerCount();
+        championship = schedule.getChampionshipGame();
+        thirdPlace = schedule.getThirdPlaceGame();
         if(numPlayers == 0)
             bracketStatusLabel.setText("No playoff bracket");
         else if(numPlayers > MAX_PLAYERS)
             bracketStatusLabel.setText("Bracket view is available for up to " + MAX_PLAYERS + " players");
         else
         {
-            Game finalGame = rounds.get(rounds.size() - 1).getGames().get(0);
+            Game finalGame = championship;
             Player champion = finalGame.getWinner();
             bracketStatusLabel.setText(champion == null ? numPlayers + " players" : "Champion: " + champion.getName());
         }
@@ -95,6 +99,9 @@ public class BracketController
         double gap = clamp(viewport.getWidth() * 0.035, 28, 64);
         double minWidth = padding * 2 + numRounds * 148 + (numRounds - 1) * gap;
         double minHeight = padding * 2 + headingHeight + openingPositions * 44;
+        // Reserves room below the final for an unconnected bronze card and its heading
+        if(thirdPlace != null)
+            minHeight = Math.max(minHeight, padding * 2 + headingHeight + 3 * 78 + 2 * 40);
         double width = Math.max(viewport.getWidth(), minWidth);
         double height = Math.max(viewport.getHeight(), minHeight);
         double cardWidth = Math.min(240, (width - padding * 2 - gap * (numRounds - 1)) / numRounds);
@@ -109,7 +116,7 @@ public class BracketController
         bracketPane.setMinSize(minWidth, minHeight);
         bracketPane.setPrefSize(width, height);
         Map<Game, Point2D> positions = new IdentityHashMap<>();
-        Game finalGame = rounds.get(numRounds - 1).getGames().get(0);
+        Game finalGame = championship;
         positionGame(finalGame, numRounds - 1, plotTop, plotHeight, left, cardWidth + gap, positions);
 
         // Draws right-angle connections behind the match cards
@@ -133,18 +140,43 @@ public class BracketController
         }
         for(Map.Entry<Game, Point2D> entry : positions.entrySet())
         {
-            Game game = entry.getKey();
-            Point2D position = entry.getValue();
-            VBox card = new VBox();
-            card.setUserData(game);
-            card.getStyleClass().add("bracket-match");
-            card.setManaged(false);
-            card.setMouseTransparent(true);
-            card.getChildren().addAll(createPlayerLabel(game.getSlotA(), cardHeight, fontSize),
-                createPlayerLabel(game.getSlotB(), cardHeight, fontSize));
-            card.resizeRelocate(position.getX(), position.getY() - cardHeight / 2, cardWidth, cardHeight);
-            bracketPane.getChildren().add(card);
+            addMatchCard(entry.getKey(), entry.getValue(), cardWidth, cardHeight, fontSize);
         }
+        if(thirdPlace != null)
+        {
+            Point2D finalPosition = positions.get(championship);
+            double bronzeTop = finalPosition.getY() + cardHeight / 2 + 40;
+            Label title = new Label("3rd Place");
+            title.getStyleClass().add("bracket-round-title");
+            title.setStyle("-fx-font-size: " + clamp(cardWidth / 12, 12, 18) + "px;");
+            title.setManaged(false);
+            title.setMouseTransparent(true);
+            title.resizeRelocate(finalPosition.getX(), bronzeTop - 28, cardWidth, 22);
+            bracketPane.getChildren().add(title);
+            addMatchCard(thirdPlace, new Point2D(finalPosition.getX(), bronzeTop + cardHeight / 2),
+                cardWidth, cardHeight, fontSize);
+        }
+    }
+
+    /**
+     * This function draws a read-only match card using the same styling for championship and bronze games
+     * @param game The game to display
+     * @param position The card's horizontal position and vertical center
+     * @param cardWidth The common width for this bracket
+     * @param cardHeight The height of both player rows
+     * @param fontSize The readable font size for this bracket density
+     */
+    private void addMatchCard(Game game, Point2D position, double cardWidth, double cardHeight, double fontSize)
+    {
+        VBox card = new VBox();
+        card.setUserData(game);
+        card.getStyleClass().add("bracket-match");
+        card.setManaged(false);
+        card.setMouseTransparent(true);
+        card.getChildren().addAll(createPlayerLabel(game.getSlotA(), cardHeight, fontSize),
+            createPlayerLabel(game.getSlotB(), cardHeight, fontSize));
+        card.resizeRelocate(position.getX(), position.getY() - cardHeight / 2, cardWidth, cardHeight);
+        bracketPane.getChildren().add(card);
     }
 
     /**
