@@ -37,6 +37,7 @@ public class BracketController
     @FXML private ScrollPane bracketScrollPane;
     @FXML private Pane bracketPane;
     @FXML private Label bracketStatusLabel;
+    @FXML private Label bracketTitleLabel;
 
     private ArrayList<Schedule.Round> rounds = new ArrayList<>();
     private int numPlayers;
@@ -50,6 +51,9 @@ public class BracketController
     private void initialize()
     {
         bracketScrollPane.viewportBoundsProperty().addListener((obs, oldBounds, newBounds) -> drawBracket());
+        // Scales the window title with the available width while keeping it above the round headings
+        bracketScrollPane.widthProperty().addListener((obs, oldWidth, newWidth) ->
+            bracketTitleLabel.setStyle("-fx-font-size: " + clamp(newWidth.doubleValue() * 0.027, 28, 58) + "px;"));
     }
 
     /**
@@ -70,8 +74,10 @@ public class BracketController
         {
             Game finalGame = championship;
             Player champion = finalGame.getWinner();
-            bracketStatusLabel.setText(champion == null ? numPlayers + " players" : "Champion: " + champion.getName());
+            bracketStatusLabel.setText(champion == null ? "" : "Champion: " + champion.getName());
         }
+        bracketStatusLabel.setVisible(!bracketStatusLabel.getText().isEmpty());
+        bracketStatusLabel.setManaged(bracketStatusLabel.isVisible());
         drawBracket();
     }
 
@@ -94,9 +100,11 @@ public class BracketController
 
         int numRounds = rounds.size();
         int openingPositions = 1 << (numRounds - 1);
-        double padding = 22;
-        double headingHeight = 38;
-        double gap = clamp(viewport.getWidth() * 0.035, 28, 64);
+        // Grows the cards and text with the window instead of only stretching the connections
+        double scale = clamp(Math.min(viewport.getWidth() / 1100, viewport.getHeight() / 600), 1, 2);
+        double padding = 22 * scale;
+        double headingHeight = 54 * scale;
+        double gap = clamp(viewport.getWidth() * 0.045, 28, 110);
         double minWidth = padding * 2 + numRounds * 148 + (numRounds - 1) * gap;
         double minHeight = padding * 2 + headingHeight + openingPositions * 44;
         // Reserves room below the final for an unconnected bronze card and its heading
@@ -104,14 +112,23 @@ public class BracketController
             minHeight = Math.max(minHeight, padding * 2 + headingHeight + 3 * 78 + 2 * 40);
         double width = Math.max(viewport.getWidth(), minWidth);
         double height = Math.max(viewport.getHeight(), minHeight);
-        double cardWidth = Math.min(240, (width - padding * 2 - gap * (numRounds - 1)) / numRounds);
+        double cardWidth = (width - padding * 2 - gap * (numRounds - 1)) / numRounds;
+        // A single final still reads as a match card rather than a full-width banner
+        if(numRounds == 1)
+            cardWidth = Math.min(cardWidth, width * 0.6);
         double diagramWidth = cardWidth * numRounds + gap * (numRounds - 1);
         double left = (width - diagramWidth) / 2;
         double plotTop = padding + headingHeight;
         double plotHeight = height - plotTop - padding;
         double pitch = plotHeight / openingPositions;
-        double cardHeight = clamp(pitch - 6, 38, 78);
-        double fontSize = clamp((cardHeight - 5) / 3.5, 12, 19);
+        double cardHeight = clamp(pitch - 6, 38, 68 * scale);
+        // Keeps the bronze card inside the diagram as the match cards grow
+        double bronzeGap = 85 * scale;
+        if(thirdPlace != null)
+            cardHeight = Math.min(cardHeight, (plotHeight / 2 - bronzeGap) / 1.5);
+        double fontSize = clamp((cardHeight - 5) / 3.5, 12, 17 * scale);
+        // Keeps the round headings prominent above the names at every bracket density
+        double titleSize = Math.max(18, fontSize * 1.4);
 
         bracketPane.setMinSize(minWidth, minHeight);
         bracketPane.setPrefSize(width, height);
@@ -132,10 +149,11 @@ public class BracketController
         {
             Label title = new Label(rounds.get(i).getName());
             title.getStyleClass().add("bracket-round-title");
-            title.setStyle("-fx-font-size: " + clamp(cardWidth / 12, 12, 18) + "px;");
+            title.setStyle("-fx-font-size: " + titleSize + "px;");
             title.setManaged(false);
             title.setMouseTransparent(true);
-            title.resizeRelocate(left + i * (cardWidth + gap), padding, cardWidth, 28);
+            title.setWrapText(true);
+            title.resizeRelocate(left + i * (cardWidth + gap), padding, cardWidth, 44 * scale);
             bracketPane.getChildren().add(title);
         }
         for(Map.Entry<Game, Point2D> entry : positions.entrySet())
@@ -145,13 +163,16 @@ public class BracketController
         if(thirdPlace != null)
         {
             Point2D finalPosition = positions.get(championship);
-            double bronzeTop = finalPosition.getY() + cardHeight / 2 + 40;
+            // Keeps the bronze match in the bottom corner, separate from the championship tree
+            double bronzeTop = height - padding - cardHeight;
+            double bronzeTitleHeight = titleSize * 1.5;
             Label title = new Label("3rd Place");
             title.getStyleClass().add("bracket-round-title");
-            title.setStyle("-fx-font-size: " + clamp(cardWidth / 12, 12, 18) + "px;");
+            title.setStyle("-fx-font-size: " + titleSize + "px;");
             title.setManaged(false);
             title.setMouseTransparent(true);
-            title.resizeRelocate(finalPosition.getX(), bronzeTop - 28, cardWidth, 22);
+            title.resizeRelocate(finalPosition.getX(), bronzeTop - bronzeTitleHeight - 10 * scale,
+                cardWidth, bronzeTitleHeight);
             bracketPane.getChildren().add(title);
             addMatchCard(thirdPlace, new Point2D(finalPosition.getX(), bronzeTop + cardHeight / 2),
                 cardWidth, cardHeight, fontSize);
