@@ -39,7 +39,7 @@
                   <VBox fx:id="leftTopVBox" alignment="TOP_CENTER" prefHeight="230.0" prefWidth="376.0">
                      <children>
                         <Region minHeight="40.0" prefHeight="40.0" prefWidth="376.0" />
-                        <Label fx:id="playersLabel" minWidth="-Infinity" prefHeight="0.0" prefWidth="132.0" text="Players" textFill="#3eb9f2">
+                        <Label fx:id="playersLabel" minWidth="-Infinity" minHeight="35.0" prefHeight="35.0" maxHeight="35.0" prefWidth="132.0" text="Players" textFill="#3eb9f2">
                            <font>
                               <Font name="Gill Sans Ultra Bold" size="28.0" />
                            </font>
@@ -60,7 +60,7 @@
                               </Button>
                            </children>
                         </HBox>
-                        <Region prefHeight="40.0" prefWidth="376.0" />
+                        <Region minHeight="40.0" prefHeight="40.0" maxHeight="40.0" prefWidth="376.0" />
                         <Label fx:id="statsLabel" alignment="CENTER" minWidth="-Infinity" prefHeight="40.0" prefWidth="73.0" text="Stats" textFill="#3eb9f2">
                            <font>
                               <Font name="Segoe UI Black" size="28.0" />
@@ -185,7 +185,7 @@
                   <VBox fx:id="rightTopVBox" minHeight="-Infinity" prefHeight="-1.0" prefWidth="376.0">
                      <children>
                         <Region minHeight="40.0" prefHeight="40.0" prefWidth="321.0" />
-                        <HBox alignment="CENTER" prefHeight="0.0" prefWidth="376.0">
+                        <HBox alignment="CENTER" minHeight="35.0" prefHeight="35.0" maxHeight="35.0" prefWidth="376.0">
                            <children>
                               <Region minWidth="43.0" prefHeight="35.0" prefWidth="140.0" />
                               <Label alignment="CENTER" minWidth="-Infinity" prefHeight="35.0" prefWidth="160.0" text="Schedule" textFill="#3eb9f2">
@@ -205,7 +205,7 @@
                            </children>
                         </HBox>
                         <Region minHeight="20.0" prefHeight="20.0" prefWidth="321.0" />
-                        <VBox fx:id="scheduleConfigVBox" alignment="CENTER" minHeight="-Infinity" spacing="48.0" prefWidth="376.0">
+                        <VBox fx:id="scheduleConfigVBox" alignment="CENTER" minHeight="-Infinity" spacing="20.0" prefWidth="376.0">
                            <children>
                               <HBox alignment="TOP_CENTER" fillHeight="false" spacing="16.0" minHeight="-Infinity">
                                  <children>
