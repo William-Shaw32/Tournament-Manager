@@ -94,11 +94,39 @@ public class Schedule
     {
         if(playoffsStarted)
             return;
+        // Preserves existing games and their play order when the qualifying count is unchanged
+        if(numAdvancing == getPlayoffPlayerCount())
+        {
+            if(numAdvancing >= 4)
+                updateThirdPlaceGame(thirdPlaceGame);
+            return;
+        }
         rounds.removeIf(round -> round.playoff);
         rankings.clear();
         if(numAdvancing < 2)
             return;
         rounds.addAll(new PlayoffBuilder(numAdvancing, rankings, thirdPlaceGame).build());
+    }
+
+    /**
+     * This function changes only the third place game while preserving the rest of the bracket
+     * A newly added bronze game comes before the final without changing an existing manual order
+     * @param thirdPlaceGame Whether the semifinal losers should play for third place
+     */
+    private void updateThirdPlaceGame(boolean thirdPlaceGame)
+    {
+        Round finalRound = rounds.get(rounds.size() - 1);
+        Game bronze = getThirdPlaceGame();
+        if(thirdPlaceGame && bronze == null)
+        {
+            Game championship = getChampionshipGame();
+            bronze = new Game(new Game.Slot(championship.getSlotA().getSourceGame(), true),
+                new Game.Slot(championship.getSlotB().getSourceGame(), true), true);
+            finalRound.games.add(0, bronze);
+        }
+        else if(!thirdPlaceGame && bronze != null)
+            finalRound.games.remove(bronze);
+        finalRound.name = thirdPlaceGame ? "Finals" : "Final";
     }
 
     /**
