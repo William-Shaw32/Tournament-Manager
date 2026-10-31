@@ -77,8 +77,23 @@ public class MainControllerUtilities
     public static void configureScoreToWinTextField(TextField scoreToWinTextField)
     {
         TextFormatter<String> formatter = new TextFormatter<>(change ->
-            change.getControlNewText().matches("\\d*") ? change : null
-        );
+        {
+            String text = change.getControlNewText();
+            if(text.isEmpty())
+                return change;
+            if(!text.matches("\\d*"))
+                return null;
+            // Rejects numbers that cannot be stored as a score before the text listener receives them
+            try
+            {
+                Integer.parseInt(text);
+                return change;
+            }
+            catch(NumberFormatException exception)
+            {
+                return null;
+            }
+        });
         scoreToWinTextField.setTextFormatter(formatter);
     }
 
