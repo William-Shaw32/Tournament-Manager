@@ -5,7 +5,6 @@ import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.Optional;
 import java.util.Queue;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -115,7 +114,6 @@ public class MainController
     private AtomicInteger currentGameIndex = new AtomicInteger(0);
     private AtomicInteger displayedRoundStart = new AtomicInteger(0);
     private ArrayList<Player> seedOrder = new ArrayList<>();
-    private HashMap<Player, Player> preliminaryStats = new HashMap<>();
     private boolean updatingPlayers;
     private boolean editingBracket;
     private BooleanProperty tournamentIsActive = new SimpleBooleanProperty(false);
@@ -296,7 +294,6 @@ public class MainController
             return;
         }
         schedule = numGamesEach == 0 ? new Schedule() : new ScheduleBuilder(players, numGamesEach).build();
-        preliminaryStats.clear();
         schedule.setPlayoffs(playersAdvancingSpinner.getValue(), thirdPlaceGameCheckBox.isSelected());
         currentGameIndex.set(0);
         refreshSchedule();
@@ -488,8 +485,6 @@ public class MainController
             players.sort(null);
             playersTableView.getItems().setAll(players);
             playersTableView.refresh();
-            preliminaryStats.get(playerA).updateStats(player1Score, player2Score);
-            preliminaryStats.get(playerB).updateStats(player2Score, player1Score);
         }
         currentGame.finish(player1Score > player2Score ? playerA : playerB);
         if(currentGame.isPlayoff())
@@ -586,13 +581,11 @@ public class MainController
         gamesEachSpinner.setDisable(true);
         generateScheduleButton.setDisable(true);
         addPlayerButton.setDisable(true);
-        preliminaryStats.clear();
-        // Keeps qualifying results separate from stats retained from earlier tournaments
+        // Restores player rows while preserving the displayed stats used for qualification
         for(Player player : seedOrder)
         {
             player.setEliminated(false);
             player.setPlacement(0);
-            preliminaryStats.put(player, new Player(player.getName(), player.getColour()));
         }
         currentGameIndex.set(0);
         currentGame = schedule.getGame(0);
@@ -647,7 +640,6 @@ public class MainController
         startEndTournamentButton.setText("Start Tournament");
         currentGameIndex.set(0);
         schedule = new Schedule();
-        preliminaryStats.clear();
         currentGame = null;
         updatingPlayers = true;
         playersAdvancingSpinner.getValueFactory().setValue(0);
@@ -665,10 +657,9 @@ public class MainController
             return;
         if(currentGame.isPlayoff() && !schedule.playoffsStarted())
         {
-            ArrayList<Player> qualifiers = new ArrayList<>(seedOrder);
-            // Equal standings keep their original addition order
-            if(!preliminaryStats.isEmpty())
-                qualifiers.sort((a, b) -> preliminaryStats.get(a).compareTo(preliminaryStats.get(b)));
+            // Uses the displayed standings, including retained stats, after round robin play
+            // Bracket-only tournaments keep their preserved or shuffled seed order
+            ArrayList<Player> qualifiers = new ArrayList<>(gamesEachSpinner.getValue() == 0 ? seedOrder : players);
             schedule.startPlayoffs(qualifiers);
             // Freezes the qualifying order and marks players outside the bracket as eliminated
             for(int i = 0; i < qualifiers.size(); i++)
@@ -728,7 +719,6 @@ public class MainController
         if(tournamentIsActive.get())
             return;
         schedule = new Schedule();
-        preliminaryStats.clear();
         currentGame = null;
         currentGameIndex.set(0);
         refreshSchedule();
