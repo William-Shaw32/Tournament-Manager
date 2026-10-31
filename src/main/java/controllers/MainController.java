@@ -566,6 +566,9 @@ public class MainController
             Optional<ButtonType> result = alert.showAndWait();
             if(result.isEmpty() || result.get().getButtonData() == ButtonBar.ButtonData.CANCEL_CLOSE)
                 return;
+            // Takes the displayed player order as the starting seed order for either choice
+            seedOrder.clear();
+            seedOrder.addAll(playersTableView.getItems());
             if(result.get().getButtonData() == ButtonBar.ButtonData.YES)
             {
                 // Shuffles seed assignments without changing the announced game order or bracket connections
