@@ -1,0 +1,89 @@
+# Rebuilding unplayed round robin games
+
+`ScheduleFeasibility` is a read-only feasibility backend, independent of the UI
+and of `ScheduleBuilder`'s game-ordering heuristics:
+
+```java
+// Include the newcomer in updatedPlayers before taking this snapshot.
+var feasibility = new ScheduleFeasibility(updatedPlayers, schedule);
+var options = feasibility.nearestOptions(currentGamesEach);
+boolean possible = feasibility.isFeasible(candidateGamesEach);
+```
+
+The options contain only the nearest feasible positive lower value, the current
+positive value if feasible, and the nearest feasible higher value. Missing values
+use `OptionalInt.empty()`. No player stats, games, rounds, or bracket are changed.
+Create a new snapshot after subsequent results or roster changes.
+
+## Round semantics
+
+Completed games keep their original preliminary round indices and player
+identities. Unplayed games may be replaced. Playoff rounds are excluded, and
+rebuilding is rejected after playoffs start. Duplicate played pairings within a
+round, missing roster players, and duplicate roster identities are rejected.
+
+For N updated players and G games each, divide G by N-1: the quotient gives full
+rounds and the remainder gives the per-player target in one final partial round.
+Every full round can be completed by adding its missing pairs. Played games
+cannot be discarded by choosing a target with fewer rounds. Trailing rounds with
+no completed games can disappear. Pairings may repeat across rounds, never
+within a round.
+
+This model permits reopening an earlier round to play its missing pairings after
+a roster change. A later UI/schedule-rebuild integration must account for that;
+this backend does not insert games or move the current-game cursor.
+
+## Exact partial-round decision
+
+For each player, subtract played appearances in that round from its target.
+Negative requirements or invalid parity fail immediately. Remove all played
+pairings, and exclude pairings involving players whose requirement is zero.
+
+Reduce the remaining degree requirements (an f-factor problem) to perfect
+matching: give every required appearance a slot node, and every available pair
+two endpoint nodes joined to each other. Each endpoint also connects to every
+slot of its own player. In a perfect matching, the two endpoints either match
+each other (unused pair) or both match player slots (selected pair). Therefore
+a perfect matching exists exactly when a round completion exists.
+
+`PerfectMatching` uses iterative augmenting paths with Edmonds' blossom
+contraction, rather than recursive scheduling search. Its matching phase is
+O(V^3) in the expanded graph's vertices. This is an exact finite decision;
+it does not attempt game ordering. The expanded graph uses O(N^2) vertices and
+up to O(N^3) edges, so very large rosters still have a resource cost.
+
+Option searches are bounded. Completing every round that contains played games
+to a full round robin supplies a guaranteed feasible upper bound (or the next
+full-round multiple if the current target is already higher). Only Java integer
+range exhaustion can remove the higher option for a valid snapshot.
+
+## Verification
+
+Run `.\mvnw.cmd test`. Tests compare partial-round decisions against independent
+enumeration of every final simple graph for all histories on two through six
+players. The blossom matcher is separately compared with exhaustive matching on
+every six-vertex graph and seeded larger graphs. Integration cases cover parity,
+feasibility gaps, newcomers across multiple rounds, nearest options, snapshot
+immutability, playoffs, invalid history, and integer bounds.
+
+The expanded progress suite reports 898 JUnit cases, including 885 parameterized
+small-tournament scenarios. Each scenario checks both prefix play order and
+scattered completed games against an exhaustive regular-graph oracle, yielding
+1,770 snapshots. It covers every completed-game count, zero to two newcomers,
+and tournaments spanning up to four rounds.
+
+Larger-roster stress adds 2,946 snapshots (up to 26 players after newcomers),
+including start, quarter, middle, final two games, final game, completion, and
+either side of round boundaries. It checks full-round completion certificates,
+the existing schedule as a witness for unchanged rosters, and nearest-option
+selection. A further 1,806 snapshots use actual `ScheduleBuilder` output, checking
+every progress point and every candidate through a guaranteed full-round bound.
+The latter also verifies that fixing another played game cannot create a
+previously impossible completion. These larger tests are property/integration
+checks; exhaustive independent feasibility verification is limited to six players.
+
+Explicit regression cases cover an eight-player tournament at 30, 31, and 32
+completed games, where adding a ninth player requires completing a full round
+plus a partial round (10 games each). Another case checks the last-match tipping
+point: at two games each, replacing one unplayed match with two newcomer matches
+works, but after that original match is played, the same target is impossible.

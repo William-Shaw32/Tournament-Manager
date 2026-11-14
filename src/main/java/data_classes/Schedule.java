@@ -238,6 +238,15 @@ public class Schedule
      */
     public int getNumRounds() { return rounds.size(); }
 
+    /** Gets preliminary rounds in order, excluding the playoff bracket. */
+    public ArrayList<Round> getRoundRobinRounds()
+    {
+        ArrayList<Round> preliminary = new ArrayList<>();
+        for(Round round : rounds)
+            if(!round.playoff) preliminary.add(round);
+        return preliminary;
+    }
+
     /**
      * Gets the original round robin size for terminal tools
      * @return Games in a complete round robin
