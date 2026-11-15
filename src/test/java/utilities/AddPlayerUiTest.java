@@ -122,6 +122,298 @@ public class AddPlayerUiTest
         });
     }
 
+    private static void answerNextDialog(ButtonBar.ButtonData data)
+    {
+        Platform.runLater(() ->
+        {
+            DialogPane pane = activeDialog();
+            ButtonType answer = pane.getButtonTypes().stream().filter(b -> b.getButtonData() == data).findFirst().orElseThrow();
+            ((Button)pane.lookupButton(answer)).fire();
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test public void integratedKeepStatsRestartAndWithdrawalWithViewerOpen() throws Exception
+    {
+        onFxThread(() ->
+        {
+            Stage stage = new Stage();
+            MainController controller = null;
+            try
+            {
+                controller = main(stage);
+                for(int i = 0; i < 4; i++) button(controller, "addPlayerButton").fire();
+                spinner(controller, "gamesEachSpinner").getValueFactory().setValue(2);
+                button(controller, "generateScheduleButton").fire();
+                button(controller, "viewGameHistoryButton").fire();
+                Stage viewer = field(controller, "historyStage");
+                TableView<Game> log = (TableView<Game>)viewer.getScene().lookup("#gameHistoryTable");
+                button(controller, "startEndTournamentButton").fire();
+                Schedule first = field(controller, "schedule");
+                answerNextDialog(ButtonBar.ButtonData.CANCEL_CLOSE);
+                button(controller, "startEndTournamentButton").fire();
+                assertSame(first, field(controller, "schedule"));
+                assertEquals("End Tournament", button(controller, "startEndTournamentButton").getText());
+                for(int game = 0; game < 4; game++)
+                {
+                    spinner(controller, "player1Spinner").getValueFactory().setValue(11);
+                    button(controller, "endGameButton").fire();
+                }
+                ArrayList<Player> roster = field(controller, "players");
+                var kept = new java.util.IdentityHashMap<Player, Player.Statistics>();
+                for(Player player : roster) kept.put(player, player.statistics());
+                answerNextDialog(ButtonBar.ButtonData.NO); // Keep Stats.
+                button(controller, "startEndTournamentButton").fire();
+                assertTrue(((Schedule)field(controller, "schedule")).isEmpty());
+                assertTrue(log.getItems().isEmpty());
+                assertTrue(button(controller, "viewGameHistoryButton").isDisabled());
+                for(Player player : roster) assertEquals(kept.get(player), player.statistics());
+
+                button(controller, "generateScheduleButton").fire();
+                assertEquals(4, log.getItems().size());
+                button(controller, "startEndTournamentButton").fire();
+                Game result = field(controller, "currentGame");
+                spinner(controller, "player1Spinner").getValueFactory().setValue(11);
+                button(controller, "endGameButton").fire();
+                TableView<Player> table = field(controller, "playersTableView");
+                table.getSelectionModel().select(result.getWinner());
+                confirmRemoval("longer");
+                button(controller, "removePlayerButton").fire();
+                assertEquals(3, roster.size());
+                for(Player player : roster) assertEquals("Only second-tournament result is discounted",
+                    kept.get(player), player.statistics());
+                assertTrue(log.getItems().stream().anyMatch(Game::isDiscounted));
+            }
+            finally
+            {
+                if(controller != null)
+                {
+                    Stage viewer = field(controller, "historyStage");
+                    if(viewer != null) viewer.close();
+                }
+                stage.close();
+            }
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test public void integratedBracketOnlyWithByesBronzeAndFrozenStats()
+        throws Exception
+    {
+        onFxThread(() ->
+        {
+            Stage stage = new Stage();
+            MainController controller = null;
+            try
+            {
+                controller = main(stage);
+                for(int i = 0; i < 5; i++) button(controller, "addPlayerButton").fire();
+                spinner(controller, "gamesEachSpinner").getValueFactory().setValue(0);
+                spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(5);
+                ((javafx.scene.control.CheckBox)field(controller, "thirdPlaceGameCheckBox")).setSelected(true);
+                button(controller, "generateScheduleButton").fire();
+                button(controller, "viewGameHistoryButton").fire();
+                answerNextDialog(ButtonBar.ButtonData.CANCEL_CLOSE);
+                button(controller, "startEndTournamentButton").fire();
+                assertFalse(((Schedule)field(controller, "schedule")).playoffsStarted());
+                answerNextDialog(ButtonBar.ButtonData.NO); // Preserve seed order.
+                button(controller, "startEndTournamentButton").fire();
+                Schedule schedule = field(controller, "schedule");
+                assertTrue(schedule.playoffsStarted());
+                assertEquals(5, schedule.getNumGamesRemaining()); // Four elimination games plus bronze.
+                for(int game = 0; game < 5; game++)
+                {
+                    Game current = field(controller, "currentGame");
+                    assertTrue(current.isReady());
+                    spinner(controller, "player1Spinner").getValueFactory().setValue(11);
+                    button(controller, "endGameButton").fire();
+                    assertEquals(Integer.valueOf(11), current.getScoreA());
+                }
+                assertEquals(0, schedule.getNumGamesRemaining());
+                ArrayList<Player> roster = field(controller, "players");
+                for(Player player : roster) assertEquals(0, player.getGamesPlayed());
+                for(int position = 1; position <= 3; position++)
+                {
+                    final int expected = position;
+                    assertEquals(1, roster.stream().filter(player -> player.getPlacement() == expected).count());
+                }
+                Stage viewer = field(controller, "historyStage");
+                var pages = (javafx.scene.control.Pagination)viewer.getScene().lookup("#historyPagination");
+                pages.setCurrentPageIndex(schedule.getNumRounds() - 1);
+                TableView<Game> log = (TableView<Game>)viewer.getScene().lookup("#gameHistoryTable");
+                assertEquals(2, log.getItems().size());
+                for(Game game : log.getItems()) assertTrue(game.getPlayed());
+            }
+            finally
+            {
+                if(controller != null)
+                {
+                    Stage viewer = field(controller, "historyStage");
+                    if(viewer != null) viewer.close();
+                }
+                stage.close();
+            }
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test public void newcomerIsImmediatelySortedIntoStandings() throws Exception
+    {
+        onFxThread(() ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                for(int i = 0; i < 4; i++) button(controller, "addPlayerButton").fire();
+                spinner(controller, "gamesEachSpinner").getValueFactory().setValue(2);
+                button(controller, "generateScheduleButton").fire();
+                button(controller, "startEndTournamentButton").fire();
+                spinner(controller, "player1Spinner").getValueFactory().setValue(11);
+                button(controller, "endGameButton").fire();
+                TableView<Player> table = field(controller, "playersTableView");
+                for(int i = 1; i < 4; i++) assertTrue(table.getItems().get(i-1).compareTo(table.getItems().get(i)) <= 0);
+                Platform.runLater(() ->
+                {
+                    DialogPane pane = activeDialog();
+                    ((ToggleButton)pane.lookup("#length-same")).setSelected(true);
+                    ButtonType confirm = pane.getButtonTypes().stream().filter(b -> b != ButtonType.CANCEL).findFirst().orElseThrow();
+                    ((Button)pane.lookupButton(confirm)).fire();
+                });
+                button(controller, "addPlayerButton").fire();
+                Player newcomer = table.getSelectionModel().getSelectedItem();
+                assertTrue(table.getItems().contains(newcomer));
+                for(int i = 1; i < table.getItems().size(); i++)
+                    assertTrue("Standings are sorted immediately after addition",
+                        table.getItems().get(i - 1).compareTo(table.getItems().get(i)) <= 0);
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test public void historyWindowTracksScoresReorderingAndDiscountsWithoutEditing() throws Exception
+    {
+        onFxThread(() ->
+        {
+            Stage stage = new Stage();
+            MainController controller = null;
+            try
+            {
+                controller = main(stage);
+                assertTrue(button(controller, "viewGameHistoryButton").isDisabled());
+                for(int i = 0; i < 4; i++) button(controller, "addPlayerButton").fire();
+                spinner(controller, "gamesEachSpinner").getValueFactory().setValue(4);
+                spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(4);
+                ((javafx.scene.control.CheckBox)field(controller, "thirdPlaceGameCheckBox")).setSelected(true);
+                button(controller, "generateScheduleButton").fire();
+                button(controller, "viewGameHistoryButton").fire();
+                Stage viewer = field(controller, "historyStage");
+                assertTrue(viewer.isShowing());
+                Parent root = viewer.getScene().getRoot();
+                TableView<Game> table = (TableView<Game>)root.lookup("#gameHistoryTable");
+                javafx.scene.control.Pagination pages = (javafx.scene.control.Pagination)root.lookup("#historyPagination");
+                Schedule schedule = field(controller, "schedule");
+                assertEquals(schedule.getGamesInRound(0), table.getItems());
+                root.applyCss();
+                root.layout();
+                double headerHeight = table.lookup(".column-header-background").getLayoutBounds().getHeight();
+                assertTrue("Short tables end at the last game", table.getHeight()
+                    <= headerHeight + table.getItems().size() * table.getFixedCellSize() + 4);
+                assertFalse(table.isEditable());
+                assertNull(table.getSelectionModel());
+                for(var column : table.getColumns())
+                {
+                    assertFalse(column.isSortable());
+                    assertFalse(column.isReorderable());
+                    assertFalse(column.isEditable());
+                }
+                assertEquals("", table.getColumns().get(1).getCellData(0));
+                assertEquals("Upcoming", table.getColumns().get(3).getCellData(0));
+                pages.setCurrentPageIndex(schedule.getNumRounds() - 1);
+                root.applyCss();
+                root.layout();
+                int placementRows = 0;
+                for(var node : table.lookupAll(".history-player-a"))
+                    if(node instanceof javafx.scene.control.TableCell<?,?> cell && !cell.isEmpty())
+                    {
+                        Game game = (Game)cell.getTableRow().getItem();
+                        var border = cell.getBorder().getStrokes().getFirst();
+                        assertEquals(7, border.getWidths().getLeft(), 0.01);
+                        assertEquals(javafx.scene.paint.Color.web(game.isThirdPlace() ? "#bf805b" : "#c9a24d"),
+                            border.getLeftStroke());
+                        placementRows++;
+                    }
+                assertEquals(2, placementRows);
+                pages.setCurrentPageIndex(0);
+                Game moved = schedule.getGame(3);
+                try
+                {
+                    var reorder = MainController.class.getDeclaredMethod("reorderGame", int.class, int.class);
+                    reorder.setAccessible(true);
+                    reorder.invoke(controller, 3, 0);
+                }
+                catch(ReflectiveOperationException exception) { throw new AssertionError(exception); }
+                assertSame(moved, table.getItems().getFirst());
+                assertEquals(schedule.getGamesInRound(0), table.getItems());
+
+                pages.setCurrentPageIndex(1);
+                assertEquals(schedule.getGamesInRound(1), table.getItems());
+                button(controller, "viewGameHistoryButton").fire();
+                assertSame(viewer, field(controller, "historyStage"));
+                assertEquals(1, pages.getCurrentPageIndex());
+                pages.setCurrentPageIndex(0);
+                button(controller, "startEndTournamentButton").fire();
+                spinner(controller, "player1Spinner").getValueFactory().setValue(11);
+                spinner(controller, "player2Spinner").getValueFactory().setValue(7);
+                button(controller, "endGameButton").fire();
+                assertEquals("11–7", table.getColumns().get(1).getCellData(0));
+                assertEquals("Played", table.getColumns().get(3).getCellData(0));
+                assertEquals(moved.getPlayerA().getName(), table.getColumns().get(0).getCellData(0));
+                assertEquals(moved.getPlayerB().getName(), table.getColumns().get(2).getCellData(0));
+
+                ((TableView<Player>)field(controller, "playersTableView")).getSelectionModel().select(moved.getWinner());
+                confirmRemoval("longer");
+                button(controller, "removePlayerButton").fire();
+                schedule = field(controller, "schedule");
+                assertEquals(schedule.getGamesInRound(0), table.getItems());
+                assertEquals("Discounted", table.getColumns().get(3).getCellData(0));
+                assertEquals("11–7", table.getColumns().get(1).getCellData(0));
+                root.applyCss();
+                root.layout();
+                boolean statusRendered = false;
+                for(var node : table.lookupAll(".table-cell"))
+                    if(node instanceof javafx.scene.control.TableCell<?,?> cell && "Discounted".equals(cell.getText()))
+                    {
+                        statusRendered = true;
+                        assertEquals(javafx.scene.paint.Color.web("#f18a8a"), cell.getTextFill());
+                        for(var text : cell.lookupAll(".text"))
+                            if(text instanceof Text t) assertFalse(t.isStrikethrough());
+                    }
+                assertTrue(statusRendered);
+                // Playoff placeholders are visible before seeds are locked, then resolve to names.
+                int firstPlayoff = schedule.getRoundRobinRounds().size();
+                pages.setCurrentPageIndex(firstPlayoff);
+                assertFalse(((String)table.getColumns().get(0).getCellData(0)).isBlank());
+                assertEquals("", table.getColumns().get(1).getCellData(0));
+                assertEquals("Upcoming", table.getColumns().get(3).getCellData(0));
+                ((controllers.GameHistoryView)root).refresh(new Schedule());
+                assertTrue(table.getItems().isEmpty());
+                assertTrue(pages.isDisabled());
+                assertEquals("No Schedule", ((javafx.scene.control.Label)root.lookup("#historyRoundTitle")).getText());
+            }
+            finally
+            {
+                if(controller != null)
+                {
+                    Stage viewer = field(controller, "historyStage");
+                    if(viewer != null) viewer.close();
+                }
+                stage.close();
+            }
+        });
+    }
+
     @Test public void removalCancellationDiscountedHistoryAndStandings() throws Exception
     {
         onFxThread(() ->

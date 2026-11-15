@@ -1,0 +1,101 @@
+.history-root {
+    -fx-background-color: #1b1f23;
+}
+
+.history-title {
+    -fx-font-family: "Segoe UI Black";
+    -fx-font-size: 28px;
+    -fx-text-fill: #3eb9f2;
+}
+
+.history-round-title {
+    -fx-font-family: "Segoe UI Black";
+    -fx-font-size: 22px;
+    -fx-text-fill: #3eb9f2;
+}
+
+.history-root .table-view {
+    -fx-background-color: #243847;
+    -fx-border-color: #304959;
+}
+
+.history-root .table-row-cell {
+    -fx-background-color: #243847;
+    -fx-font-family: "Segoe UI";
+}
+
+.history-root .table-row-cell:odd {
+    -fx-background-color: #213240;
+}
+
+.history-root .table-cell {
+    -fx-alignment: CENTER;
+    -fx-border-color: transparent transparent #304959 transparent;
+    -fx-font-family: "Segoe UI";
+    -fx-font-size: 16px;
+    -fx-text-fill: #e6edf3;
+}
+
+.history-root .table-cell .text {
+    -fx-fill: #e6edf3;
+    -fx-font-size: 16px;
+    -fx-effect: null;
+    -fx-strikethrough: false;
+}
+
+.history-root .table-cell.status-played,
+.history-root .table-cell.status-discounted,
+.history-root .table-cell.status-upcoming {
+    -fx-font-family: "Segoe UI Semibold";
+}
+
+.history-root .table-cell.status-played,
+.history-root .table-cell.status-played .text {
+    -fx-text-fill: #76d39a;
+    -fx-fill: #76d39a;
+}
+
+.history-root .status-icon {
+    -fx-fill: transparent;
+    -fx-stroke-width: 1.5;
+    -fx-stroke-line-cap: round;
+    -fx-stroke-line-join: round;
+}
+
+.history-root .status-played .status-icon {
+    -fx-stroke: #76d39a;
+}
+
+.history-root .status-discounted .status-icon {
+    -fx-stroke: #f18a8a;
+}
+
+.history-root .status-upcoming .status-icon {
+    -fx-stroke: #54c7f3;
+}
+
+.history-root .table-cell.status-discounted,
+.history-root .table-cell.status-discounted .text {
+    -fx-text-fill: #f18a8a;
+    -fx-fill: #f18a8a;
+}
+
+.history-root .table-cell.status-upcoming,
+.history-root .table-cell.status-upcoming .text {
+    -fx-text-fill: #54c7f3;
+    -fx-fill: #54c7f3;
+}
+
+.history-root .table-row-cell:empty .table-cell {
+    -fx-border-color: transparent;
+}
+
+.history-root .table-row-cell:championship .table-cell.history-player-a {
+    -fx-border-color: transparent transparent #304959 #c9a24d;
+    -fx-border-width: 0 0 1 7;
+}
+
+.history-root .table-row-cell:third-place .table-cell.history-player-a {
+    -fx-border-color: transparent transparent #304959 #bf805b;
+    -fx-border-width: 0 0 1 7;
+}

@@ -369,6 +369,7 @@
 }
 
 .icon-toggle .edit-icon,
+.icon-toggle .history-icon,
 .icon-toggle .bracket-icon
 {
     -fx-fill: white;

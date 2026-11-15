@@ -84,6 +84,7 @@ public class MainController
     @FXML private StackPane roundsStackPane;
     @FXML private ToggleButton editScheduleToggle;
     @FXML private Button viewBracketButton;
+    @FXML private Button viewGameHistoryButton;
     @FXML private Button generateScheduleButton;
     @FXML private Button startEndTournamentButton;
     @FXML private Label numGamesRemainingLabel;
@@ -114,6 +115,8 @@ public class MainController
     private Player playerB;
     private Stage bracketStage;
     private BracketController bracketController;
+    private Stage historyStage;
+    private GameHistoryView historyView;
 
     // Primatives
     private AtomicBoolean dragDropEnabled = new AtomicBoolean(false);
@@ -225,9 +228,36 @@ public class MainController
     // ===========================================================================================================================================
 
     /**
-     * This function opens the read-only bracket window or brings the existing window to the front
+     * Opens the read-only history window or brings the existing window to the front
      * @param e The action-event that triggered the handler
      */
+    @FXML
+    private void viewGameHistory(ActionEvent e)
+    {
+        if(schedule.isEmpty()) return;
+        if(historyStage == null)
+        {
+            Stage owner = (Stage)root.getScene().getWindow();
+            historyView = new GameHistoryView();
+            historyStage = new Stage();
+            historyStage.initOwner(owner);
+            historyStage.setTitle("View Game Log");
+            historyStage.getIcons().addAll(owner.getIcons());
+            historyStage.setScene(new Scene(historyView));
+            historyStage.setMinWidth(660);
+            historyStage.setMinHeight(380);
+            Rectangle2D screen = Screen.getScreensForRectangle(owner.getX(), owner.getY(),
+                owner.getWidth(), owner.getHeight()).getFirst().getVisualBounds();
+            historyStage.setWidth(Math.min(860, screen.getWidth() * 0.9));
+            historyStage.setHeight(Math.min(660, screen.getHeight() * 0.9));
+        }
+        historyView.refresh(schedule);
+        historyStage.show();
+        historyStage.toFront();
+        historyStage.requestFocus();
+    }
+
+    /** Opens the read-only bracket window or brings the existing window to the front. */
     @FXML
     private void viewBracket(ActionEvent e)
     {
@@ -244,7 +274,7 @@ public class MainController
                 Stage owner = (Stage)root.getScene().getWindow();
                 Stage window = new Stage();
                 window.initOwner(owner);
-                window.setTitle("Tournament Bracket");
+                window.setTitle("View Playoff Bracket");
                 window.getIcons().addAll(owner.getIcons());
                 window.setScene(new Scene(bracketRoot));
                 window.setMinWidth(560);
@@ -434,6 +464,7 @@ public class MainController
         players.add(newcomer);
         seedOrder.add(newcomer);
         standingsBaseline.put(newcomer, newcomer.statistics());
+        players.sort(null);
         schedule = rebuilt;
         updatingPlayers = true;
         try
@@ -681,6 +712,7 @@ public class MainController
             return;
         schedule.changeGameIndex(oldIndex, newIndex);
         displayRound();
+        if(historyView != null) historyView.refresh(schedule);
         if(!tournamentIsActive.get() || currentGame == null)
             return;
         Game nextGame = schedule.getGame(currentGameIndex.get());
@@ -929,6 +961,7 @@ public class MainController
         thirdPlaceGameCheckBox.setVisible(thirdPlaceEditable);
         thirdPlaceGameCheckBox.setDisable(!thirdPlaceEditable);
         addPlayerButton.setDisable(active && playerEntryClosed());
+        viewGameHistoryButton.setDisable(schedule.isEmpty());
         removePlayerButton.setDisable(playersTableView.getSelectionModel().getSelectedItem() == null
             || (active && (players.size() <= 2 || playerEntryClosed())));
         startEndTournamentButton.setDisable(editingBracket || (!active && schedule.isEmpty()));
@@ -989,6 +1022,7 @@ public class MainController
      */
     private void refreshBracketView()
     {
+        if(historyView != null) historyView.refresh(schedule);
         if(bracketController == null)
             return;
         bracketController.refreshBracket(schedule);
