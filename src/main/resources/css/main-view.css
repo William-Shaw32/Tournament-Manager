@@ -1,4 +1,13 @@
 /* This is the css file for the main-view fxml file */
+.button:awaiting-playoffs {
+    -fx-font-family: "Segoe UI Black";
+    -fx-font-weight: bold;
+    -fx-font-style: italic;
+    -fx-font-size: 22px;
+}
+.list-cell:discounted-game .text {
+    -fx-strikethrough: true;
+}
 .add-player-dialog .label {
     -fx-font-family: "Segoe UI";
     -fx-text-fill: #dbe4ee;

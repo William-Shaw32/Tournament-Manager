@@ -1,5 +1,38 @@
 # Rebuilding unplayed round robin games
 
+## Player withdrawal
+
+The live Remove action now uses the same Fewer / Same / More dialog as Add.
+It is disabled during playoffs, after completion, when no player is selected,
+or when only two players remain. Either nonzero current score blocks a roster
+change with a Close-only message before any length dialog appears.
+
+`Schedule.withoutPlayer` creates a non-mutating preview: played games against
+the departing player become discounted history, and their unplayed fixtures
+disappear. Feasibility ignores discounted games; rebuilding preserves them in
+their historical round, even when only discounted history remains in a trailing
+round. They are played/locked, skipped by advancement, faded and struck through,
+with no tooltip. They do not count in Games Each or Remaining Games. Previously
+discounted games remain discounted through subsequent removals and additions.
+
+Completed games store both scores. `TournamentStandings.calculate` rebuilds
+statistics from counted preliminary results plus the baseline captured when the
+tournament started. This retains statistics kept from earlier tournaments while
+removing only the current tournament's discounted wins/appearances/rallies.
+Calculation and regeneration occur before committing the removal, so Cancel
+changes neither history, standings, roster, colours nor the current game.
+
+The existing unstarted bracket/order is preserved when its advancing count
+still fits the reduced roster. If fewer players remain than were configured to
+advance, that count is reduced to the remaining roster size and the bracket is
+rebuilt. Pending bracket edits remain pending.
+
+Removal validation covers 9,459 regenerated schedules/standings at start, middle,
+near completion, completion and round boundaries, repeated removals followed by
+additions, retained historical stats, and history-only trailing rounds. Live
+JavaFX tests also check Cancel, active-score blocking, bracket resizing, the
+two-player cutoff, and actual faded strikethrough rendering without a tooltip.
+
 `ScheduleFeasibility` is a read-only feasibility backend, independent of the UI
 and of `ScheduleBuilder`'s game-ordering heuristics:
 

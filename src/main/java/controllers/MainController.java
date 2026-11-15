@@ -7,6 +7,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Optional;
 import java.util.Queue;
+import java.util.Map;
+import java.util.IdentityHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -17,6 +19,7 @@ import data_classes.Schedule;
 import data_classes.ScheduleBuilder;
 import data_classes.ScheduleFeasibility;
 import data_classes.ScheduleRebuilder;
+import data_classes.TournamentStandings;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.css.PseudoClass;
@@ -117,6 +120,7 @@ public class MainController
     private AtomicInteger currentGameIndex = new AtomicInteger(0);
     private AtomicInteger displayedRoundStart = new AtomicInteger(0);
     private ArrayList<Player> seedOrder = new ArrayList<>();
+    private Map<Player, Player.Statistics> standingsBaseline = new IdentityHashMap<>();
     private boolean updatingPlayers;
     private boolean editingBracket;
     private BooleanProperty tournamentIsActive = new SimpleBooleanProperty(false);
@@ -197,13 +201,11 @@ public class MainController
         // Lister to cache the selected player whenever a row of the table view is selected
         playersTableView.getSelectionModel().selectedItemProperty().addListener(
             (obs, oldP, newP) -> {
-                if (newP != null) selectedPlayer = newP;
+                selectedPlayer = newP;
+                updateTournamentControls();
             }
         );
-        // Binds remove player button disable to whether a player is selected or not
-        removePlayerButton.disableProperty().bind(
-            playersTableView.getSelectionModel().selectedItemProperty().isNull().or(tournamentIsActive)
-        );
+        removePlayerButton.setDisable(true);
         // Configures score to win texxt field to take only digits
         MainControllerUtilities.configureScoreToWinTextField(scoreToWinTextField);
         // Listens for changes in the score to win label
@@ -371,7 +373,7 @@ public class MainController
         }
         playersTableView.setVisible(true);
         statsLabel.setVisible(true);
-        String name = "Player " + (players.size()+1);
+        String name = nextPlayerName();
         Color colour = null;
         if(!cachedColours.isEmpty())
             colour = cachedColours.poll();
@@ -398,36 +400,32 @@ public class MainController
         clearSchedule();
     }
 
+    /** Temporary names reflect the new roster size and may be duplicated. */
+    private String nextPlayerName()
+    {
+        return "Player " + (players.size() + 1);
+    }
+
     /** Adds exactly one player only after a feasible length has been confirmed. */
     private void addPlayerDuringTournament()
     {
         if(playerEntryClosed()) return;
+        if(blockPlayerChangeForActiveScore()) return;
         Color colour = cachedColours.isEmpty()
             ? DynamicColouringUtilities.generateNextColour(numColoursGenerated) : cachedColours.peek();
-        Player newcomer = new Player("Player " + (players.size() + 1), colour);
+        Player newcomer = new Player(nextPlayerName(), colour);
         ArrayList<Player> expanded = new ArrayList<>(players);
         expanded.add(newcomer);
         ScheduleFeasibility.Options options = new ScheduleFeasibility(expanded, schedule)
             .nearestOptions(gamesEachSpinner.getValue());
         int playoffGames = 0;
         for(Schedule.Round round : schedule.getPlayoffRounds()) playoffGames += round.getGames().size();
-        int completedGames = 0;
-        for(Schedule.Round round : schedule.getRoundRobinRounds())
-            for(Game game : round.getGames()) if(game.getPlayed()) completedGames++;
+        int completedGames = schedule.getCountedGamesPlayed();
         AddPlayerDialog dialog = new AddPlayerDialog(options, gamesEachSpinner.getValue(), expanded.size(),
             playoffGames, completedGames);
         dialog.initOwner(root.getScene().getWindow());
         Optional<Integer> selected = dialog.showAndWait();
         if(selected.isEmpty()) return;
-
-        if(player1Spinner.getValue() != 0 || player2Spinner.getValue() != 0)
-        {
-            Alert warning = MainControllerUtilities.createDecisionAlert(Alert.AlertType.WARNING, "Warning",
-                "Add Player: Regenerate Unplayed Games", "This action will discard the score of the current game");
-            warning.initOwner(root.getScene().getWindow());
-            Optional<ButtonType> answer = warning.showAndWait();
-            if(answer.isEmpty() || answer.get().getButtonData() != ButtonBar.ButtonData.YES) return;
-        }
 
         // Build first: cancellation or a construction failure cannot partially change the roster.
         Schedule rebuilt = ScheduleRebuilder.rebuild(expanded, schedule, selected.get());
@@ -435,6 +433,7 @@ public class MainController
         else cachedColours.poll();
         players.add(newcomer);
         seedOrder.add(newcomer);
+        standingsBaseline.put(newcomer, newcomer.statistics());
         schedule = rebuilt;
         updatingPlayers = true;
         try
@@ -468,6 +467,15 @@ public class MainController
     @FXML
     private void removePlayer(ActionEvent e)
     {
+        if(selectedPlayer == null || !players.contains(selectedPlayer)) return;
+        if(tournamentIsActive.get() && players.size() <= 2) return;
+        if(tournamentIsActive.get() && playerEntryClosed()) return;
+        if(blockPlayerChangeForActiveScore()) return;
+        if(tournamentIsActive.get())
+        {
+            removePlayerDuringTournament();
+            return;
+        }
         players.remove(selectedPlayer);
         seedOrder.remove(selectedPlayer);
         updatingPlayers = true;
@@ -485,6 +493,61 @@ public class MainController
         }
         updatingPlayers = false;
         clearSchedule();
+    }
+
+    private void removePlayerDuringTournament()
+    {
+        Player departing = selectedPlayer;
+        ArrayList<Player> remaining = new ArrayList<>(players);
+        remaining.remove(departing);
+        Schedule preview = schedule.withoutPlayer(departing);
+        // More players may have been configured to advance than now remain.
+        if(preview.getPlayoffPlayerCount() > remaining.size())
+            preview.setPlayoffs(remaining.size(), preview.getThirdPlaceGame() != null);
+        var options = new ScheduleFeasibility(remaining, preview).nearestOptions(gamesEachSpinner.getValue());
+        int playoffGames = 0;
+        for(Schedule.Round round : preview.getPlayoffRounds()) playoffGames += round.getGames().size();
+        AddPlayerDialog dialog = new AddPlayerDialog(options, gamesEachSpinner.getValue(), remaining.size(),
+            playoffGames, preview.getCountedGamesPlayed(), true);
+        dialog.initOwner(root.getScene().getWindow());
+        Optional<Integer> selected = dialog.showAndWait();
+        if(selected.isEmpty()) return;
+
+        Schedule rebuilt = ScheduleRebuilder.rebuild(remaining, preview, selected.get());
+        Map<Player, Player.Statistics> standings = TournamentStandings.calculate(remaining, rebuilt, standingsBaseline);
+        // Commit only after the schedule and standings have both been calculated successfully.
+        players.remove(departing);
+        seedOrder.remove(departing);
+        cachedColours.offer(departing.getColour());
+        schedule = rebuilt;
+        for(Player player : players)
+        {
+            player.restoreStatistics(standings.get(player));
+            player.setEliminated(false);
+            player.setPlacement(0);
+        }
+        players.sort(null);
+        updatingPlayers = true;
+        try
+        {
+            gamesEachSpinner.getValueFactory().setValue(selected.get());
+            MainControllerUtilities.updatePlayersAdvancingSpinner(playersAdvancingSpinner, players.size());
+            if(!editingBracket)
+            {
+                playersAdvancingSpinner.getValueFactory().setValue(schedule.getPlayoffPlayerCount());
+                thirdPlaceGameCheckBox.setSelected(schedule.getThirdPlaceGame() != null);
+            }
+        }
+        finally { updatingPlayers = false; }
+        playersTableView.getItems().setAll(players);
+        playersTableView.getSelectionModel().clearSelection();
+        MainControllerUtilities.resizePlayersTable(playersTableView, rightVBox, rightTopVBox);
+        currentGameIndex.set(schedule.nextUnplayedIndex(0));
+        currentGame = schedule.getGame(currentGameIndex.get());
+        clearScoreboard();
+        updatePlacements();
+        refreshSchedule();
+        if(currentGame != null) loadCurrentGame();
     }
 
     /**
@@ -521,6 +584,12 @@ public class MainController
     {  
         if(currentGame == null || editingBracket)
             return;
+        if(awaitingPlayoffs())
+        {
+            beginPlayoffs();
+            loadCurrentGame();
+            return;
+        }
         // Checks player scores
         int player1Score = player1Spinner.getValue();
         int player2Score = player2Spinner.getValue();
@@ -555,7 +624,7 @@ public class MainController
             playersTableView.getItems().setAll(players);
             playersTableView.refresh();
         }
-        currentGame.finish(player1Score > player2Score ? playerA : playerB);
+        currentGame.finish(player1Score, player2Score);
         if(currentGame.isPlayoff())
         {
             // Fades players only when they have no remaining games, including a possible third place match
@@ -649,6 +718,8 @@ public class MainController
             }
         }
         tournamentIsActive.set(true);
+        standingsBaseline.clear();
+        for(Player player : players) standingsBaseline.put(player, player.statistics());
         startEndTournamentButton.setText("End Tournament");
         gamesEachSpinner.setDisable(true);
         generateScheduleButton.setDisable(true);
@@ -729,18 +800,15 @@ public class MainController
             return;
         if(currentGame.isPlayoff() && !schedule.playoffsStarted())
         {
-            // Uses the displayed standings, including retained stats, after round robin play
-            // Bracket-only tournaments keep their preserved or shuffled seed order
-            ArrayList<Player> qualifiers = new ArrayList<>(gamesEachSpinner.getValue() == 0 ? seedOrder : players);
-            schedule.startPlayoffs(qualifiers);
-            // Freezes the qualifying order and marks players outside the bracket as eliminated
-            for(int i = 0; i < qualifiers.size(); i++)
-                qualifiers.get(i).setEliminated(i >= playersAdvancingSpinner.getValue());
-            players.clear();
-            players.addAll(qualifiers);
-            playersTableView.getItems().setAll(players);
-            playersTableView.refresh();
-            playersAdvancingSpinner.setDisable(true);
+            if(gamesEachSpinner.getValue() > 0)
+            {
+                clearScoreboard();
+                displayRound();
+                updateTournamentControls();
+                return;
+            }
+            // Bracket-only tournaments still begin directly after their seed-order prompt.
+            beginPlayoffs();
         }
         if(!currentGame.isReady())
             return;
@@ -760,6 +828,25 @@ public class MainController
         roundsPagination.setCurrentPageIndex(schedule.getRoundIndex(currentGameIndex.get()));
         displayRound();
         updateTournamentControls();
+    }
+
+    private boolean awaitingPlayoffs()
+    {
+        return tournamentIsActive.get() && !schedule.playoffsStarted()
+            && currentGame != null && currentGame.isPlayoff() && gamesEachSpinner.getValue() > 0;
+    }
+
+    private void beginPlayoffs()
+    {
+        ArrayList<Player> qualifiers = new ArrayList<>(gamesEachSpinner.getValue() == 0 ? seedOrder : players);
+        schedule.startPlayoffs(qualifiers);
+        for(int i = 0; i < qualifiers.size(); i++)
+            qualifiers.get(i).setEliminated(i >= schedule.getPlayoffPlayerCount());
+        players.clear();
+        players.addAll(qualifiers);
+        playersTableView.getItems().setAll(players);
+        playersTableView.refresh();
+        playersAdvancingSpinner.setDisable(true);
     }
 
     /**
@@ -813,12 +900,15 @@ public class MainController
         editingBracket = false;
         updatePlacements();
         refreshSchedule();
-        // A completed preliminary stage can begin a newly added bracket immediately
-        if(currentGame == null)
+        // A waiting playoff game may have been replaced or removed by this edit.
+        if(currentGame == null || (!schedule.playoffsStarted() && currentGame.isPlayoff()))
         {
+            currentGameIndex.set(schedule.nextUnplayedIndex(0));
             currentGame = schedule.getGame(currentGameIndex.get());
             if(currentGame != null)
                 loadCurrentGame();
+            else
+                clearScoreboard();
         }
         updateTournamentControls();
     }
@@ -831,18 +921,23 @@ public class MainController
     {
         boolean active = tournamentIsActive.get();
         playersTableView.pseudoClassStateChanged(PseudoClass.getPseudoClass("stats-frozen"), schedule.playoffsStarted());
-        boolean playing = active && currentGame != null && !editingBracket;
+        boolean waiting = awaitingPlayoffs();
+        boolean playing = active && currentGame != null && !editingBracket && !waiting;
         gamesEachSpinner.setDisable(active || players.size() < 2);
         playersAdvancingSpinner.setDisable(players.size() < 2 || (active && !editingBracket));
         boolean thirdPlaceEditable = playersAdvancingSpinner.getValue() >= 4 && (!active || editingBracket);
         thirdPlaceGameCheckBox.setVisible(thirdPlaceEditable);
         thirdPlaceGameCheckBox.setDisable(!thirdPlaceEditable);
         addPlayerButton.setDisable(active && playerEntryClosed());
+        removePlayerButton.setDisable(playersTableView.getSelectionModel().getSelectedItem() == null
+            || (active && (players.size() <= 2 || playerEntryClosed())));
         startEndTournamentButton.setDisable(editingBracket || (!active && schedule.isEmpty()));
-        endGameButton.setDisable(!playing);
+        endGameButton.setText(waiting ? "Start Playoffs" : "End Game");
+        endGameButton.pseudoClassStateChanged(PseudoClass.getPseudoClass("awaiting-playoffs"), waiting);
+        endGameButton.setDisable(!playing && !(waiting && !editingBracket));
         player1Spinner.setDisable(!playing);
         player2Spinner.setDisable(!playing);
-        scoreToWinTextField.setDisable(active && currentGame == null);
+        scoreToWinTextField.setDisable(active && (currentGame == null || waiting));
         // Clears reorder mode and its highlight when no schedule remains
         if(schedule.isEmpty())
             editScheduleToggle.setSelected(false);
@@ -897,6 +992,19 @@ public class MainController
         if(bracketController == null)
             return;
         bracketController.refreshBracket(schedule);
+    }
+
+    /** Blocks roster changes before opening any length selection or changing tournament state. */
+    private boolean blockPlayerChangeForActiveScore()
+    {
+        if(!tournamentIsActive.get() || currentGame == null
+            || (player1Spinner.getValue() == 0 && player2Spinner.getValue() == 0)) return false;
+        Alert warning = MainControllerUtilities.createBasicAlert(Alert.AlertType.WARNING, "Warning", null,
+            "Cannot add or remove player while there is an active game score");
+        warning.getButtonTypes().setAll(new ButtonType("Close", ButtonBar.ButtonData.CANCEL_CLOSE));
+        warning.initOwner(root.getScene().getWindow());
+        warning.showAndWait();
+        return true;
     }
 
     /** Closes entry when playoffs start or a preliminary-only tournament finishes. */

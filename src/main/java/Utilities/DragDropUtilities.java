@@ -23,7 +23,6 @@ import javafx.css.PseudoClass;
 import javafx.scene.Node;
 
 import data_classes.Game;
-import java.util.Optional;
 import java.util.function.Function;
 import javafx.scene.paint.Color;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -45,6 +44,7 @@ public class DragDropUtilities
     private static final PseudoClass DROP_ABOVE = PseudoClass.getPseudoClass("drop-above");  // CSS pseudo class for a list-view cell when droping above
     private static final PseudoClass DROP_BELOW = PseudoClass.getPseudoClass("drop-below");  // CSS psuedo class for a list-view cell when dropping below
     private static final PseudoClass PLACEMENT_GAME = PseudoClass.getPseudoClass("placement-game");
+    private static final PseudoClass DISCOUNTED_GAME = PseudoClass.getPseudoClass("discounted-game");
 
     /**
      * Functional interface for building a draggable cell node used to reorder
@@ -152,6 +152,7 @@ public class DragDropUtilities
                     super.updateItem(item, empty);
                     pseudoClassStateChanged(DROP_ABOVE, false);
                     pseudoClassStateChanged(DROP_BELOW, false);
+                    pseudoClassStateChanged(DISCOUNTED_GAME, !empty && item instanceof Game game && game.isDiscounted());
                     // Resets recycled markers while leaving normal selection and drag indicators to CSS
                     Color accent = empty || item == null ? null : accentProvider.apply(item);
                     pseudoClassStateChanged(PLACEMENT_GAME, accent != null);
@@ -276,17 +277,16 @@ public class DragDropUtilities
 
                     if (score1 > 0 || score2 > 0)
                     {
-                        Optional<ButtonType> result = MainControllerUtilities.createDecisionAlert(
-                            Alert.AlertType.WARNING, "Warning", 
-                            "Reorder current game", 
-                            "This action will discard the score of the current game").showAndWait();
-                        if (!result.isPresent() || result.get().getButtonData() == ButtonBar.ButtonData.CANCEL_CLOSE)
-                        {
-                            clearIndicator.run();
-                            e.setDropCompleted(false);
-                            e.consume();
-                            return;    
-                        }
+                        Alert warning = MainControllerUtilities.createBasicAlert(
+                            Alert.AlertType.WARNING, "Warning", null,
+                            "Cannot reorder current game while there is an active game score");
+                        warning.getButtonTypes().setAll(new ButtonType("Close", ButtonBar.ButtonData.CANCEL_CLOSE));
+                        warning.initOwner(listView.getScene().getWindow());
+                        warning.showAndWait();
+                        clearIndicator.run();
+                        e.setDropCompleted(false);
+                        e.consume();
+                        return;
                     }
                 }
     

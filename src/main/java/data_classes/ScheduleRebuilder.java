@@ -38,6 +38,11 @@ public final class ScheduleRebuilder
                 for(Game game : oldRounds.get(round).getGames())
                     if(game.getPlayed())
                     {
+                        if(game.isDiscounted())
+                        {
+                            history.add(game);
+                            continue;
+                        }
                         int a = indices.get(game.getPlayerA()), b = indices.get(game.getPlayerB());
                         played[a][b] = played[b][a] = true;
                         history.add(game);
@@ -71,8 +76,22 @@ public final class ScheduleRebuilder
             }
             rounds.add(history);
         }
+        // History-only rounds may outlive the active round count after withdrawal.
+        for(int round = roundCount; round < oldRounds.size(); round++)
+        {
+            ArrayList<Game> history = new ArrayList<>();
+            for(Game game : oldRounds.get(round).getGames())
+                if(game.isDiscounted()) history.add(game);
+            if(!history.isEmpty())
+            {
+                while(rounds.size() < round) rounds.add(new ArrayList<>());
+                rounds.add(history);
+            }
+        }
         Schedule rebuilt = Schedule.fromRoundRobinRounds(rounds, n);
         rebuilt.inheritUnstartedPlayoffs(previous);
+        if(rebuilt.getPlayoffPlayerCount() > n)
+            rebuilt.setPlayoffs(n, previous.getThirdPlaceGame() != null);
         return rebuilt;
     }
 }

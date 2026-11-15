@@ -16,6 +16,9 @@ public class Game
     private Player winner;
     private boolean played;
     private boolean thirdPlace;
+    private Integer scoreA;
+    private Integer scoreB;
+    private boolean discounted;
 
     /**
      * This class represents a seed or the winner of an earlier playoff game
@@ -189,7 +192,7 @@ public class Game
     }
 
     /**
-     * Gets the recorded winner without storing individual game scores
+     * Gets the recorded winner
      * @return The winner, or null if the game has not finished
      */
     public Player getWinner()
@@ -223,6 +226,36 @@ public class Game
      * @return True if the game has already been played
      */
     public boolean getPlayed() { return played; }
+
+    public boolean isDiscounted() { return discounted; }
+    public boolean countsForStandings() { return played && !discounted && !isPlayoff(); }
+    public Integer getScoreA() { return scoreA; }
+    public Integer getScoreB() { return scoreB; }
+
+    /** A preview copy: discounting never mutates the original game before confirmation. */
+    Game discountedCopy()
+    {
+        if(!played || isPlayoff()) throw new IllegalStateException("Only played preliminary games can be discounted");
+        Game copy = new Game(playerA, playerB);
+        copy.playerA = playerA;
+        copy.playerB = playerB;
+        copy.winner = winner;
+        copy.played = true;
+        copy.scoreA = scoreA;
+        copy.scoreB = scoreB;
+        copy.discounted = true;
+        return copy;
+    }
+
+    /** Scores correspond to the game's displayed A/B order. */
+    public void finish(int scoreA, int scoreB)
+    {
+        if(played || !isReady() || scoreA < 0 || scoreB < 0 || scoreA == scoreB)
+            throw new IllegalArgumentException("A game requires two nonnegative, untied scores and must be unplayed");
+        this.scoreA = scoreA;
+        this.scoreB = scoreB;
+        finish(scoreA > scoreB ? getPlayerA() : getPlayerB());
+    }
 
     /**
      * Marks the game as played

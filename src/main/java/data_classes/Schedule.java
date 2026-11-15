@@ -87,6 +87,41 @@ public class Schedule
         return result;
     }
 
+    /** Read-only withdrawal preview: retain discounted results as history, drop future fixtures. */
+    public Schedule withoutPlayer(Player departing)
+    {
+        if(playoffsStarted) throw new IllegalStateException("Cannot withdraw after playoffs start");
+        Schedule preview = new Schedule();
+        preview.numGamesInFullRound = numGamesInFullRound;
+        for(Round round : rounds)
+        {
+            if(round.playoff) continue;
+            ArrayList<Game> games = new ArrayList<>();
+            for(Game game : round.games)
+            {
+                if(game.isDiscounted()) games.add(game);
+                else if(game.getPlayerA() == departing || game.getPlayerB() == departing)
+                {
+                    if(game.getPlayed()) games.add(game.discountedCopy());
+                }
+                else games.add(game);
+            }
+            preview.rounds.add(new Round(round.name, false, games));
+        }
+        preview.inheritUnstartedPlayoffs(this);
+        return preview;
+    }
+
+    /** Completed matches still contributing to this tournament's standings/length. */
+    public int getCountedGamesPlayed()
+    {
+        int count = 0;
+        for(Round round : rounds)
+            if(!round.playoff)
+                for(Game game : round.games) if(game.countsForStandings()) count++;
+        return count;
+    }
+
     /** Carries the existing unstarted bracket into a rebuilt preliminary schedule. */
     void inheritUnstartedPlayoffs(Schedule previous)
     {

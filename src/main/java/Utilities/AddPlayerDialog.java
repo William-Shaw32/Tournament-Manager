@@ -19,11 +19,18 @@ public final class AddPlayerDialog extends Dialog<Integer>
     public AddPlayerDialog(ScheduleFeasibility.Options options, int currentGamesEach, int playerCount,
         int playoffGames, int completedGames)
     {
-        setTitle("Add Player");
-        setHeaderText("Add Player: Adjust Games Each");
+        this(options, currentGamesEach, playerCount, playoffGames, completedGames, false);
+    }
+
+    public AddPlayerDialog(ScheduleFeasibility.Options options, int currentGamesEach, int playerCount,
+        int playoffGames, int completedGames, boolean removing)
+    {
+        String action = removing ? "Remove Player" : "Add Player";
+        setTitle(action);
+        setHeaderText(action + ": Adjust Games Each");
         getDialogPane().getStylesheets().add(getClass().getResource("/css/main-view.css").toExternalForm());
         getDialogPane().getStyleClass().add("add-player-dialog");
-        ButtonType add = new ButtonType("Add Player", ButtonBar.ButtonData.OK_DONE);
+        ButtonType add = new ButtonType(action, ButtonBar.ButtonData.OK_DONE);
         getDialogPane().getButtonTypes().setAll(add, ButtonType.CANCEL);
 
         ToggleGroup choices = new ToggleGroup();

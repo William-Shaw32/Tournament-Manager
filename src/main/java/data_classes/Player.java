@@ -12,6 +12,22 @@ import javafx.scene.paint.Color;
  */
 public class Player implements Comparable<Player>
 {
+    /** Retains statistics from before this tournament when the user chose Keep Stats. */
+    public record Statistics(int wins, int gamesPlayed, int ralliesWon, int ralliesLost, double ratio) {}
+
+    public Statistics statistics()
+    {
+        return new Statistics(wins, gamesPlayed, ralliesWon, ralliesLost, ratio);
+    }
+
+    public void restoreStatistics(Statistics statistics)
+    {
+        wins = statistics.wins();
+        gamesPlayed = statistics.gamesPlayed();
+        ralliesWon = statistics.ralliesWon();
+        ralliesLost = statistics.ralliesLost();
+        ratio = statistics.ratio();
+    }
 	private String name;      // Player name
 	private Color colour;     // Player colour (Generated dynamically on creation)
 	private int wins;         // Number of wins 

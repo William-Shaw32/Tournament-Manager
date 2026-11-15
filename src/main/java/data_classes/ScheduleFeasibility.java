@@ -39,6 +39,7 @@ public final class ScheduleFeasibility
             boolean[][] played = new boolean[playerCount][playerCount];
             for(Game game : round.getGames())
             {
+                if(game.isDiscounted()) continue;
                 if(game.isPlayoff()) throw new IllegalArgumentException("Playoff game in preliminary round");
                 Integer a = indices.get(game.getPlayerA()), b = indices.get(game.getPlayerB());
                 if(a == null || b == null || a.equals(b))
