@@ -165,7 +165,7 @@
                            </font>
                         </Button>
                         <Region prefHeight="143.0" prefWidth="88.0" />
-                        <Label fx:id="gamesRemainingLabel" alignment="CENTER" minHeight="76.0" minWidth="-Infinity" prefHeight="76.0" prefWidth="209.0" text="Games Remaining:" textFill="#3eb9f2" wrapText="true">
+                        <Label fx:id="gamesRemainingLabel" alignment="CENTER" minHeight="76.0" minWidth="-Infinity" prefHeight="76.0" prefWidth="209.0" text="Remaining Games:" textFill="#3eb9f2" wrapText="true">
                            <font>
                               <Font name="Segoe UI Black" size="20.0" />
                            </font>

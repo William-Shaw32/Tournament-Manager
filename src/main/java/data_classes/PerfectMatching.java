@@ -59,6 +59,9 @@ final class PerfectMatching
         return matched == mate.length;
     }
 
+    /** Partner after a successful matching, used to recover selected pairings. */
+    int partner(int vertex) { return mate[vertex]; }
+
     private int commonBase(int a, int b)
     {
         boolean[] ancestors = new boolean[mate.length];

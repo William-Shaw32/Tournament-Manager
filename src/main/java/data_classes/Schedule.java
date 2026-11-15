@@ -76,6 +76,39 @@ public class Schedule
         }
     }
 
+    /** Creates preliminary rounds explicitly so completed games retain their round. */
+    static Schedule fromRoundRobinRounds(List<ArrayList<Game>> games, int playerCount)
+    {
+        Schedule result = new Schedule();
+        result.numGamesInFullRound = Math.multiplyExact(playerCount, playerCount - 1) / 2;
+        for(ArrayList<Game> round : games)
+            result.rounds.add(new Round("Round Robin " + (result.rounds.size() + 1), false,
+                new ArrayList<>(round)));
+        return result;
+    }
+
+    /** Carries the existing unstarted bracket into a rebuilt preliminary schedule. */
+    void inheritUnstartedPlayoffs(Schedule previous)
+    {
+        if(playoffsStarted || previous.playoffsStarted || hasPlayoffs())
+            throw new IllegalStateException("Only an unstarted bracket can be carried into a new schedule");
+        // Existing seed slots reference this list. Keep that binding so startPlayoffs
+        // resolves the retained games using the standings at the end of preliminary play.
+        rankings = previous.rankings;
+        for(Round round : previous.rounds)
+            if(round.playoff)
+                rounds.add(new Round(round.name, true, new ArrayList<>(round.games)));
+    }
+
+    /** First unfinished game from an index, or the end-of-schedule index. */
+    public int nextUnplayedIndex(int from)
+    {
+        int index = Math.max(0, from);
+        Game game;
+        while((game = getGame(index)) != null && game.getPlayed()) index++;
+        return index;
+    }
+
     /**
      * Rebuilds only the playoff rounds while keeping preliminary games intact
      * @param numAdvancing The number of qualifying players

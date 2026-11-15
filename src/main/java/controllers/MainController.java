@@ -15,6 +15,8 @@ import data_classes.Game;
 import data_classes.Player;
 import data_classes.Schedule;
 import data_classes.ScheduleBuilder;
+import data_classes.ScheduleFeasibility;
+import data_classes.ScheduleRebuilder;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.css.PseudoClass;
@@ -51,6 +53,7 @@ import javafx.scene.paint.Color;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 import utilities.DragDropUtilities;
+import utilities.AddPlayerDialog;
 import utilities.DynamicColouringUtilities;
 import utilities.MainControllerUtilities;
 
@@ -361,6 +364,11 @@ public class MainController
     @FXML
     private void addPlayer(ActionEvent e)
     {
+        if(tournamentIsActive.get())
+        {
+            addPlayerDuringTournament();
+            return;
+        }
         playersTableView.setVisible(true);
         statsLabel.setVisible(true);
         String name = "Player " + (players.size()+1);
@@ -388,6 +396,67 @@ public class MainController
         }
         updatingPlayers = false;
         clearSchedule();
+    }
+
+    /** Adds exactly one player only after a feasible length has been confirmed. */
+    private void addPlayerDuringTournament()
+    {
+        if(playerEntryClosed()) return;
+        Color colour = cachedColours.isEmpty()
+            ? DynamicColouringUtilities.generateNextColour(numColoursGenerated) : cachedColours.peek();
+        Player newcomer = new Player("Player " + (players.size() + 1), colour);
+        ArrayList<Player> expanded = new ArrayList<>(players);
+        expanded.add(newcomer);
+        ScheduleFeasibility.Options options = new ScheduleFeasibility(expanded, schedule)
+            .nearestOptions(gamesEachSpinner.getValue());
+        int playoffGames = 0;
+        for(Schedule.Round round : schedule.getPlayoffRounds()) playoffGames += round.getGames().size();
+        int completedGames = 0;
+        for(Schedule.Round round : schedule.getRoundRobinRounds())
+            for(Game game : round.getGames()) if(game.getPlayed()) completedGames++;
+        AddPlayerDialog dialog = new AddPlayerDialog(options, gamesEachSpinner.getValue(), expanded.size(),
+            playoffGames, completedGames);
+        dialog.initOwner(root.getScene().getWindow());
+        Optional<Integer> selected = dialog.showAndWait();
+        if(selected.isEmpty()) return;
+
+        if(player1Spinner.getValue() != 0 || player2Spinner.getValue() != 0)
+        {
+            Alert warning = MainControllerUtilities.createDecisionAlert(Alert.AlertType.WARNING, "Warning",
+                "Add Player: Regenerate Unplayed Games", "This action will discard the score of the current game");
+            warning.initOwner(root.getScene().getWindow());
+            Optional<ButtonType> answer = warning.showAndWait();
+            if(answer.isEmpty() || answer.get().getButtonData() != ButtonBar.ButtonData.YES) return;
+        }
+
+        // Build first: cancellation or a construction failure cannot partially change the roster.
+        Schedule rebuilt = ScheduleRebuilder.rebuild(expanded, schedule, selected.get());
+        if(cachedColours.isEmpty()) numColoursGenerated++;
+        else cachedColours.poll();
+        players.add(newcomer);
+        seedOrder.add(newcomer);
+        schedule = rebuilt;
+        updatingPlayers = true;
+        try
+        {
+            gamesEachSpinner.getValueFactory().setValue(selected.get());
+            MainControllerUtilities.updatePlayersAdvancingSpinner(playersAdvancingSpinner, players.size());
+        }
+        finally { updatingPlayers = false; }
+        playersTableView.getItems().setAll(players);
+        MainControllerUtilities.resizePlayersTable(playersTableView, rightVBox, rightTopVBox);
+        for(Player player : players)
+        {
+            player.setEliminated(false);
+            player.setPlacement(0);
+        }
+        currentGameIndex.set(schedule.nextUnplayedIndex(0));
+        currentGame = schedule.getGame(currentGameIndex.get());
+        clearScoreboard();
+        refreshSchedule();
+        if(currentGame != null) loadCurrentGame();
+        updatePlacements();
+        playersTableView.getSelectionModel().select(newcomer);
     }
 
     /**
@@ -498,7 +567,7 @@ public class MainController
         scheduleListView.refresh();
 
         // Pulls next game
-        currentGameIndex.set(currentGameIndex.get() + 1);
+        currentGameIndex.set(schedule.nextUnplayedIndex(currentGameIndex.get() + 1));
         currentGame = schedule.getGame(currentGameIndex.get());
         if(currentGame == null)
         {
@@ -583,7 +652,7 @@ public class MainController
         startEndTournamentButton.setText("End Tournament");
         gamesEachSpinner.setDisable(true);
         generateScheduleButton.setDisable(true);
-        addPlayerButton.setDisable(true);
+        addPlayerButton.setDisable(false);
         // Restores player rows while preserving the displayed stats used for qualification
         for(Player player : seedOrder)
         {
@@ -768,7 +837,7 @@ public class MainController
         boolean thirdPlaceEditable = playersAdvancingSpinner.getValue() >= 4 && (!active || editingBracket);
         thirdPlaceGameCheckBox.setVisible(thirdPlaceEditable);
         thirdPlaceGameCheckBox.setDisable(!thirdPlaceEditable);
-        addPlayerButton.setDisable(active);
+        addPlayerButton.setDisable(active && playerEntryClosed());
         startEndTournamentButton.setDisable(editingBracket || (!active && schedule.isEmpty()));
         endGameButton.setDisable(!playing);
         player1Spinner.setDisable(!playing);
@@ -828,6 +897,13 @@ public class MainController
         if(bracketController == null)
             return;
         bracketController.refreshBracket(schedule);
+    }
+
+    /** Closes entry when playoffs start or a preliminary-only tournament finishes. */
+    private boolean playerEntryClosed()
+    {
+        return schedule.playoffsStarted() || (!schedule.isEmpty() && !schedule.hasPlayoffs()
+            && schedule.getNumGamesRemaining() == 0);
     }
 
     /**

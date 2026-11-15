@@ -87,3 +87,32 @@ completed games, where adding a ninth player requires completing a full round
 plus a partial round (10 games each). Another case checks the last-match tipping
 point: at two games each, replacing one unplayed match with two newcomer matches
 works, but after that original match is played, the same target is impossible.
+
+## Live add-player integration
+
+`ScheduleRebuilder.rebuild(updatedPlayers, schedule, gamesEach)` now recovers
+pairings from the exact matching result, constructs the new rounds, and orders
+new matches using appearance/rest priorities. Completed `Game` objects, results,
+and their round indices are retained. Unplayed preliminary games are replaced;
+the unstarted playoff configuration is carried forward. Existing played games
+retain their relative order within each round, preceding its newly ordered games.
+The original schedule and player statistics are not mutated by rebuilding.
+
+During a live preliminary stage, Add opens a three-choice dialog: nearest lower,
+current, nearest higher. Unavailable choices remain visible and faded. Totals
+include the confirmed playoff games, if any. Cancel leaves the entire tournament
+unchanged, including entered current-game scores and the colour cache. Confirm
+adds exactly one player and resumes at the first unplayed game; entered current
+scores are reset as explained by the dialog. Add is disabled after playoffs start.
+Pending bracket edits remain pending through this workflow.
+
+`ScheduleRebuilderTest` validates 1,505 complete regenerated schedules, including
+round uniqueness, exact per-player targets, preserved completed objects, and
+playoff settings. Other cases cover repeated additions and skipping completed
+games during advancement.
+
+Live JavaFX integration checks are opt-in because they require a graphical
+desktop: `.\mvnw.cmd -Dtournament.uiTests=true test`. The complete run currently
+passes 909 tests, including three JavaFX tests for disabled options, totals,
+Cancel, confirming additions, result preservation, pending bracket edits, and
+the playoff cutoff. The normal `.\mvnw.cmd test` run skips the live UI class.

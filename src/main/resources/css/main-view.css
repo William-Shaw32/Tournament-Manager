@@ -1,4 +1,60 @@
 /* This is the css file for the main-view fxml file */
+.add-player-dialog .label {
+    -fx-font-family: "Segoe UI";
+    -fx-text-fill: #dbe4ee;
+    -fx-font-size: 14px;
+}
+
+.add-player-dialog .header-panel {
+    -fx-padding: 24 28;
+}
+
+.dialog-pane.add-player-dialog .header-panel .label {
+    -fx-font-size: 28px;
+    -fx-font-weight: bold;
+}
+
+.add-player-dialog .button-bar {
+    -fx-padding: 0 28 22 28;
+}
+
+.add-player-dialog .length-option {
+    -fx-background-color: #243847;
+    -fx-border-color: #526b7e;
+    -fx-border-width: 2;
+    -fx-border-radius: 6;
+    -fx-padding: 22;
+    -fx-alignment: CENTER_LEFT;
+}
+
+.add-player-dialog .length-option:selected {
+    -fx-background-color: #2f4a60;
+    -fx-border-color: #5fd3ff;
+}
+
+.add-player-dialog .length-option:focused {
+    -fx-effect: dropshadow(gaussian, #5fd3ff, 5, 0.2, 0, 0);
+}
+
+.add-player-dialog .length-option:disabled {
+    -fx-opacity: 0.4;
+}
+
+.add-player-dialog .length-heading {
+    -fx-text-fill: #5fd3ff;
+    -fx-font-weight: bold;
+    -fx-font-size: 20px;
+}
+
+.add-player-dialog .length-each {
+    -fx-font-size: 19px;
+    -fx-font-weight: bold;
+}
+
+.add-player-dialog .length-total {
+    -fx-font-size: 15px;
+}
+
 /* Classes and IDs can be set for UI elements in scene builder */
 /* Any inline styling done in fxml will take precedence over this file */
 
