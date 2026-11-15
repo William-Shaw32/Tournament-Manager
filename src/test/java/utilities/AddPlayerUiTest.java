@@ -132,6 +132,238 @@ public class AddPlayerUiTest
         });
     }
 
+    @Test public void scoreToWinBlocksEarlyFinishAndAllowsExactOrHigherScores() throws Exception
+    {
+        onFxThread(() ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                for(int i = 0; i < 4; i++) button(controller, "addPlayerButton").fire();
+                spinner(controller, "gamesEachSpinner").getValueFactory().setValue(2);
+                ((javafx.scene.control.TextField)field(controller, "scoreToWinTextField")).setText("11");
+                button(controller, "generateScheduleButton").fire();
+                button(controller, "startEndTournamentButton").fire();
+                Schedule schedule = field(controller, "schedule");
+                for(int[] scores : new int[][] {{10, 9}, {9, 10}})
+                {
+                    spinner(controller, "player1Spinner").getValueFactory().setValue(scores[0]);
+                    spinner(controller, "player2Spinner").getValueFactory().setValue(scores[1]);
+                    Game current = field(controller, "currentGame");
+                    Platform.runLater(() ->
+                    {
+                        DialogPane warning = activeDialog();
+                        assertEquals("Cannot end game while both players are below the score to win", warning.getContentText());
+                        assertEquals(1, warning.getButtonTypes().size());
+                        ButtonType close = warning.getButtonTypes().getFirst();
+                        assertEquals("Close", close.getText());
+                        ((Button)warning.lookupButton(close)).fire();
+                    });
+                    button(controller, "endGameButton").fire();
+                    assertSame(current, field(controller, "currentGame"));
+                    assertFalse(current.getPlayed());
+                    assertEquals(0, current.getPlayerA().getGamesPlayed());
+                    assertEquals(0, current.getPlayerB().getGamesPlayed());
+                    assertEquals(4, schedule.getNumGamesRemaining());
+                }
+                for(int[] scores : new int[][] {{11, 9}, {8, 12}})
+                {
+                    Game current = field(controller, "currentGame");
+                    spinner(controller, "player1Spinner").getValueFactory().setValue(scores[0]);
+                    spinner(controller, "player2Spinner").getValueFactory().setValue(scores[1]);
+                    button(controller, "endGameButton").fire();
+                    assertTrue(current.getPlayed());
+                    assertEquals(Integer.valueOf(scores[0]), current.getScoreA());
+                    assertEquals(Integer.valueOf(scores[1]), current.getScoreB());
+                }
+                assertEquals(2, schedule.getNumGamesRemaining());
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    private static void adjustGamesEach(MainController controller, String option)
+    {
+        button(controller, "generateScheduleButton").fire();
+        Platform.runLater(() ->
+        {
+            DialogPane pane = activeDialog();
+            assertEquals("Adjust Games Each", pane.getHeaderText());
+            ToggleButton choice = (ToggleButton)pane.lookup("#length-" + option);
+            assertFalse(choice.isDisabled());
+            choice.setSelected(true);
+            ButtonType select = pane.getButtonTypes().stream().filter(b -> b.getButtonData()
+                == ButtonBar.ButtonData.OK_DONE).findFirst().orElseThrow();
+            ((Button)pane.lookupButton(select)).fire();
+        });
+        javafx.event.Event.fireEvent(spinner(controller, "gamesEachSpinner"), new javafx.scene.input.KeyEvent(
+            javafx.scene.input.KeyEvent.KEY_PRESSED, "", "", javafx.scene.input.KeyCode.ENTER, false, false, false, false));
+        button(controller, "generateScheduleButton").fire();
+    }
+
+    @Test public void sameGamesEachIsPendingUntilScheduleAndBracketAreConfirmedTogether() throws Exception
+    {
+        onFxThread(() ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                for(int i = 0; i < 4; i++) button(controller, "addPlayerButton").fire();
+                spinner(controller, "gamesEachSpinner").getValueFactory().setValue(2);
+                spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(4);
+                button(controller, "generateScheduleButton").fire();
+                button(controller, "startEndTournamentButton").fire();
+                spinner(controller, "player1Spinner").getValueFactory().setValue(11);
+                button(controller, "endGameButton").fire();
+                Schedule previous = field(controller, "schedule");
+                Game result = previous.getGame(0);
+                Game upcoming = field(controller, "currentGame");
+                button(controller, "generateScheduleButton").fire();
+                spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(2);
+                Platform.runLater(() ->
+                {
+                    DialogPane pane = activeDialog();
+                    ((ToggleButton)pane.lookup("#length-same")).setSelected(true);
+                    ButtonType select = pane.getButtonTypes().stream().filter(b -> b.getButtonData()
+                        == ButtonBar.ButtonData.OK_DONE).findFirst().orElseThrow();
+                    ((Button)pane.lookupButton(select)).fire();
+                });
+                javafx.event.Event.fireEvent(spinner(controller, "gamesEachSpinner"), new javafx.scene.input.KeyEvent(
+                    javafx.scene.input.KeyEvent.KEY_PRESSED, "", "", javafx.scene.input.KeyCode.ENTER, false, false, false, false));
+                assertSame(previous, field(controller, "schedule"));
+                assertSame(upcoming, field(controller, "currentGame"));
+                assertEquals(4, previous.getPlayoffPlayerCount());
+                assertEquals("Confirm Edit", button(controller, "generateScheduleButton").getText());
+                assertTrue(button(controller, "addPlayerButton").isDisabled());
+                button(controller, "generateScheduleButton").fire();
+                Schedule rebuilt = field(controller, "schedule");
+                assertNotSame(previous, rebuilt);
+                assertSame(result, rebuilt.getGame(0));
+                assertNotSame(upcoming, field(controller, "currentGame"));
+                assertNotSame(previous.getChampionshipGame(), rebuilt.getChampionshipGame());
+                assertEquals(Integer.valueOf(2), spinner(controller, "gamesEachSpinner").getValue());
+                assertEquals(Integer.valueOf(2), spinner(controller, "playersAdvancingSpinner").getValue());
+                assertEquals(2, rebuilt.getPlayoffPlayerCount());
+                assertEquals("Edit", button(controller, "generateScheduleButton").getText());
+                assertFalse(spinner(controller, "player1Spinner").isDisabled());
+                assertEquals(1, result.getWinner().getWins());
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    @Test public void reducingGamesEachCanFinishPreliminariesOrTournamentImmediately() throws Exception
+    {
+        onFxThread(() ->
+        {
+            for(int advancing : new int[] {0, 2})
+            {
+                Stage stage = new Stage();
+                try
+                {
+                    MainController controller = main(stage);
+                    for(int i = 0; i < 4; i++) button(controller, "addPlayerButton").fire();
+                    spinner(controller, "gamesEachSpinner").getValueFactory().setValue(2);
+                    spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(advancing);
+                    button(controller, "generateScheduleButton").fire();
+                    button(controller, "startEndTournamentButton").fire();
+                    for(int i = 0; i < 2; i++)
+                    {
+                        spinner(controller, "player1Spinner").getValueFactory().setValue(11);
+                        button(controller, "endGameButton").fire();
+                    }
+                    adjustGamesEach(controller, "shorter");
+                    Schedule reduced = field(controller, "schedule");
+                    assertEquals(Integer.valueOf(1), spinner(controller, "gamesEachSpinner").getValue());
+                    assertEquals("Edit", button(controller, "generateScheduleButton").getText());
+                    if(advancing == 0)
+                    {
+                        assertEquals(0, reduced.getNumGamesRemaining());
+                        assertNull(field(controller, "currentGame"));
+                        assertTrue(button(controller, "addPlayerButton").isDisabled());
+                    }
+                    else
+                    {
+                        assertEquals("Start Playoffs", button(controller, "endGameButton").getText());
+                        assertFalse(reduced.playoffsStarted());
+                        adjustGamesEach(controller, "longer");
+                        assertEquals(Integer.valueOf(2), spinner(controller, "gamesEachSpinner").getValue());
+                        assertEquals("End Game", button(controller, "endGameButton").getText());
+                        assertFalse(((Game)field(controller, "currentGame")).isPlayoff());
+                        assertFalse(((Schedule)field(controller, "schedule")).playoffsStarted());
+                    }
+                }
+                finally { stage.close(); }
+            }
+        });
+    }
+
+    @Test public void gamesEachAdjustmentStagesDraftAndBlocksActiveScores() throws Exception
+    {
+        onFxThread(() ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                for(int i = 0; i < 4; i++) button(controller, "addPlayerButton").fire();
+                spinner(controller, "gamesEachSpinner").getValueFactory().setValue(2);
+                spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(4);
+                button(controller, "generateScheduleButton").fire();
+                button(controller, "startEndTournamentButton").fire();
+                Schedule original = field(controller, "schedule");
+                assertEquals("Edit", button(controller, "generateScheduleButton").getText());
+                assertTrue(spinner(controller, "gamesEachSpinner").isDisabled());
+                spinner(controller, "player1Spinner").getValueFactory().setValue(3);
+                button(controller, "generateScheduleButton").fire();
+                assertFalse(spinner(controller, "gamesEachSpinner").isDisabled());
+                assertFalse(spinner(controller, "playersAdvancingSpinner").isDisabled());
+                assertFalse(((javafx.scene.control.CheckBox)field(controller, "thirdPlaceGameCheckBox")).isDisabled());
+                Platform.runLater(() ->
+                {
+                    DialogPane warning = activeDialog();
+                    assertEquals("Cannot adjust games each while there is an active game score", warning.getContentText());
+                    assertEquals(1, warning.getButtonTypes().size());
+                    ButtonType close = warning.getButtonTypes().getFirst();
+                    assertEquals("Close", close.getText());
+                    ((Button)warning.lookupButton(close)).fire();
+                });
+                javafx.event.Event.fireEvent(spinner(controller, "gamesEachSpinner"), new javafx.scene.input.KeyEvent(
+                    javafx.scene.input.KeyEvent.KEY_PRESSED, "", "", javafx.scene.input.KeyCode.UP, false, false, false, false));
+                assertEquals(Integer.valueOf(2), spinner(controller, "gamesEachSpinner").getValue());
+                assertEquals(Integer.valueOf(3), spinner(controller, "player1Spinner").getValue());
+                spinner(controller, "player1Spinner").getValueFactory().setValue(0);
+                answerNextDialog(ButtonBar.ButtonData.CANCEL_CLOSE);
+                javafx.event.Event.fireEvent(spinner(controller, "gamesEachSpinner"), new javafx.scene.input.KeyEvent(
+                    javafx.scene.input.KeyEvent.KEY_PRESSED, "", "", javafx.scene.input.KeyCode.DOWN, false, false, false, false));
+                assertSame(original, field(controller, "schedule"));
+                assertEquals(Boolean.TRUE, field(controller, "editingBracket"));
+                Platform.runLater(() ->
+                {
+                    DialogPane dialog = activeDialog();
+                    assertEquals("Adjust Games Each", dialog.getHeaderText());
+                    ((ToggleButton)dialog.lookup("#length-longer")).setSelected(true);
+                    ButtonType select = dialog.getButtonTypes().stream()
+                        .filter(b -> b.getButtonData() == ButtonBar.ButtonData.OK_DONE).findFirst().orElseThrow();
+                    ((Button)dialog.lookupButton(select)).fire();
+                });
+                javafx.event.Event.fireEvent(spinner(controller, "gamesEachSpinner"), new javafx.scene.input.KeyEvent(
+                    javafx.scene.input.KeyEvent.KEY_PRESSED, "", "", javafx.scene.input.KeyCode.DOWN, false, false, false, false));
+                assertEquals(Integer.valueOf(3), spinner(controller, "gamesEachSpinner").getValue());
+                assertSame(original, field(controller, "schedule"));
+                assertEquals("Confirm Edit", button(controller, "generateScheduleButton").getText());
+                assertFalse(spinner(controller, "gamesEachSpinner").isDisabled());
+                button(controller, "generateScheduleButton").fire();
+                assertNotSame(original, field(controller, "schedule"));
+                assertTrue(spinner(controller, "gamesEachSpinner").isDisabled());
+                assertEquals("Edit", button(controller, "generateScheduleButton").getText());
+            }
+            finally { stage.close(); }
+        });
+    }
+
     @SuppressWarnings("unchecked")
     @Test public void integratedKeepStatsRestartAndWithdrawalWithViewerOpen() throws Exception
     {
@@ -625,23 +857,23 @@ public class AddPlayerUiTest
                 assertEquals(Integer.valueOf(0), spinner(controller, "player1Spinner").getValue());
                 assertFalse(((Game)field(controller, "currentGame")).getPlayed());
 
-                // Adding while a bracket edit is pending must not silently confirm it.
+                // Roster changes are separate from the schedule-edit draft.
                 button(controller, "generateScheduleButton").fire();
                 spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(2);
-                Platform.runLater(() ->
-                {
-                    DialogPane pane = activeDialog();
-                    ((ToggleButton)pane.lookup("#length-same")).setSelected(true);
-                    ButtonType confirm = pane.getButtonTypes().stream().filter(b -> b != ButtonType.CANCEL).findFirst().orElseThrow();
-                    ((Button)pane.lookupButton(confirm)).fire();
-                });
+                ((TableView<Player>)field(controller, "playersTableView")).getSelectionModel().selectFirst();
+                assertTrue(button(controller, "addPlayerButton").isDisabled());
+                assertTrue(button(controller, "removePlayerButton").isDisabled());
                 button(controller, "addPlayerButton").fire();
-                assertEquals(6, ((ArrayList<?>)field(controller, "players")).size());
+                button(controller, "removePlayerButton").fire();
+                assertEquals(5, ((ArrayList<?>)field(controller, "players")).size());
                 assertEquals(Boolean.TRUE, field(controller, "editingBracket"));
                 assertEquals(0, ((Schedule)field(controller, "schedule")).getPlayoffPlayerCount());
                 assertEquals(Integer.valueOf(2), spinner(controller, "playersAdvancingSpinner").getValue());
                 button(controller, "generateScheduleButton").fire();
                 assertEquals(2, ((Schedule)field(controller, "schedule")).getPlayoffPlayerCount());
+                assertFalse(button(controller, "addPlayerButton").isDisabled());
+                ((TableView<Player>)field(controller, "playersTableView")).getSelectionModel().selectFirst();
+                assertFalse(button(controller, "removePlayerButton").isDisabled());
             }
             finally { stage.close(); }
         });
