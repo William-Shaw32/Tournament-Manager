@@ -111,7 +111,20 @@
                           <Rectangle arcHeight="30.0" arcWidth="30.0" height="91.0" width="200.0" />
                      </clip>
                   </ImageView>
-                  <Region minHeight="0.0" prefHeight="110.0" prefWidth="876.0" />
+                  <VBox alignment="BOTTOM_CENTER" minHeight="-Infinity" prefHeight="134.0" maxHeight="-Infinity" prefWidth="876.0">
+                     <children>
+                        <HBox fx:id="scoreboardRoundBanner" alignment="CENTER" fillHeight="false" spacing="16.0" managed="false" visible="false" mouseTransparent="true" styleClass="scoreboard-round-banner">
+                           <VBox.margin>
+                              <Insets top="38.0" bottom="23.0" />
+                           </VBox.margin>
+                           <children>
+                              <Region styleClass="round-streak-left" minWidth="0.0" prefWidth="76.0" />
+                              <Label fx:id="scoreboardRoundLabel" alignment="CENTER" minWidth="-Infinity" styleClass="scoreboard-round-heading" />
+                              <Region styleClass="round-streak-right" minWidth="0.0" prefWidth="76.0" />
+                           </children>
+                        </HBox>
+                     </children>
+                  </VBox>
                   <HBox alignment="CENTER" prefHeight="122.0" prefWidth="908.0">
                      <children>
                         <Label fx:id="player1ScoreLabel" alignment="CENTER" minHeight="104.0" prefHeight="104.0" prefWidth="500.0" style="-fx-background-color: #243847;" textFill="WHITE">
@@ -157,7 +170,7 @@
                         </TextField>
                      </children>
                   </HBox>
-                  <Region minHeight="20.0" prefHeight="267.0" prefWidth="908.0" />
+                  <Region minHeight="8.0" prefHeight="267.0" prefWidth="908.0" />
                   <HBox fx:id="bottomHBox" alignment="CENTER" prefHeight="165.0" prefWidth="708.0">
                      <children>
                         <Button fx:id="startEndTournamentButton" minHeight="76.0" mnemonicParsing="false" onAction="#startEndTournament" prefHeight="76.0" prefWidth="225.0" style="-fx-background-color: #243847;" text="Start Tournament" textFill="#3eb9f2" wrapText="true">

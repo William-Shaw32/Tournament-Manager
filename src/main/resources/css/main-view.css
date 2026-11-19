@@ -1,4 +1,59 @@
 /* This is the css file for the main-view fxml file */
+.scoreboard-round-banner {
+    -round-glow: #4a67c9;
+    -round-streak-tip: #9bd6ff;
+    -round-streak-tail: #4a67c900;
+}
+
+.scoreboard-round-banner .scoreboard-round-heading {
+    -fx-font-family: "Gill Sans Ultra Bold";
+    -fx-font-size: 54px;
+    -fx-text-fill: linear-gradient(to bottom, #e2f5ff 15%, #9bd6ff 44%, #748af3 74%, #5a59c5 100%);
+    -fx-effect: dropshadow(gaussian, -round-glow, 15, 0.28, 0, 3);
+}
+
+.scoreboard-round-banner .round-streak-left,
+.scoreboard-round-banner .round-streak-right {
+    -fx-pref-height: 4px;
+    -fx-background-radius: 3px;
+    -fx-background-color: linear-gradient(to right, -round-streak-tail, -round-glow 62%, -round-streak-tip);
+    -fx-effect: dropshadow(gaussian, -round-glow, 9, 0.32, 0, 0);
+}
+
+.scoreboard-round-banner .round-streak-right {
+    -fx-background-color: linear-gradient(to left, -round-streak-tail, -round-glow 62%, -round-streak-tip);
+}
+
+.scoreboard-round-banner:semifinals {
+    -round-glow: #5878b3;
+    -round-streak-tip: #efa38f;
+    -round-streak-tail: #5878b300;
+}
+
+.scoreboard-round-banner:semifinals .scoreboard-round-heading {
+    -fx-text-fill: linear-gradient(to bottom, #ffd5af 22%, #ed9285 40%, #d05065 57%, #8350a5 87%);
+}
+
+.scoreboard-round-banner:third-place {
+    -round-glow: #bc4fdc;
+    -round-streak-tip: #ffc18c;
+    -round-streak-tail: #bc4fdc00;
+}
+
+.scoreboard-round-banner:third-place .scoreboard-round-heading {
+    -fx-text-fill: linear-gradient(to bottom, #ffe5c8 15%, #de9c5e 44%, #be7b43 74%, #a7643a 100%);
+}
+
+.scoreboard-round-banner:championship {
+    -round-glow: #f5af32;
+    -round-streak-tip: #fff6a2;
+    -round-streak-tail: #f5af3200;
+}
+
+.scoreboard-round-banner:championship .scoreboard-round-heading {
+    -fx-text-fill: linear-gradient(to bottom, #fffaca 15%, #ffe76d 44%, #edb926 74%, #cf8f15 100%);
+}
+
 .button:awaiting-playoffs {
     -fx-font-family: "Segoe UI Black";
     -fx-font-weight: bold;

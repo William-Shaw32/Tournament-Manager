@@ -101,6 +101,8 @@ public class MainController
     @FXML private VBox leftTopVBox;
     @FXML private Button removePlayerButton;
     @FXML private Label statsLabel;
+    @FXML private HBox scoreboardRoundBanner;
+    @FXML private Label scoreboardRoundLabel;
     @FXML private Label player1ScoreLabel;
     @FXML private Label player2ScoreLabel;
     @FXML private Spinner<Integer> player1Spinner;
@@ -148,6 +150,8 @@ public class MainController
         endGameButton.setDisable(true);
         player1Spinner.setDisable(true);
         player2Spinner.setDisable(true);
+        scoreboardRoundBanner.visibleProperty().bind(scoreboardRoundLabel.textProperty().isNotEmpty());
+        scoreboardRoundBanner.managedProperty().bind(scoreboardRoundBanner.visibleProperty());
         roundsPagination.setDisable(true);
         editScheduleToggle.setDisable(true);
         viewBracketButton.setDisable(true);
@@ -872,6 +876,15 @@ public class MainController
         }
         if(!currentGame.isReady())
             return;
+        int roundIndex = schedule.getRoundIndex(currentGameIndex.get());
+        String roundHeading = getScoreboardRoundHeading(roundIndex);
+        scoreboardRoundLabel.setText(roundHeading);
+        scoreboardRoundBanner.pseudoClassStateChanged(PseudoClass.getPseudoClass("semifinals"),
+            roundHeading.equals("Semifinals"));
+        scoreboardRoundBanner.pseudoClassStateChanged(PseudoClass.getPseudoClass("third-place"),
+            currentGame.isThirdPlace());
+        scoreboardRoundBanner.pseudoClassStateChanged(PseudoClass.getPseudoClass("championship"),
+            currentGame == schedule.getChampionshipGame());
         playerA = currentGame.getPlayerA();
         playerB = currentGame.getPlayerB();
         player1ScoreLabel.setText(playerA.getName());
@@ -885,9 +898,22 @@ public class MainController
         endGameButton.setText("End Game");
         endGameButton.setDisable(false);
         scoreToWinTextField.setDisable(false);
-        roundsPagination.setCurrentPageIndex(schedule.getRoundIndex(currentGameIndex.get()));
+        roundsPagination.setCurrentPageIndex(roundIndex);
         displayRound();
         updateTournamentControls();
+    }
+
+    private String getScoreboardRoundHeading(int roundIndex)
+    {
+        if(!currentGame.isPlayoff()) return "";
+        if(currentGame.isThirdPlace()) return "Third Place";
+        if(currentGame == schedule.getChampionshipGame()) return "Final";
+        String roundName = schedule.getRoundName(roundIndex);
+        return switch(roundName)
+        {
+            case "Quarterfinals", "Semifinals" -> roundName;
+            default -> "Playoffs";
+        };
     }
 
     private boolean awaitingPlayoffs()
@@ -915,6 +941,7 @@ public class MainController
      */
      private void clearScoreboard()
     {
+        scoreboardRoundLabel.setText("");
         player1ScoreLabel.setText("");
         player2ScoreLabel.setText("");
         Background b = new Background(new BackgroundFill(Color.web("#243847"), CornerRadii.EMPTY, Insets.EMPTY));
