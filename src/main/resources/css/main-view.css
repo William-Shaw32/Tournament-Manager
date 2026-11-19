@@ -1,4 +1,10 @@
 /* This is the css file for the main-view fxml file */
+.final-intro {
+    -fx-background-color: #050511;
+    -fx-border-color: #66517f;
+    -fx-border-width: 1;
+}
+
 .scoreboard-round-banner {
     -round-glow: #4a67c9;
     -round-streak-tip: #9bd6ff;

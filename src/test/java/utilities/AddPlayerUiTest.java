@@ -21,11 +21,13 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.DialogPane;
+import javafx.scene.control.Label;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.TableView;
 import javafx.scene.control.ListCell;
 import javafx.scene.text.Text;
+import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import org.junit.AfterClass;
@@ -83,6 +85,16 @@ public class AddPlayerUiTest
 
     private static Button button(MainController controller, String name) { return field(controller, name); }
     private static Spinner<Integer> spinner(MainController controller, String name) { return field(controller, name); }
+
+    private static Stage showingFinalIntro(Stage owner)
+    {
+        return Window.getWindows().stream()
+            .filter(Stage.class::isInstance)
+            .map(Stage.class::cast)
+            .filter(window -> window.isShowing() && window.getOwner() == owner
+                && window.getScene() != null && "finalIntro".equals(window.getScene().getRoot().getId()))
+            .findFirst().orElse(null);
+    }
 
     private static DialogPane activeDialog()
     {
@@ -453,12 +465,69 @@ public class AddPlayerUiTest
                 Schedule schedule = field(controller, "schedule");
                 assertTrue(schedule.playoffsStarted());
                 assertEquals(5, schedule.getNumGamesRemaining()); // Four elimination games plus bronze.
+                Parent root = stage.getScene().getRoot();
+                Button endGame = button(controller, "endGameButton");
+                Spinner<Integer> score = spinner(controller, "player1Spinner");
+                Spinner<Integer> otherScore = spinner(controller, "player2Spinner");
+                Label firstLabel = field(controller, "player1ScoreLabel");
+                Label secondLabel = field(controller, "player2ScoreLabel");
                 for(int game = 0; game < 5; game++)
                 {
                     Game current = field(controller, "currentGame");
                     assertTrue(current.isReady());
-                    spinner(controller, "player1Spinner").getValueFactory().setValue(11);
-                    button(controller, "endGameButton").fire();
+                    assertNull(root.lookup("#finalIntro"));
+                    assertNull(showingFinalIntro(stage));
+                    if(current.isThirdPlace() || current == schedule.getChampionshipGame())
+                    {
+                        assertEquals("", firstLabel.getText());
+                        assertEquals("", secondLabel.getText());
+                        assertTrue(score.isDisabled());
+                        assertTrue(otherScore.isDisabled());
+                        assertEquals(Integer.valueOf(0), score.getValue());
+                        assertEquals(Integer.valueOf(0), otherScore.getValue());
+                        assertEquals(current.isThirdPlace() ? "Start 3rd Place" : "Start Final", endGame.getText());
+                        assertFalse(endGame.isDisabled());
+                        root.applyCss();
+                        root.layout();
+                        assertFalse(endGame.isTextTruncated());
+                        double preferredWidth = endGame.getPrefWidth();
+                        endGame.setPrefWidth(endGame.getMinWidth());
+                        root.layout();
+                        assertFalse(endGame.isTextTruncated());
+                        endGame.setPrefWidth(preferredWidth);
+                        root.layout();
+
+                        endGame.fire();
+                        Stage intro = showingFinalIntro(stage);
+                        assertNotNull(intro);
+                        assertFalse(current.getPlayed());
+                        assertNull(current.getScoreA());
+                        assertNull(current.getScoreB());
+                        assertEquals(current.isThirdPlace() ? "Third Place Final" : "Final", intro.getTitle());
+                        assertEquals(Modality.WINDOW_MODAL, intro.getModality());
+                        assertFalse(intro.isFullScreen());
+                        assertFalse(intro.isResizable());
+                        assertTrue(intro.getWidth() <= stage.getWidth() * 0.72 + 1);
+                        assertTrue(intro.getHeight() <= stage.getHeight() * 0.72 + 1);
+                        assertNull(intro.getScene().lookup(".button"));
+                        assertTrue(endGame.isDisabled());
+                        assertTrue(score.isDisabled());
+                        root.applyCss();
+                        root.layout();
+                        intro.close();
+                        root.applyCss();
+                        root.layout();
+                        assertFalse(intro.isShowing());
+                        assertFalse(endGame.isDisabled());
+                        assertFalse(score.isDisabled());
+                        assertFalse(otherScore.isDisabled());
+                        assertSame(current, field(controller, "currentGame"));
+                        assertFalse(current.getPlayed());
+                        assertEquals(current.getPlayerA().getColour(), firstLabel.getBackground().getFills().getFirst().getFill());
+                        assertEquals(current.getPlayerB().getColour(), secondLabel.getBackground().getFills().getFirst().getFill());
+                    }
+                    score.getValueFactory().setValue(11);
+                    endGame.fire();
                     assertEquals(Integer.valueOf(11), current.getScoreA());
                 }
                 assertEquals(0, schedule.getNumGamesRemaining());
@@ -952,7 +1021,11 @@ public class AddPlayerUiTest
                 assertTrue(button(controller, "addPlayerButton").isDisabled());
                 assertTrue(button(controller, "removePlayerButton").isDisabled());
                 assertTrue(button(controller, "generateScheduleButton").isDisabled());
-                assertEquals("End Game", button(controller, "endGameButton").getText());
+                assertEquals("Start Final", button(controller, "endGameButton").getText());
+                assertFalse(button(controller, "endGameButton").isDisabled());
+                assertTrue(spinner(controller, "player1Spinner").isDisabled());
+                assertTrue(spinner(controller, "player2Spinner").isDisabled());
+                assertNull(showingFinalIntro(stage));
             }
             finally { stage.close(); }
         });

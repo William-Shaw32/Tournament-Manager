@@ -96,19 +96,19 @@
             <Region minWidth="15.0" prefHeight="200.0" prefWidth="15.0" />
             <VBox fx:id="centerVBox" alignment="CENTER" prefHeight="1044.0" prefWidth="876.0">
                <children>
-                  <Region minHeight="20.0" prefHeight="50.0" prefWidth="876.0" />
+                  <Region minHeight="8.0" prefHeight="50.0" prefWidth="876.0" />
                   <Label fx:id="bannerLabel" alignment="CENTER" minWidth="-Infinity" prefHeight="0.0" prefWidth="545.0" text="Tournament Master 2" textFill="#3eb9f2">
                      <font>
                         <Font name="Gill Sans Ultra Bold" size="40.0" />
                      </font>
                   </Label>
-                  <Region minHeight="20.0" prefHeight="20.0" maxHeight="20.0" />
+                  <Region minHeight="8.0" prefHeight="20.0" maxHeight="20.0" />
                   <ImageView fx:id="bannerImage" fitHeight="91.0" fitWidth="200.0" pickOnBounds="true" visible="true">
                      <image>
                         <Image url="@../images/space-table.png" />
                      </image>
                      <clip>
-                          <Rectangle arcHeight="30.0" arcWidth="30.0" height="91.0" width="200.0" />
+                          <Rectangle arcHeight="30.0" arcWidth="30.0" height="${bannerImage.fitHeight}" width="${bannerImage.fitWidth}" />
                      </clip>
                   </ImageView>
                   <VBox alignment="BOTTOM_CENTER" minHeight="-Infinity" prefHeight="134.0" maxHeight="-Infinity" prefWidth="876.0">
@@ -127,7 +127,7 @@
                   </VBox>
                   <HBox alignment="CENTER" prefHeight="122.0" prefWidth="908.0">
                      <children>
-                        <Label fx:id="player1ScoreLabel" alignment="CENTER" minHeight="104.0" prefHeight="104.0" prefWidth="500.0" style="-fx-background-color: #243847;" textFill="WHITE">
+                        <Label fx:id="player1ScoreLabel" alignment="CENTER" minHeight="104.0" prefHeight="104.0" prefWidth="500.0" textFill="WHITE">
                            <font>
                               <Font name="Segoe UI Black Italic" size="36.0" />
                            </font>
@@ -139,7 +139,7 @@
                   <Region minHeight="20.0" prefHeight="20.0" prefWidth="908.0" />
                   <HBox alignment="CENTER" prefHeight="122.0" prefWidth="721.0">
                      <children>
-                        <Label fx:id="player2ScoreLabel" alignment="CENTER" minHeight="104.0" prefHeight="104.0" prefWidth="500.0" style="-fx-background-color: #243847;" textFill="WHITE">
+                        <Label fx:id="player2ScoreLabel" alignment="CENTER" minHeight="104.0" prefHeight="104.0" prefWidth="500.0" textFill="WHITE">
                            <font>
                               <Font name="Segoe UI Black Italic" size="36.0" />
                            </font>
@@ -148,10 +148,10 @@
                         <Spinner fx:id="player2Spinner" minHeight="104.0" minWidth="130.0" prefHeight="104.0" prefWidth="130.0" styleClass="score-spinner" />
                      </children>
                   </HBox>
-                  <Region minHeight="20.0" prefHeight="73.0" prefWidth="908.0" />
+                  <Region minHeight="10.0" prefHeight="73.0" prefWidth="908.0" />
                   <HBox alignment="CENTER" prefHeight="133.0" prefWidth="908.0">
                      <children>
-                        <Button fx:id="endGameButton" minHeight="66.0" minWidth="165.0" mnemonicParsing="false" onAction="#endGame" prefHeight="66.0" prefWidth="195.0" style="-fx-background-color: #243847;" text="END GAME" textFill="#3eb9f2">
+                        <Button fx:id="endGameButton" minHeight="66.0" minWidth="165.0" mnemonicParsing="false" onAction="#endGame" prefHeight="66.0" prefWidth="195.0" style="-fx-background-color: #243847; -fx-padding: 8px 16px;" text="END GAME" textFill="#3eb9f2">
                            <font>
                               <Font name="Segoe UI Black Italic" size="24.0" />
                            </font>

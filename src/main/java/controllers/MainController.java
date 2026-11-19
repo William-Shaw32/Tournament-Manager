@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.Queue;
 import java.util.Map;
 import java.util.IdentityHashMap;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -20,6 +21,7 @@ import data_classes.ScheduleBuilder;
 import data_classes.ScheduleFeasibility;
 import data_classes.ScheduleRebuilder;
 import data_classes.TournamentStandings;
+import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.css.PseudoClass;
@@ -45,6 +47,7 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Tooltip;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.Background;
 import javafx.scene.layout.BackgroundFill;
 import javafx.scene.layout.CornerRadii;
@@ -56,8 +59,13 @@ import javafx.scene.paint.Color;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.ScrollEvent;
+import javafx.scene.text.Font;
+import javafx.scene.text.Text;
+import javafx.stage.Modality;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
+import javafx.stage.StageStyle;
+import javafx.stage.Window;
 import utilities.DragDropUtilities;
 import utilities.AddPlayerDialog;
 import utilities.DynamicColouringUtilities;
@@ -71,8 +79,15 @@ import utilities.MainControllerUtilities;
  */
 public class MainController 
 {
+    private static final Background EMPTY_SCORE_BACKGROUND =
+        new Background(new BackgroundFill(Color.web("#243847"), CornerRadii.EMPTY, Insets.EMPTY));
+    private static final String START_THIRD_PLACE = "Start 3rd Place";
+    private static final String START_FINAL = "Start Final";
+
     // UI objects
     @FXML private StackPane root;
+    @FXML private HBox mainHBox;
+    @FXML private ImageView bannerImage;
     @FXML private Spinner<Integer> gamesEachSpinner;
     @FXML private Spinner<Integer> playersAdvancingSpinner;
     @FXML private CheckBox thirdPlaceGameCheckBox;
@@ -116,6 +131,8 @@ public class MainController
     private Player selectedPlayer; 
     private Queue<Color> cachedColours = new ArrayDeque<>();
     private Game currentGame;
+    private final Set<Game> startedPlacementGames = Collections.newSetFromMap(new IdentityHashMap<>());
+    private FinalIntro finalIntro;
     private Player playerA;
     private Player playerB;
     private Stage bracketStage;
@@ -148,6 +165,9 @@ public class MainController
         statsLabel.setVisible(false);
         startEndTournamentButton.setDisable(true);
         endGameButton.setDisable(true);
+        configurePlacementButtonFont();
+        player1ScoreLabel.setBackground(EMPTY_SCORE_BACKGROUND);
+        player2ScoreLabel.setBackground(EMPTY_SCORE_BACKGROUND);
         player1Spinner.setDisable(true);
         player2Spinner.setDisable(true);
         scoreboardRoundBanner.visibleProperty().bind(scoreboardRoundLabel.textProperty().isNotEmpty());
@@ -240,6 +260,12 @@ public class MainController
             }
         );
         removePlayerButton.setDisable(true);
+        // Scale the header art on short windows to keep the tournament controls visible.
+        double bannerHeight = bannerImage.getFitHeight();
+        double bannerAspect = bannerImage.getFitWidth() / bannerHeight;
+        bannerImage.fitHeightProperty().bind(Bindings.createDoubleBinding(
+            () -> Math.clamp(bannerHeight - Math.max(0, 700 - root.getHeight()), 1, bannerHeight), root.heightProperty()));
+        bannerImage.fitWidthProperty().bind(bannerImage.fitHeightProperty().multiply(bannerAspect));
         // Configures score to win texxt field to take only digits
         MainControllerUtilities.configureScoreToWinTextField(scoreToWinTextField);
         // Listens for changes in the score to win label
@@ -638,19 +664,26 @@ public class MainController
 
 
     /**
-     * This function is called when the user presses the end game button
-     * It ends the current game, updates the player stats, and loads the next game from the schedule
+     * Starts pending playoff action or records the current game and advances the schedule
      * @param e The action-event that triggered the handler
      */ 
     @FXML
     private void endGame(ActionEvent e)
     {  
-        if(currentGame == null || editingBracket)
+        if(currentGame == null || editingBracket || finalIntro != null)
             return;
         if(awaitingPlayoffs())
         {
             beginPlayoffs();
             loadCurrentGame();
+            return;
+        }
+        FinalIntro.Match placement = pendingPlacementIntro();
+        if(placement != null)
+        {
+            startedPlacementGames.add(currentGame);
+            loadCurrentGame();
+            playFinalIntro(placement);
             return;
         }
         // Checks player scores
@@ -781,6 +814,7 @@ public class MainController
                 playersTableView.refresh();
             }
         }
+        startedPlacementGames.clear();
         tournamentIsActive.set(true);
         standingsBaseline.clear();
         for(Player player : players) standingsBaseline.put(player, player.statistics());
@@ -855,8 +889,7 @@ public class MainController
     }
 
     /**
-     * This function is called when a game from the schedule needs to be loaded into the scoreboard
-     * It assigns the player names and colours to the scoreboard labels and resets the spinners
+     * Prepares the scheduled game, keeping the scoreboard clear while a start action is pending
      */
     private void loadCurrentGame()
     {
@@ -877,6 +910,17 @@ public class MainController
         if(!currentGame.isReady())
             return;
         int roundIndex = schedule.getRoundIndex(currentGameIndex.get());
+        if(pendingPlacementIntro() != null)
+            clearScoreboard();
+        else
+            populateScoreboard(roundIndex);
+        roundsPagination.setCurrentPageIndex(roundIndex);
+        displayRound();
+        updateTournamentControls();
+    }
+
+    private void populateScoreboard(int roundIndex)
+    {
         String roundHeading = getScoreboardRoundHeading(roundIndex);
         scoreboardRoundLabel.setText(roundHeading);
         scoreboardRoundBanner.pseudoClassStateChanged(PseudoClass.getPseudoClass("semifinals"),
@@ -893,14 +937,43 @@ public class MainController
         player2ScoreLabel.setBackground(new Background(new BackgroundFill(playerB.getColour(), CornerRadii.EMPTY, Insets.EMPTY)));
         player1Spinner.getValueFactory().setValue(0);
         player2Spinner.getValueFactory().setValue(0);
-        player1Spinner.setDisable(false);
-        player2Spinner.setDisable(false);
-        endGameButton.setText("End Game");
-        endGameButton.setDisable(false);
-        scoreToWinTextField.setDisable(false);
-        roundsPagination.setCurrentPageIndex(roundIndex);
-        displayRound();
-        updateTournamentControls();
+    }
+
+    private void playFinalIntro(FinalIntro.Match match)
+    {
+        Window owner = root.getScene().getWindow();
+        double centerX = owner.getX() + owner.getWidth() / 2;
+        double centerY = owner.getY() + owner.getHeight() / 2;
+        var screens = Screen.getScreensForRectangle(centerX, centerY, 1, 1);
+        Rectangle2D screen = (screens.isEmpty() ? Screen.getPrimary() : screens.getFirst()).getVisualBounds();
+        double aspectRatio = 16.0 / 9;
+        double maxWidth = Math.min(owner.getWidth(), screen.getWidth()) * 0.72;
+        double maxHeight = Math.min(owner.getHeight(), screen.getHeight()) * 0.72;
+        double width = Math.min(960, Math.min(maxWidth, maxHeight * aspectRatio));
+        double height = width / aspectRatio;
+
+        Stage popup = new Stage(StageStyle.UNDECORATED);
+        popup.initOwner(owner);
+        popup.initModality(Modality.WINDOW_MODAL);
+        popup.setTitle(match.title());
+        popup.setResizable(false);
+        popup.setX(Math.clamp(centerX - width / 2, screen.getMinX(), screen.getMaxX() - width));
+        popup.setY(Math.clamp(centerY - height / 2, screen.getMinY(), screen.getMaxY() - height));
+
+        FinalIntro intro = new FinalIntro(match, playerA.getName(), playerB.getName(), () -> {
+            finalIntro = null;
+            mainHBox.setDisable(false);
+            popup.hide();
+            if(owner.isShowing()) player1Spinner.requestFocus();
+        });
+        Scene scene = new Scene(intro, width, height, Color.web("#050511"));
+        scene.getStylesheets().setAll(root.getStylesheets());
+        popup.setScene(scene);
+        popup.setOnHidden(event -> intro.dismiss());
+        finalIntro = intro;
+        mainHBox.setDisable(true);
+        popup.show();
+        intro.play();
     }
 
     private String getScoreboardRoundHeading(int roundIndex)
@@ -922,6 +995,56 @@ public class MainController
             && currentGame != null && currentGame.isPlayoff() && gamesEachSpinner.getValue() > 0;
     }
 
+    private void configurePlacementButtonFont()
+    {
+        Font baseFont = endGameButton.getFont();
+        Text measurement = new Text();
+        Runnable fit = () -> {
+            String text = endGameButton.getText();
+            if(!isPlacementButtonText(text)) return;
+            Insets insets = endGameButton.getInsets();
+            Insets labelPadding = endGameButton.getLabelPadding();
+            double width = Math.max(endGameButton.getWidth(), endGameButton.getMinWidth())
+                - insets.getLeft() - insets.getRight() - labelPadding.getLeft() - labelPadding.getRight() - 2;
+            double height = Math.max(endGameButton.getHeight(), endGameButton.getMinHeight())
+                - insets.getTop() - insets.getBottom() - labelPadding.getTop() - labelPadding.getBottom() - 2;
+            measurement.setText(text);
+            int low = 1;
+            int high = Math.max(low, (int)height);
+            while(low < high)
+            {
+                int size = (low + high + 1) / 2;
+                measurement.setFont(new Font(baseFont.getName(), size));
+                var bounds = measurement.getLayoutBounds();
+                if(bounds.getWidth() <= width && bounds.getHeight() <= height)
+                    low = size;
+                else
+                    high = size - 1;
+            }
+            endGameButton.setFont(new Font(baseFont.getName(), low));
+        };
+        endGameButton.textProperty().addListener((obs, previous, text) -> {
+            if(isPlacementButtonText(text)) fit.run();
+            else if(isPlacementButtonText(previous)) endGameButton.setFont(baseFont);
+        });
+        endGameButton.widthProperty().addListener(obs -> fit.run());
+        endGameButton.heightProperty().addListener(obs -> fit.run());
+    }
+
+    private static boolean isPlacementButtonText(String text)
+    {
+        return START_THIRD_PLACE.equals(text) || START_FINAL.equals(text);
+    }
+
+    private FinalIntro.Match pendingPlacementIntro()
+    {
+        if(!tournamentIsActive.get() || !schedule.playoffsStarted() || currentGame == null
+            || !currentGame.isReady() || startedPlacementGames.contains(currentGame))
+            return null;
+        if(currentGame.isThirdPlace()) return FinalIntro.Match.THIRD_PLACE;
+        return currentGame == schedule.getChampionshipGame() ? FinalIntro.Match.CHAMPIONSHIP : null;
+    }
+
     private void beginPlayoffs()
     {
         ArrayList<Player> qualifiers = new ArrayList<>(gamesEachSpinner.getValue() == 0 ? seedOrder : players);
@@ -941,12 +1064,13 @@ public class MainController
      */
      private void clearScoreboard()
     {
+        playerA = null;
+        playerB = null;
         scoreboardRoundLabel.setText("");
         player1ScoreLabel.setText("");
         player2ScoreLabel.setText("");
-        Background b = new Background(new BackgroundFill(Color.web("#243847"), CornerRadii.EMPTY, Insets.EMPTY));
-        player1ScoreLabel.setBackground(b);
-        player2ScoreLabel.setBackground(b);
+        player1ScoreLabel.setBackground(EMPTY_SCORE_BACKGROUND);
+        player2ScoreLabel.setBackground(EMPTY_SCORE_BACKGROUND);
         player1Spinner.getValueFactory().setValue(0);
         player2Spinner.getValueFactory().setValue(0);  
         endGameButton.setDisable(true);
@@ -1049,8 +1173,10 @@ public class MainController
     {
         boolean active = tournamentIsActive.get();
         playersTableView.pseudoClassStateChanged(PseudoClass.getPseudoClass("stats-frozen"), schedule.playoffsStarted());
-        boolean waiting = awaitingPlayoffs();
-        boolean playing = active && currentGame != null && !editingBracket && !waiting;
+        boolean waitingForPlayoffs = awaitingPlayoffs();
+        FinalIntro.Match pendingPlacement = pendingPlacementIntro();
+        boolean waiting = waitingForPlayoffs || pendingPlacement != null;
+        boolean playing = active && currentGame != null && currentGame.isReady() && !editingBracket && !waiting;
         gamesEachSpinner.setDisable(players.size() < 2 || (active && (!editingBracket || playerEntryClosed())));
         playersAdvancingSpinner.setDisable(players.size() < 2 || (active && !editingBracket));
         boolean thirdPlaceEditable = playersAdvancingSpinner.getValue() >= 4 && (!active || editingBracket);
@@ -1061,8 +1187,13 @@ public class MainController
         removePlayerButton.setDisable(playersTableView.getSelectionModel().getSelectedItem() == null
             || (active && (editingBracket || players.size() <= 2 || playerEntryClosed())));
         startEndTournamentButton.setDisable(editingBracket || (!active && schedule.isEmpty()));
-        endGameButton.setText(waiting ? "Start Playoffs" : "End Game");
-        endGameButton.pseudoClassStateChanged(PseudoClass.getPseudoClass("awaiting-playoffs"), waiting);
+        endGameButton.setText(switch(pendingPlacement)
+        {
+            case THIRD_PLACE -> START_THIRD_PLACE;
+            case CHAMPIONSHIP -> START_FINAL;
+            case null -> waitingForPlayoffs ? "Start Playoffs" : "End Game";
+        });
+        endGameButton.pseudoClassStateChanged(PseudoClass.getPseudoClass("awaiting-playoffs"), waitingForPlayoffs);
         endGameButton.setDisable(!playing && !(waiting && !editingBracket));
         player1Spinner.setDisable(!playing);
         player2Spinner.setDisable(!playing);
