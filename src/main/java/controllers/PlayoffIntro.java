@@ -22,6 +22,7 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
 import javafx.util.Duration;
+import utilities.MainControllerUtilities;
 
 /** Reveals qualifiers and advancing players on the playoff bracket. */
 final class PlayoffIntro extends BorderPane
@@ -82,7 +83,7 @@ final class PlayoffIntro extends BorderPane
         getStyleClass().add("bracket-root");
         setMinSize(0, 0);
 
-        setTop(BracketController.createHeading());
+        setTop(MainControllerUtilities.createViewerHeading("Playoffs"));
         setCenter(new BracketViewport(diagram));
 
         if(completedRound < 0)

@@ -7,6 +7,7 @@ import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.css.PseudoClass;
 import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.CycleMethod;
@@ -14,6 +15,7 @@ import javafx.scene.paint.LinearGradient;
 import javafx.scene.paint.Stop;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.layout.Priority;
@@ -27,6 +29,7 @@ import javafx.scene.control.TextField;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.SpinnerValueFactory;
 import javafx.scene.control.Button;
+import javafx.scene.control.Label;
 import javafx.scene.control.Alert;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.ButtonType;
@@ -48,12 +51,29 @@ public class MainControllerUtilities
     // Pseudo css class for when the schedule list-view is put into edit mode
     private static final PseudoClass EDIT_MODE = PseudoClass.getPseudoClass("edit-mode");
     private static final PseudoClass PODIUM_ROW = PseudoClass.getPseudoClass("podium");
+    private static final Background ELIMINATED_BACKGROUND =
+        new Background(new BackgroundFill(Color.web("#52606b"), CornerRadii.EMPTY, Insets.EMPTY));
     private static final Background[] PODIUM_BACKGROUNDS = {
         null,
         createMedalBackground("#ce9b36", "#e5b951", "#f0d17b", "#d5a43d"),
         createMedalBackground("#829ab0", "#a5bbcc", "#c1d1dd", "#91a8bc"),
         createMedalBackground("#b57150", "#d19269", "#e2af85", "#bf805b")
     };
+
+    /** Shared title and light streaks for the read-only tournament views. */
+    public static HBox createViewerHeading(String text)
+    {
+        Label title = new Label(text);
+        title.getStyleClass().add("viewer-title");
+        Region leftStreak = new Region();
+        leftStreak.getStyleClass().addAll("viewer-streak", "viewer-streak-left");
+        Region rightStreak = new Region();
+        rightStreak.getStyleClass().addAll("viewer-streak", "viewer-streak-right");
+        HBox heading = new HBox(15, leftStreak, title, rightStreak);
+        heading.setAlignment(Pos.CENTER);
+        heading.getStyleClass().add("viewer-heading");
+        return heading;
+    }
 
     /**
      * Gets a subtle edge marker for a placement game
@@ -470,9 +490,8 @@ public class MainControllerUtilities
                 }
                 else
                 {
-                    setBackground(new Background(new BackgroundFill(
-                        player.isEliminated() ? Color.web("#52606b") : player.getColour(), CornerRadii.EMPTY, Insets.EMPTY
-                    )));
+                    setBackground(player.isEliminated()
+                        ? ELIMINATED_BACKGROUND : DynamicColouringUtilities.standingsBackground(player.getColour()));
                     setOpacity(player.isEliminated() ? 0.55 : 1.0);
                 }
             }

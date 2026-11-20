@@ -12,15 +12,17 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TableRow;
 import javafx.css.PseudoClass;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.shape.SVGPath;
+import utilities.MainControllerUtilities;
 
 /** Read-only, live view of one schedule round at a time. */
 public final class GameHistoryView extends VBox
 {
     private final Label roundTitle = new Label();
-    private final Label title = new Label("Game Log");
+    private final HBox heading = MainControllerUtilities.createViewerHeading("Game Log");
     private final TableView<Game> table = new TableView<>();
     private final Pagination pages = new Pagination(1, 0);
     private Schedule schedule = new Schedule();
@@ -30,10 +32,9 @@ public final class GameHistoryView extends VBox
         getStylesheets().add(getClass().getResource("/css/main-view.css").toExternalForm());
         getStylesheets().add(getClass().getResource("/css/game-history.css").toExternalForm());
         getStyleClass().add("history-root");
-        setPadding(new Insets(24));
-        setSpacing(18);
+        setPadding(new Insets(14, 22, 18, 22));
+        setSpacing(12);
         setAlignment(Pos.TOP_CENTER);
-        title.getStyleClass().add("history-title");
         roundTitle.setId("historyRoundTitle");
         roundTitle.getStyleClass().add("history-round-title");
         table.setId("gameHistoryTable");
@@ -41,7 +42,9 @@ public final class GameHistoryView extends VBox
         table.setSelectionModel(null);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setFixedCellSize(52);
-        table.setPlaceholder(new Label("No games in this round"));
+        Label empty = new Label("No games in this round");
+        empty.getStyleClass().add("history-empty");
+        table.setPlaceholder(empty);
         table.setRowFactory(ignored -> new TableRow<>()
         {
             @Override protected void updateItem(Game game, boolean empty)
@@ -56,6 +59,7 @@ public final class GameHistoryView extends VBox
         TableColumn<Game, String> a = column("Player A", 230, game -> playerName(game, true));
         a.getStyleClass().add("history-player-a");
         TableColumn<Game, String> score = column("Score", 110, GameHistoryView::score);
+        score.getStyleClass().add("history-score");
         TableColumn<Game, String> b = column("Player B", 230, game -> playerName(game, false));
         TableColumn<Game, String> status = column("Status", 160, GameHistoryView::status);
         status.setCellFactory(ignored -> new TableCell<>()
@@ -90,12 +94,13 @@ public final class GameHistoryView extends VBox
         table.getColumns().addAll(java.util.List.of(a, score, b, status));
         table.setMinHeight(0);
         pages.setId("historyPagination");
+        pages.getStyleClass().add("gold-pagination");
         pages.setMaxPageIndicatorCount(5);
         pages.setMinHeight(38);
         pages.setPrefHeight(38);
         pages.setMaxHeight(38);
         pages.currentPageIndexProperty().addListener((obs, oldPage, newPage) -> showRound());
-        getChildren().addAll(title, roundTitle, table, pages);
+        getChildren().addAll(heading, roundTitle, table, pages);
     }
 
     @Override protected void layoutChildren()
@@ -105,7 +110,7 @@ public final class GameHistoryView extends VBox
         double contentHeight = headerHeight + table.getFixedCellSize() * Math.max(1, table.getItems().size())
             + table.getInsets().getTop() + table.getInsets().getBottom();
         double available = Math.max(0, getHeight() - getInsets().getTop() - getInsets().getBottom()
-            - title.prefHeight(-1) - roundTitle.prefHeight(-1) - pages.prefHeight(-1) - getSpacing() * 3);
+            - heading.prefHeight(-1) - roundTitle.prefHeight(-1) - pages.prefHeight(-1) - getSpacing() * 3);
         double height = Math.min(contentHeight, available);
         table.setPrefHeight(height);
         table.setMaxHeight(height);

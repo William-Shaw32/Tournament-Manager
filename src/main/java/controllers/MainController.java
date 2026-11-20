@@ -30,7 +30,6 @@ import javafx.event.ActionEvent;
 // Javafx imports
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
-import javafx.geometry.Insets;  
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -49,9 +48,6 @@ import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Tooltip;
 import javafx.scene.image.ImageView;
-import javafx.scene.layout.Background;
-import javafx.scene.layout.BackgroundFill;
-import javafx.scene.layout.CornerRadii;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
@@ -79,8 +75,6 @@ import utilities.MainControllerUtilities;
 public class MainController 
 {
     private static final boolean THIRD_PLACE_INTRO_ENABLED = false;
-    private static final Background EMPTY_SCORE_BACKGROUND =
-        new Background(new BackgroundFill(Color.web("#243847"), CornerRadii.EMPTY, Insets.EMPTY));
 
     // UI objects
     @FXML private StackPane root;
@@ -152,6 +146,7 @@ public class MainController
     private BooleanProperty tournamentIsActive = new SimpleBooleanProperty(false);
     private int numGamesRemaining = 0;
     private int numColoursGenerated;
+    private double firstPlayerHue;
     private int scoreToWin;
 
     /**
@@ -165,8 +160,8 @@ public class MainController
         statsLabel.setVisible(false);
         startEndTournamentButton.setDisable(true);
         endGameButton.setDisable(true);
-        player1ScoreLabel.setBackground(EMPTY_SCORE_BACKGROUND);
-        player2ScoreLabel.setBackground(EMPTY_SCORE_BACKGROUND);
+        player1ScoreLabel.setBackground(DynamicColouringUtilities.emptyScoreCardBackground());
+        player2ScoreLabel.setBackground(DynamicColouringUtilities.emptyScoreCardBackground());
         player1Spinner.setDisable(true);
         player2Spinner.setDisable(true);
         scoreboardRoundBanner.visibleProperty().bind(scoreboardRoundLabel.textProperty().isNotEmpty());
@@ -460,12 +455,18 @@ public class MainController
         playersTableView.setVisible(true);
         statsLabel.setVisible(true);
         String name = nextPlayerName();
+        if(players.isEmpty())
+        {
+            firstPlayerHue = Math.random() * 360;
+            numColoursGenerated = 0;
+            cachedColours.clear();
+        }
         Color colour = null;
         if(!cachedColours.isEmpty())
             colour = cachedColours.poll();
         else
         {
-            colour = DynamicColouringUtilities.generateNextColour(numColoursGenerated);
+            colour = DynamicColouringUtilities.generateNextColour(numColoursGenerated, firstPlayerHue);
             numColoursGenerated++;
         }
         Player newPlayer = new Player(name, colour);
@@ -498,7 +499,7 @@ public class MainController
         if(editingBracket || playerEntryClosed()) return;
         if(blockPlayerChangeForActiveScore()) return;
         Color colour = cachedColours.isEmpty()
-            ? DynamicColouringUtilities.generateNextColour(numColoursGenerated) : cachedColours.peek();
+            ? DynamicColouringUtilities.generateNextColour(numColoursGenerated, firstPlayerHue) : cachedColours.peek();
         Player newcomer = new Player(nextPlayerName(), colour);
         ArrayList<Player> expanded = new ArrayList<>(players);
         expanded.add(newcomer);
@@ -941,8 +942,8 @@ public class MainController
         playerB = currentGame.getPlayerB();
         player1ScoreLabel.setText(playerA.getName());
         player2ScoreLabel.setText(playerB.getName());
-        player1ScoreLabel.setBackground(new Background(new BackgroundFill(playerA.getColour(), CornerRadii.EMPTY, Insets.EMPTY)));
-        player2ScoreLabel.setBackground(new Background(new BackgroundFill(playerB.getColour(), CornerRadii.EMPTY, Insets.EMPTY)));
+        player1ScoreLabel.setBackground(DynamicColouringUtilities.scoreCardBackground(playerA.getColour()));
+        player2ScoreLabel.setBackground(DynamicColouringUtilities.scoreCardBackground(playerB.getColour()));
         player1Spinner.getValueFactory().setValue(0);
         player2Spinner.getValueFactory().setValue(0);
     }
@@ -1103,8 +1104,8 @@ public class MainController
         scoreboardRoundLabel.setText("");
         player1ScoreLabel.setText("");
         player2ScoreLabel.setText("");
-        player1ScoreLabel.setBackground(EMPTY_SCORE_BACKGROUND);
-        player2ScoreLabel.setBackground(EMPTY_SCORE_BACKGROUND);
+        player1ScoreLabel.setBackground(DynamicColouringUtilities.emptyScoreCardBackground());
+        player2ScoreLabel.setBackground(DynamicColouringUtilities.emptyScoreCardBackground());
         player1Spinner.getValueFactory().setValue(0);
         player2Spinner.getValueFactory().setValue(0);  
         endGameButton.setDisable(true);

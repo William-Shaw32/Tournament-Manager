@@ -1,36 +1,54 @@
 .history-root {
-    -fx-background-color: #1b1f23;
-}
-
-.history-title {
-    -fx-font-family: "Segoe UI Black";
-    -fx-font-size: 28px;
-    -fx-text-fill: #3eb9f2;
+    -history-surface: #101a2d;
+    -history-divider: #293c58;
 }
 
 .history-round-title {
     -fx-font-family: "Segoe UI Black";
-    -fx-font-size: 22px;
-    -fx-text-fill: #3eb9f2;
+    -fx-font-size: 21px;
+    -fx-text-fill: #afdcfd;
+}
+
+.history-empty {
+    -fx-font-family: "Segoe UI";
+    -fx-font-size: 15px;
+    -fx-text-fill: #9eb5d2;
 }
 
 .history-root .table-view {
-    -fx-background-color: #243847;
-    -fx-border-color: #304959;
+    -fx-background-color: -history-surface;
+    -fx-background-insets: 0;
+    -fx-background-radius: 9px;
+    -fx-border-color: #405775;
+    -fx-border-radius: 9px;
+    -fx-padding: 1px;
+}
+
+.history-root .table-view .column-header-background,
+.history-root .table-view .column-header,
+.history-root .table-view .filler {
+    -fx-background-color: #1b2c47;
+}
+
+.history-root .table-view .column-header .label {
+    -fx-font-family: "Segoe UI Semibold";
+    -fx-font-size: 14px;
+    -fx-text-fill: #a6dcff;
+    -fx-padding: 5px 0;
 }
 
 .history-root .table-row-cell {
-    -fx-background-color: #243847;
-    -fx-font-family: "Segoe UI";
+    -fx-background-color: -history-surface;
+    -fx-background-insets: 0;
 }
 
 .history-root .table-row-cell:odd {
-    -fx-background-color: #213240;
+    -fx-background-color: #15223a;
 }
 
 .history-root .table-cell {
     -fx-alignment: CENTER;
-    -fx-border-color: transparent transparent #304959 transparent;
+    -fx-border-color: transparent transparent -history-divider transparent;
     -fx-font-family: "Segoe UI";
     -fx-font-size: 16px;
     -fx-text-fill: #e6edf3;
@@ -41,6 +59,17 @@
     -fx-font-size: 16px;
     -fx-effect: null;
     -fx-strikethrough: false;
+}
+
+.history-root .table-cell.history-score {
+    -fx-background-color: rgba(9,15,31,0.26);
+    -fx-font-family: "Segoe UI Black";
+    -fx-text-fill: #f4f9ff;
+}
+
+.history-root .table-cell.history-score .text {
+    -fx-fill: #f4f9ff;
+    -fx-font-size: 17px;
 }
 
 .history-root .table-cell.status-played,
@@ -91,11 +120,37 @@
 }
 
 .history-root .table-row-cell:championship .table-cell.history-player-a {
-    -fx-border-color: transparent transparent #304959 #c9a24d;
+    -fx-border-color: transparent transparent -history-divider #c9a24d;
     -fx-border-width: 0 0 1 7;
 }
 
 .history-root .table-row-cell:third-place .table-cell.history-player-a {
-    -fx-border-color: transparent transparent #304959 #bf805b;
+    -fx-border-color: transparent transparent -history-divider #bf805b;
     -fx-border-width: 0 0 1 7;
+}
+
+.history-root .table-view .scroll-bar,
+.history-root .table-view .corner {
+    -fx-background-color: -history-surface;
+}
+
+.history-root .table-view .scroll-bar .thumb {
+    -fx-background-color: #425f83;
+    -fx-background-radius: 6px;
+}
+
+.history-root .gold-pagination {
+    -fx-page-information-visible: false;
+}
+
+.history-root .gold-pagination .control-box {
+    -fx-spacing: 6px;
+}
+
+.history-root .gold-pagination .pagination-control .control-box .number-button,
+.history-root .gold-pagination .left-arrow-button,
+.history-root .gold-pagination .right-arrow-button {
+    -fx-min-width: 30px;
+    -fx-min-height: 28px;
+    -fx-font-size: 13px;
 }

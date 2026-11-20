@@ -55,6 +55,39 @@
     -fx-background-color: #302543;
 }
 
+/* Framing shared by the bracket and Game Log. */
+.bracket-root,
+.history-root {
+    -fx-background-color: radial-gradient(center 50% 0%, radius 90%, #1a2d55 0%, #14162b 57%, #090d19 100%);
+    -fx-border-color: #46668c;
+    -fx-border-width: 1;
+}
+
+.viewer-heading {
+    -fx-padding: 10px 20px 2px;
+}
+
+.viewer-title {
+    -fx-font-family: "Gill Sans Ultra Bold";
+    -fx-font-size: 42px;
+    -fx-text-fill: linear-gradient(to bottom, #e8f7ff, #8ddfff 60%, #9d9dff);
+    -fx-effect: dropshadow(gaussian, #415dda, 12, 0.23, 0, 2);
+}
+
+.viewer-streak {
+    -fx-pref-width: 72px;
+    -fx-max-height: 3px;
+    -fx-background-radius: 2px;
+}
+
+.viewer-streak-left {
+    -fx-background-color: linear-gradient(to right, transparent, #6479de 67%, #a7e9ff);
+}
+
+.viewer-streak-right {
+    -fx-background-color: linear-gradient(to left, transparent, #6479de 67%, #a7e9ff);
+}
+
 .scoreboard-round-banner {
     -round-glow: #4a67c9;
     -round-streak-tip: #9bd6ff;
@@ -587,15 +620,355 @@
     -fx-opacity: 1;
 }
 
-.table-view .text-field {
-    -fx-text-fill: #243847;
-    -fx-alignment: CENTER;
-}
-
 /* ========================================= */
 /* Text-Field styling
 /* ========================================= */  
 
 .text-field {
     -fx-text-fill: #ffffff;
+}
+
+/* Gold controls shared by the main screen and Game Log. */
+.tournament-main,
+.gold-pagination {
+    -screen-gold: linear-gradient(to bottom, #ead18b, #d7b360 52%, #b88b39);
+    -screen-gold-hover: linear-gradient(to bottom, #ffe6a1, #e4c372 52%, #c79b49);
+    -screen-gold-ink: #2b2518;
+}
+
+/* Main screen surfaces and controls. */
+.tournament-main {
+    -screen-text: #e9f2ff;
+    -screen-muted: #afc1dc;
+    -screen-accent: #a6dcff;
+    -screen-focus: #91d8ff;
+    -screen-edge: #405775;
+    -screen-inset: #101a2d;
+    -screen-control: linear-gradient(to bottom, #29405f, #1c2c47);
+    -screen-control-hover: linear-gradient(to bottom, #344e73, #233955);
+    -fx-background-color: radial-gradient(center 50% 20%, radius 82%, #232449 0%, #151d35 43%, #0e1627 73%, #0a101e 100%);
+}
+
+.tournament-main .players-panel {
+    -fx-padding: 0 12px 0 24px;
+}
+
+.tournament-main .schedule-panel {
+    -fx-padding: 0 24px 0 12px;
+}
+
+.tournament-main .tournament-center {
+    -fx-padding: 0 0 14px;
+}
+
+.tournament-main .tournament-title {
+    -fx-font-family: "Gill Sans Ultra Bold";
+    -fx-font-size: 38px;
+    -fx-text-fill: linear-gradient(to bottom, #f3f8ff 8%, #bce8ff 57%, #acb7fc 100%);
+    -fx-effect: dropshadow(gaussian, rgba(106,122,239,0.39), 15, 0.16, 0, 2);
+}
+
+.tournament-main .tournament-art {
+    -fx-effect: dropshadow(gaussian, rgba(125,106,218,0.39), 22, 0.10, 0, 3);
+}
+
+.tournament-main .panel-title {
+    -fx-alignment: center;
+    -fx-font-family: "Gill Sans Ultra Bold";
+    -fx-font-size: 25px;
+    -fx-text-fill: -screen-accent;
+}
+
+.tournament-main .panel-subtitle,
+.tournament-main .round-title {
+    -fx-font-family: "Segoe UI Black";
+    -fx-font-size: 20px;
+    -fx-text-fill: #c8def7;
+}
+
+.tournament-main .schedule-setting-label,
+.tournament-main .schedule-checkbox,
+.tournament-main .score-target-label,
+.tournament-main .remaining-label {
+    -fx-font-family: "Segoe UI Semibold";
+    -fx-text-fill: -screen-muted;
+}
+
+.tournament-main .schedule-setting-label {
+    -fx-font-size: 16px;
+}
+
+.tournament-main .schedule-checkbox .box {
+    -fx-background-color: -screen-inset;
+    -fx-border-color: -screen-edge;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
+}
+
+.tournament-main .schedule-checkbox:selected .mark {
+    -fx-background-color: -screen-accent;
+}
+
+.tournament-main .score-target-label,
+.tournament-main .remaining-label {
+    -fx-font-size: 17px;
+}
+
+.tournament-main .remaining-count {
+    -fx-font-family: "Segoe UI Black";
+    -fx-font-size: 29px;
+    -fx-text-fill: -screen-accent;
+}
+
+.tournament-main .match-player {
+    -fx-font-family: "Segoe UI Black";
+    -fx-font-style: italic;
+    -fx-font-size: 36px;
+    -fx-text-fill: white;
+    -fx-padding: 0 14px;
+}
+
+.tournament-main .match-player > .text {
+    -fx-effect: dropshadow(gaussian, rgba(7,11,25,0.5), 5, 0.14, 0, 2);
+}
+
+.tournament-main .main-control,
+.tournament-main .icon-toggle,
+.tournament-main .schedule-visibility {
+    -fx-background-color: -screen-control;
+    -fx-background-insets: 0;
+    -fx-background-radius: 8px;
+    -fx-border-color: -screen-edge;
+    -fx-border-radius: 8px;
+    -fx-text-fill: -screen-text;
+}
+
+.tournament-main .main-control {
+    -fx-font-family: "Segoe UI Black";
+    -fx-font-size: 18px;
+}
+
+.tournament-main .main-control:awaiting-playoffs {
+    -fx-font-style: italic;
+}
+
+.tournament-main .icon-toggle,
+.tournament-main .schedule-visibility {
+    -fx-background-radius: 5px;
+    -fx-border-radius: 5px;
+    -fx-border-width: 1px;
+    -fx-padding: 0;
+}
+
+.tournament-main .main-control:hover,
+.tournament-main .icon-toggle:hover,
+.tournament-main .schedule-visibility:hover {
+    -fx-background-color: -screen-control-hover;
+    -fx-opacity: 1;
+}
+
+.tournament-main .main-control:pressed,
+.tournament-main .icon-toggle:pressed,
+.tournament-main .schedule-visibility:pressed {
+    -fx-background-color: #172943;
+    -fx-background-insets: 0;
+    -fx-translate-y: 0;
+}
+
+.tournament-main .icon-toggle:selected,
+.tournament-main .schedule-visibility:selected {
+    -fx-background-color: #233b5c;
+    -fx-border-color: #9bb4dc;
+}
+
+.tournament-main .main-control:disabled,
+.tournament-main .icon-toggle:disabled,
+.tournament-main .schedule-visibility:disabled {
+    -fx-background-color: -screen-control;
+    -fx-opacity: 0.44;
+}
+
+.tournament-main .spinner,
+.tournament-main .score-target-field {
+    -fx-background-color: -screen-inset;
+    -fx-background-insets: 0;
+    -fx-background-radius: 9px;
+    -fx-border-color: -screen-edge;
+    -fx-border-radius: 9px;
+}
+
+.tournament-main .score-spinner {
+    -fx-background-radius: 11px;
+    -fx-border-radius: 11px;
+}
+
+.tournament-main .score-target-field {
+    -fx-font-family: "Segoe UI Black";
+    -fx-font-size: 23px;
+    -fx-text-fill: -screen-text;
+}
+
+.tournament-main .spinner .text-field {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-text-fill: -screen-text;
+}
+
+.tournament-main .score-spinner .text-field {
+    -fx-font-size: 36px;
+}
+
+.tournament-main .spinner .increment-arrow-button,
+.tournament-main .spinner .decrement-arrow-button {
+    -fx-background-color: -screen-gold;
+}
+
+.tournament-main .spinner .increment-arrow-button {
+    -fx-background-radius: 0 8px 0 0;
+}
+
+.tournament-main .spinner .decrement-arrow-button {
+    -fx-background-radius: 0 0 8px 0;
+}
+
+.tournament-main .spinner .increment-arrow,
+.tournament-main .spinner .decrement-arrow,
+.gold-pagination .left-arrow,
+.gold-pagination .right-arrow {
+    -fx-background-color: -screen-gold-ink;
+    -fx-background-insets: 0;
+}
+
+.tournament-main .spinner .increment-arrow-button:hover,
+.tournament-main .spinner .decrement-arrow-button:hover {
+    -fx-background-color: -screen-gold-hover;
+}
+
+.tournament-main .main-control:focused,
+.tournament-main .icon-toggle:focused,
+.tournament-main .schedule-visibility:focused,
+.tournament-main .schedule-checkbox:focused .box,
+.tournament-main .spinner:focused,
+.tournament-main .score-target-field:focused {
+    -fx-border-color: -screen-focus;
+}
+
+.tournament-main .table-view,
+.tournament-main #scheduleListView {
+    -fx-control-inner-background: -screen-inset;
+    -fx-control-inner-background-alt: -screen-inset;
+    -fx-background-color: -screen-inset;
+    -fx-background-insets: 0;
+    -fx-background-radius: 8px;
+    -fx-border-color: -screen-edge;
+    -fx-border-radius: 8px;
+    -fx-padding: 1px;
+}
+
+.tournament-main .table-view .column-header-background,
+.tournament-main .table-view .column-header,
+.tournament-main .table-view .filler {
+    -fx-background-color: #1b2c47;
+}
+
+.tournament-main .table-view .column-header .label {
+    -fx-font-family: "Segoe UI Semibold";
+    -fx-font-size: 14px;
+    -fx-text-fill: -screen-accent;
+}
+
+.tournament-main .table-view .table-cell {
+    -fx-border-color: transparent rgba(10,17,31,0.25) rgba(130,165,209,0.22) transparent;
+}
+
+.tournament-main .table-cell .text-field {
+    -fx-background-color: -screen-inset;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6px;
+    -fx-border-color: -screen-edge;
+    -fx-border-radius: 6px;
+    -fx-text-fill: -screen-text;
+    -fx-highlight-fill: #36577f;
+    -fx-highlight-text-fill: white;
+    -fx-alignment: center;
+    -fx-padding: 4px 8px;
+}
+
+.tournament-main .table-cell .text-field:focused {
+    -fx-border-color: -screen-focus;
+}
+
+.tournament-main .table-cell .text-field .text {
+    -fx-effect: null;
+}
+
+.tournament-main .table-view .table-row-cell:selected .table-cell {
+    -fx-border-color: -screen-focus transparent -screen-focus transparent;
+}
+
+.tournament-main .table-view .table-row-cell:selected .table-cell#nameColumn {
+    -fx-border-color: -screen-focus transparent -screen-focus -screen-focus;
+}
+
+.tournament-main .table-view .table-row-cell:selected .table-cell#ratioColumn {
+    -fx-border-color: -screen-focus -screen-focus -screen-focus transparent;
+}
+
+.tournament-main #scheduleListView .list-cell {
+    -fx-background-color: -screen-inset;
+}
+
+.tournament-main #scheduleListView .list-cell:filled:odd {
+    -fx-background-color: #142039;
+}
+
+.tournament-main #scheduleListView .list-cell:filled:hover {
+    -fx-background-color: #1b2b45;
+}
+
+.tournament-main #scheduleListView .list-cell:filled:selected {
+    -fx-background-color: #233a59;
+}
+
+.tournament-main #scheduleListView .list-cell .text {
+    -fx-fill: #dbeafe;
+    -fx-font-family: "Segoe UI Semibold";
+    -fx-font-size: 15px;
+    -fx-effect: null;
+}
+
+.tournament-main #scheduleListView:edit-mode {
+    -fx-border-color: #d9bc75;
+    -fx-effect: null;
+}
+
+.gold-pagination .pagination-control .control-box .number-button,
+.gold-pagination .left-arrow-button,
+.gold-pagination .right-arrow-button {
+    -fx-background-color: -screen-gold;
+    -fx-background-radius: 5px;
+    -fx-text-fill: -screen-gold-ink;
+}
+
+.gold-pagination .pagination-control .control-box .number-button:hover,
+.gold-pagination .left-arrow-button:hover,
+.gold-pagination .right-arrow-button:hover {
+    -fx-background-color: -screen-gold-hover;
+}
+
+.gold-pagination .pagination-control .control-box .number-button:selected {
+    -fx-background-color: linear-gradient(to bottom, #fff3c5, #e8c168);
+}
+
+.tournament-main .table-view .scroll-bar,
+.tournament-main .list-view .scroll-bar,
+.tournament-main .table-view .corner,
+.tournament-main .list-view .corner {
+    -fx-background-color: -screen-inset;
+}
+
+.tournament-main .table-view .scroll-bar .thumb,
+.tournament-main .list-view .scroll-bar .thumb {
+    -fx-background-color: #425f83;
+    -fx-background-radius: 6px;
 }

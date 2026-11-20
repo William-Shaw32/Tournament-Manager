@@ -13,13 +13,11 @@ import javafx.fxml.FXML;
 import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.geometry.Point2D;
-import javafx.geometry.Pos;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.Background;
 import javafx.scene.layout.BackgroundFill;
 import javafx.scene.layout.CornerRadii;
-import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
@@ -28,6 +26,7 @@ import javafx.scene.shape.HLineTo;
 import javafx.scene.shape.MoveTo;
 import javafx.scene.shape.Path;
 import javafx.scene.shape.VLineTo;
+import utilities.MainControllerUtilities;
 
 /**
  * This class displays the existing playoff games in a separate read-only window
@@ -75,20 +74,6 @@ public class BracketController
         }
     }
 
-    static HBox createHeading()
-    {
-        Label title = new Label("Playoffs");
-        title.getStyleClass().add("bracket-title");
-        Region leftStreak = new Region();
-        leftStreak.getStyleClass().addAll("bracket-streak", "bracket-streak-left");
-        Region rightStreak = new Region();
-        rightStreak.getStyleClass().addAll("bracket-streak", "bracket-streak-right");
-        HBox heading = new HBox(15, leftStreak, title, rightStreak);
-        heading.setAlignment(Pos.CENTER);
-        heading.getStyleClass().add("bracket-heading");
-        return heading;
-    }
-
     /** Leaves only the slots needed for the current reveal empty. */
     static RevealDiagram createRevealDiagram(Schedule schedule, List<Game> completedGames, double width, double height)
     {
@@ -108,7 +93,7 @@ public class BracketController
     @FXML
     private void initialize()
     {
-        bracketHeader.getChildren().addFirst(createHeading());
+        bracketHeader.getChildren().addFirst(MainControllerUtilities.createViewerHeading("Playoffs"));
         bracketScrollPane.viewportBoundsProperty().addListener((obs, oldBounds, newBounds) -> drawBracket());
     }
 

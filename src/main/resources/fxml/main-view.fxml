@@ -26,13 +26,12 @@
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.shape.Rectangle?>
 <?import javafx.scene.shape.SVGPath?>
-<?import javafx.scene.text.Font?>
 
 <StackPane fx:id="root" stylesheets="@../css/main-view.css" xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1" fx:controller="controllers.MainController">
    <children>
-      <HBox fx:id="mainHBox" alignment="CENTER" prefHeight="1044.0" prefWidth="1707.0" style="-fx-background-color: #1b1f23;" StackPane.alignment="TOP_CENTER">
+      <HBox fx:id="mainHBox" alignment="CENTER" prefHeight="1044.0" prefWidth="1707.0" styleClass="tournament-main" StackPane.alignment="TOP_CENTER">
          <children>
-            <VBox fx:id="leftVBox" alignment="TOP_CENTER" prefHeight="1044.0" prefWidth="400.0">
+            <VBox fx:id="leftVBox" alignment="TOP_CENTER" prefHeight="1044.0" prefWidth="400.0" styleClass="players-panel">
                <padding>
                   <Insets left="24.0" />
                </padding>
@@ -40,38 +39,22 @@
                   <VBox fx:id="leftTopVBox" alignment="TOP_CENTER" prefHeight="230.0" prefWidth="376.0">
                      <children>
                         <Region minHeight="40.0" prefHeight="40.0" prefWidth="376.0" />
-                        <Label fx:id="playersLabel" minWidth="-Infinity" minHeight="35.0" prefHeight="35.0" maxHeight="35.0" prefWidth="132.0" text="Players" textFill="#3eb9f2">
-                           <font>
-                              <Font name="Gill Sans Ultra Bold" size="28.0" />
-                           </font>
-                        </Label>
+                        <Label fx:id="playersLabel" minWidth="-Infinity" minHeight="35.0" prefHeight="35.0" maxHeight="35.0" prefWidth="132.0" text="Players" styleClass="panel-title" />
                         <Region minHeight="20.0" prefHeight="20.0" prefWidth="376.0" />
                         <HBox alignment="TOP_CENTER" minHeight="0.0" prefHeight="50.0" prefWidth="376.0">
                            <children>
-                              <Button fx:id="addPlayerButton" minWidth="120.0" mnemonicParsing="false" onAction="#addPlayer" prefHeight="50.0" prefWidth="150.0" style="-fx-background-color: #243847;" text="Add" textFill="#3eb9f2">
-                                 <font>
-                                    <Font name="Segoe UI Black" size="20.0" />
-                                 </font>
-                              </Button>
+                              <Button fx:id="addPlayerButton" minWidth="120.0" mnemonicParsing="false" onAction="#addPlayer" prefHeight="50.0" prefWidth="150.0" styleClass="main-control" text="Add" />
                               <Region minWidth="15.0" prefHeight="0.0" prefWidth="40.0" />
-                              <Button fx:id="removePlayerButton" minWidth="120.0" mnemonicParsing="false" onAction="#removePlayer" prefHeight="50.0" prefWidth="150.0" style="-fx-background-color: #243847;" text="Remove" textFill="#3eb9f2">
-                                 <font>
-                                    <Font name="Segoe UI Black" size="20.0" />
-                                 </font>
-                              </Button>
+                              <Button fx:id="removePlayerButton" minWidth="120.0" mnemonicParsing="false" onAction="#removePlayer" prefHeight="50.0" prefWidth="150.0" styleClass="main-control" text="Remove" />
                            </children>
                         </HBox>
                         <Region minHeight="40.0" prefHeight="40.0" maxHeight="40.0" prefWidth="376.0" />
-                        <Label fx:id="statsLabel" alignment="CENTER" minWidth="-Infinity" prefHeight="40.0" prefWidth="73.0" text="Stats" textFill="#3eb9f2">
-                           <font>
-                              <Font name="Segoe UI Black" size="28.0" />
-                           </font>
-                        </Label>
+                        <Label fx:id="statsLabel" alignment="CENTER" minWidth="-Infinity" prefHeight="40.0" prefWidth="73.0" text="Stats" styleClass="panel-subtitle" />
                      </children>
                   </VBox>
                   <VBox fx:id="leftCenterVBox" prefWidth="376.0">
                      <children>
-                        <TableView fx:id="playersTableView" editable="true" fixedCellSize="72.0" prefHeight="400.0" prefWidth="376.0" style="-fx-background-color: #243847;">
+                        <TableView fx:id="playersTableView" editable="true" fixedCellSize="72.0" prefHeight="400.0" prefWidth="376.0">
                            <placeholder>
                               <Label text="" />
                            </placeholder>
@@ -94,16 +77,12 @@
                </children>
             </VBox>
             <Region minWidth="15.0" prefHeight="200.0" prefWidth="15.0" />
-            <VBox fx:id="centerVBox" alignment="CENTER" prefHeight="1044.0" prefWidth="876.0">
+            <VBox fx:id="centerVBox" alignment="CENTER" prefHeight="1044.0" prefWidth="876.0" styleClass="tournament-center">
                <children>
                   <Region minHeight="8.0" prefHeight="50.0" prefWidth="876.0" />
-                  <Label fx:id="bannerLabel" alignment="CENTER" minWidth="-Infinity" prefHeight="0.0" prefWidth="545.0" text="Tournament Master 2" textFill="#3eb9f2">
-                     <font>
-                        <Font name="Gill Sans Ultra Bold" size="40.0" />
-                     </font>
-                  </Label>
+                  <Label fx:id="bannerLabel" alignment="CENTER" minWidth="-Infinity" prefHeight="0.0" prefWidth="545.0" text="Tournament Master 2" styleClass="tournament-title" />
                   <Region minHeight="8.0" prefHeight="20.0" maxHeight="20.0" />
-                  <ImageView fx:id="bannerImage" fitHeight="91.0" fitWidth="200.0" pickOnBounds="true" visible="true">
+                  <ImageView fx:id="bannerImage" fitHeight="91.0" fitWidth="200.0" pickOnBounds="true" visible="true" styleClass="tournament-art">
                      <image>
                         <Image url="@../images/space-table.png" />
                      </image>
@@ -127,11 +106,7 @@
                   </VBox>
                   <HBox alignment="CENTER" prefHeight="122.0" prefWidth="908.0">
                      <children>
-                        <Label fx:id="player1ScoreLabel" alignment="CENTER" minHeight="104.0" prefHeight="104.0" prefWidth="500.0" textFill="WHITE">
-                           <font>
-                              <Font name="Segoe UI Black Italic" size="36.0" />
-                           </font>
-                        </Label>
+                        <Label fx:id="player1ScoreLabel" alignment="CENTER" minHeight="104.0" prefHeight="104.0" prefWidth="500.0" styleClass="match-player" />
                         <Region minWidth="10.0" prefHeight="123.0" prefWidth="10.0" />
                         <Spinner fx:id="player1Spinner" minHeight="104.0" minWidth="130.0" prefHeight="104.0" prefWidth="130.0" styleClass="score-spinner" />
                      </children>
@@ -139,11 +114,7 @@
                   <Region minHeight="20.0" prefHeight="20.0" prefWidth="908.0" />
                   <HBox alignment="CENTER" prefHeight="122.0" prefWidth="721.0">
                      <children>
-                        <Label fx:id="player2ScoreLabel" alignment="CENTER" minHeight="104.0" prefHeight="104.0" prefWidth="500.0" textFill="WHITE">
-                           <font>
-                              <Font name="Segoe UI Black Italic" size="36.0" />
-                           </font>
-                        </Label>
+                        <Label fx:id="player2ScoreLabel" alignment="CENTER" minHeight="104.0" prefHeight="104.0" prefWidth="500.0" styleClass="match-player" />
                         <Region minWidth="10.0" prefHeight="123.0" prefWidth="10.0" />
                         <Spinner fx:id="player2Spinner" minHeight="104.0" minWidth="130.0" prefHeight="104.0" prefWidth="130.0" styleClass="score-spinner" />
                      </children>
@@ -151,50 +122,26 @@
                   <Region minHeight="10.0" prefHeight="73.0" prefWidth="908.0" />
                   <HBox alignment="CENTER" prefHeight="133.0" prefWidth="908.0">
                      <children>
-                        <Button fx:id="endGameButton" minHeight="66.0" minWidth="165.0" mnemonicParsing="false" onAction="#endGame" prefHeight="66.0" prefWidth="195.0" style="-fx-background-color: #243847;" text="END GAME" textFill="#3eb9f2">
-                           <font>
-                              <Font name="Segoe UI Black Italic" size="24.0" />
-                           </font>
-                        </Button>
+                        <Button fx:id="endGameButton" minHeight="66.0" minWidth="165.0" mnemonicParsing="false" onAction="#endGame" prefHeight="66.0" prefWidth="195.0" styleClass="main-control" text="END GAME" />
                         <Region prefHeight="109.0" prefWidth="60.0" />
-                        <Label fx:id="statsLabel1" alignment="CENTER" minHeight="66.0" minWidth="-Infinity" prefHeight="66.0" prefWidth="180.0" text="SCORE TO WIN" textFill="#3eb9f2">
-                           <font>
-                              <Font name="Segoe UI Black Italic" size="24.0" />
-                           </font>
-                        </Label>
+                        <Label fx:id="statsLabel1" alignment="CENTER" minHeight="66.0" minWidth="-Infinity" prefHeight="66.0" prefWidth="180.0" text="SCORE TO WIN" styleClass="score-target-label" />
                         <Region prefHeight="110.0" prefWidth="11.0" />
-                        <TextField fx:id="scoreToWinTextField" alignment="CENTER" minHeight="66.0" minWidth="90.0" prefHeight="66.0" prefWidth="90.0" style="-fx-background-color: #243847;">
-                           <font>
-                              <Font name="Segoe UI Black Italic" size="24.0" />
-                           </font>
-                        </TextField>
+                        <TextField fx:id="scoreToWinTextField" alignment="CENTER" minHeight="66.0" minWidth="90.0" prefHeight="66.0" prefWidth="90.0" styleClass="score-target-field" />
                      </children>
                   </HBox>
                   <Region minHeight="8.0" prefHeight="267.0" prefWidth="908.0" />
                   <HBox fx:id="bottomHBox" alignment="CENTER" prefHeight="165.0" prefWidth="708.0">
                      <children>
-                        <Button fx:id="startEndTournamentButton" minHeight="76.0" mnemonicParsing="false" onAction="#startEndTournament" prefHeight="76.0" prefWidth="225.0" style="-fx-background-color: #243847;" text="Start Tournament" textFill="#3eb9f2" wrapText="true">
-                           <font>
-                              <Font name="Segoe UI Black" size="20.0" />
-                           </font>
-                        </Button>
+                        <Button fx:id="startEndTournamentButton" minHeight="76.0" mnemonicParsing="false" onAction="#startEndTournament" prefHeight="76.0" prefWidth="225.0" styleClass="main-control" text="Start Tournament" wrapText="true" />
                         <Region prefHeight="143.0" prefWidth="88.0" />
-                        <Label fx:id="gamesRemainingLabel" alignment="CENTER" minHeight="76.0" minWidth="-Infinity" prefHeight="76.0" prefWidth="209.0" text="Remaining Games:" textFill="#3eb9f2" wrapText="true">
-                           <font>
-                              <Font name="Segoe UI Black" size="20.0" />
-                           </font>
-                        </Label>
-                        <Label fx:id="numGamesRemainingLabel" minHeight="76.0" minWidth="-Infinity" prefHeight="76.0" prefWidth="50.0" text="0" textFill="#3eb9f2">
-                           <font>
-                              <Font name="Segoe UI Black" size="28.0" />
-                           </font>
-                        </Label>
+                        <Label fx:id="gamesRemainingLabel" alignment="CENTER" minHeight="76.0" minWidth="-Infinity" prefHeight="76.0" prefWidth="209.0" text="Remaining Games:" styleClass="remaining-label" wrapText="true" />
+                        <Label fx:id="numGamesRemainingLabel" minHeight="76.0" minWidth="-Infinity" prefHeight="76.0" prefWidth="50.0" text="0" styleClass="remaining-count" />
                      </children>
                   </HBox>
                </children>
             </VBox>
             <Region minWidth="15.0" prefHeight="200.0" prefWidth="15.0" />
-            <VBox fx:id="rightVBox" alignment="TOP_CENTER" prefHeight="1044.0" prefWidth="400.0">
+            <VBox fx:id="rightVBox" alignment="TOP_CENTER" prefHeight="1044.0" prefWidth="400.0" styleClass="schedule-panel">
                <children>
                   <VBox fx:id="rightTopVBox" minHeight="-Infinity" prefHeight="-1.0" prefWidth="376.0">
                      <children>
@@ -202,13 +149,9 @@
                         <HBox alignment="CENTER" minHeight="35.0" prefHeight="35.0" maxHeight="35.0" prefWidth="376.0">
                            <children>
                               <Region minWidth="43.0" prefHeight="35.0" prefWidth="140.0" />
-                              <Label alignment="CENTER" minWidth="-Infinity" prefHeight="35.0" prefWidth="160.0" text="Schedule" textFill="#3eb9f2">
-                                 <font>
-                                    <Font name="Gill Sans Ultra Bold" size="28.0" />
-                                 </font>
-                              </Label>
+                              <Label alignment="CENTER" minWidth="-Infinity" prefHeight="35.0" prefWidth="160.0" text="Schedule" styleClass="panel-title" />
                               <Region minWidth="15.0" prefHeight="35.0" prefWidth="91.0" />
-                              <ToggleButton fx:id="hideScheduleToggle" alignment="CENTER" contentDisplay="GRAPHIC_ONLY" graphicTextGap="0" maxHeight="22" maxWidth="28" minHeight="22" minWidth="28" onAction="#toggleHideSchedule" prefHeight="22" prefWidth="28" text="">
+                              <ToggleButton fx:id="hideScheduleToggle" alignment="CENTER" contentDisplay="GRAPHIC_ONLY" graphicTextGap="0" maxHeight="22" maxWidth="28" minHeight="22" minWidth="28" onAction="#toggleHideSchedule" prefHeight="22" prefWidth="28" styleClass="schedule-visibility" text="">
                                  <graphic>
                                     <StackPane alignment="CENTER" maxHeight="22" maxWidth="28" minHeight="22" minWidth="28" prefHeight="22" prefWidth="28">
                                           <Region maxHeight="2" maxWidth="12" minHeight="2" minWidth="12" prefHeight="2" prefWidth="12" styleClass="dash-horizontal" />
@@ -225,11 +168,7 @@
                                  <children>
                                     <HBox alignment="CENTER" spacing="8.0" minWidth="-Infinity">
                                        <children>
-                                          <Label alignment="CENTER_LEFT" minHeight="52.0" minWidth="-Infinity" text="Games&#10;Each" textAlignment="LEFT" textFill="#3eb9f2">
-                                             <font>
-                                                <Font name="Segoe UI Black" size="16.0" />
-                                             </font>
-                                          </Label>
+                                          <Label alignment="CENTER_LEFT" minHeight="52.0" minWidth="-Infinity" text="Games&#10;Each" textAlignment="LEFT" styleClass="schedule-setting-label" />
                                           <Spinner fx:id="gamesEachSpinner" editable="false" minHeight="54.0" prefHeight="54.0" minWidth="96.0" prefWidth="96.0" maxWidth="96.0" styleClass="schedule-spinner" />
                                        </children>
                                     </HBox>
@@ -237,11 +176,7 @@
                                        <children>
                                           <HBox alignment="CENTER" spacing="8.0" minWidth="-Infinity">
                                              <children>
-                                                <Label alignment="CENTER_LEFT" minHeight="52.0" minWidth="-Infinity" text="Players&#10;Advancing" textAlignment="LEFT" textFill="#3eb9f2">
-                                                   <font>
-                                                      <Font name="Segoe UI Black" size="16.0" />
-                                                   </font>
-                                                </Label>
+                                                <Label alignment="CENTER_LEFT" minHeight="52.0" minWidth="-Infinity" text="Players&#10;Advancing" textAlignment="LEFT" styleClass="schedule-setting-label" />
                                                 <Spinner fx:id="playersAdvancingSpinner" editable="false" minHeight="54.0" prefHeight="54.0" minWidth="96.0" prefWidth="96.0" maxWidth="96.0" styleClass="schedule-spinner" />
                                              </children>
                                           </HBox>
@@ -250,21 +185,13 @@
                                     </VBox>
                                  </children>
                               </HBox>
-                              <Button fx:id="generateScheduleButton" minHeight="54.0" prefHeight="54.0" minWidth="190.0" prefWidth="190.0" mnemonicParsing="false" onAction="#generateSchedule" style="-fx-background-color: #243847;" styleClass="generate-button" text="Generate" textFill="#3eb9f2">
-                                 <font>
-                                    <Font name="Segoe UI Black" size="22.0" />
-                                 </font>
-                              </Button>
+                              <Button fx:id="generateScheduleButton" minHeight="54.0" prefHeight="54.0" minWidth="190.0" prefWidth="190.0" mnemonicParsing="false" onAction="#generateSchedule" styleClass="generate-button, main-control" text="Generate" />
                            </children>
                         </VBox>
                         <Region minHeight="16.0" prefHeight="16.0" maxHeight="16.0" prefWidth="376.0" />
                         <StackPane fx:id="roundsStackPane" alignment="CENTER" prefHeight="48.0" prefWidth="376.0">
                            <children>
-                              <Label fx:id="roundTitleLabel" alignment="CENTER" minWidth="-Infinity" text="" textFill="#3eb9f2" mouseTransparent="true">
-                                 <font>
-                                    <Font name="Segoe UI Black" size="24.0" />
-                                 </font>
-                              </Label>
+                              <Label fx:id="roundTitleLabel" alignment="CENTER" minWidth="-Infinity" text="" styleClass="round-title" mouseTransparent="true" />
                               <HBox alignment="CENTER_LEFT" spacing="8.0" pickOnBounds="false">
                                  <children>
                                     <Button fx:id="viewGameHistoryButton" disable="true" minWidth="28.0" minHeight="22.0" maxHeight="22.0" prefHeight="22.0" prefWidth="28.0" styleClass="icon-toggle" text="" accessibleText="View Game Log" onAction="#viewGameHistory">
@@ -297,9 +224,9 @@
                   </VBox>
                   <VBox fx:id="rightCenterVBox" prefWidth="341.0" VBox.vgrow="NEVER">
                      <children>
-                        <ListView id="scheduleListView" fx:id="scheduleListView" maxHeight="1.7976931348623157E308" prefWidth="341.0" style="-fx-background-color: #243847;" VBox.vgrow="ALWAYS" />
+                        <ListView id="scheduleListView" fx:id="scheduleListView" maxHeight="1.7976931348623157E308" prefWidth="341.0" VBox.vgrow="ALWAYS" />
                         <Region fx:id="paginationVSpacer" minHeight="24.0" prefHeight="24.0" prefWidth="321.0" />
-                        <Pagination fx:id="roundsPagination" maxPageIndicatorCount="3" prefHeight="0.0" prefWidth="321.0" />
+                        <Pagination fx:id="roundsPagination" maxPageIndicatorCount="3" prefHeight="0.0" prefWidth="321.0" styleClass="gold-pagination" />
                      </children>
                   </VBox>
                </children>

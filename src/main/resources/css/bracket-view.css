@@ -1,13 +1,6 @@
 /* Shared styles for the playoff intro and the read-only bracket window */
 /* It is loaded after main-view.css to share the application's visual style */
 
-.bracket-root
-{
-    -fx-background-color: radial-gradient(center 50% 0%, radius 90%, #1a2d55 0%, #14162b 57%, #090d19 100%);
-    -fx-border-color: #46668c;
-    -fx-border-width: 1;
-}
-
 .bracket-scroll,
 .bracket-scroll > .viewport,
 .bracket-diagram
@@ -93,36 +86,6 @@
     -fx-stroke: #73909f;
     -fx-stroke-width: 1.75;
     -fx-fill: transparent;
-}
-
-.bracket-heading
-{
-    -fx-padding: 10px 20px 2px;
-}
-
-.bracket-title
-{
-    -fx-font-family: "Gill Sans Ultra Bold";
-    -fx-font-size: 42px;
-    -fx-text-fill: linear-gradient(to bottom, #e8f7ff, #8ddfff 60%, #9d9dff);
-    -fx-effect: dropshadow(gaussian, #415dda, 12, 0.23, 0, 2);
-}
-
-.bracket-streak
-{
-    -fx-pref-width: 72px;
-    -fx-max-height: 3px;
-    -fx-background-radius: 2px;
-}
-
-.bracket-streak-left
-{
-    -fx-background-color: linear-gradient(to right, transparent, #6479de 67%, #a7e9ff);
-}
-
-.bracket-streak-right
-{
-    -fx-background-color: linear-gradient(to left, transparent, #6479de 67%, #a7e9ff);
 }
 
 .bracket-seed-slot

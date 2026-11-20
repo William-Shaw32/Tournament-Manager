@@ -623,8 +623,10 @@ public class AddPlayerUiTest
                         assertFalse(otherScore.isDisabled());
                         assertSame(current, field(controller, "currentGame"));
                         assertFalse(current.getPlayed());
-                        assertEquals(current.getPlayerA().getColour(), firstLabel.getBackground().getFills().getFirst().getFill());
-                        assertEquals(current.getPlayerB().getColour(), secondLabel.getBackground().getFills().getFirst().getFill());
+                        assertEquals(DynamicColouringUtilities.scoreCardBackground(current.getPlayerA().getColour()),
+                            firstLabel.getBackground());
+                        assertEquals(DynamicColouringUtilities.scoreCardBackground(current.getPlayerB().getColour()),
+                            secondLabel.getBackground());
                     }
                     score.getValueFactory().setValue(11);
                     endGame.fire();
