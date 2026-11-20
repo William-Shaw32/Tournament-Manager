@@ -87,9 +87,15 @@ public class Game
             return source;
         }
 
+        /** Returns the assigned seed number, or zero for a slot fed by another game. */
+        public int getSeed()
+        {
+            return seed;
+        }
+
         /**
          * Gets the name or placeholder displayed for this position
-         * @return A player name, ordinal seed, or TBD
+         * @return A player name, seed label, or TBD
          */
         public String getName()
         {
@@ -98,15 +104,7 @@ public class Game
                 return player.getName();
             if(source != null)
                 return "TBD";
-            int lastTwo = seed % 100;
-            String suffix = "th";
-            if(lastTwo < 11 || lastTwo > 13)
-            {
-                if(seed % 10 == 1) suffix = "st";
-                else if(seed % 10 == 2) suffix = "nd";
-                else if(seed % 10 == 3) suffix = "rd";
-            }
-            return seed + suffix;
+            return "Seed " + seed;
         }
     }
 

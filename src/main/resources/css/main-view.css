@@ -3,6 +3,29 @@
     -fx-background-color: #050511;
     -fx-border-color: #66517f;
     -fx-border-width: 1;
+    -intro-button-accent: #ffe69a;
+}
+
+.final-intro:third-place {
+    -intro-button-accent: #dca6f5;
+}
+
+.final-intro .final-intro-continue {
+    -fx-background-color: #101226;
+    -fx-background-radius: 18px;
+    -fx-border-color: -intro-button-accent;
+    -fx-border-radius: 18px;
+    -fx-padding: 8px 18px;
+    -fx-font-family: "Segoe UI";
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #fff5e6;
+    -fx-cursor: hand;
+}
+
+.final-intro .final-intro-continue:hover,
+.final-intro .final-intro-continue:focused {
+    -fx-background-color: #302543;
 }
 
 .scoreboard-round-banner {
@@ -30,24 +53,20 @@
     -fx-background-color: linear-gradient(to left, -round-streak-tail, -round-glow 62%, -round-streak-tip);
 }
 
-.scoreboard-round-banner:semifinals {
-    -round-glow: #5878b3;
-    -round-streak-tip: #efa38f;
-    -round-streak-tail: #5878b300;
-}
-
-.scoreboard-round-banner:semifinals .scoreboard-round-heading {
-    -fx-text-fill: linear-gradient(to bottom, #ffd5af 22%, #ed9285 40%, #d05065 57%, #8350a5 87%);
-}
-
 .scoreboard-round-banner:third-place {
-    -round-glow: #bc4fdc;
-    -round-streak-tip: #ffc18c;
-    -round-streak-tail: #bc4fdc00;
+    -round-glow: #d78c52;
+    -round-streak-tip: #ffe1bb;
+    -round-streak-tail: #d78c5200;
 }
 
 .scoreboard-round-banner:third-place .scoreboard-round-heading {
-    -fx-text-fill: linear-gradient(to bottom, #ffe5c8 15%, #de9c5e 44%, #be7b43 74%, #a7643a 100%);
+    -fx-text-fill: linear-gradient(to bottom, #fff0d7 15%, #f6bc87 44%, #d58b50 74%, #a95f36 100%);
+    -fx-effect: dropshadow(gaussian, rgba(232,149,85,0.68), 12, 0.18, 0, 2);
+}
+
+.scoreboard-round-banner:third-place .round-streak-left,
+.scoreboard-round-banner:third-place .round-streak-right {
+    -fx-effect: dropshadow(gaussian, rgba(232,149,85,0.55), 7, 0.18, 0, 0);
 }
 
 .scoreboard-round-banner:championship {

@@ -4,17 +4,21 @@ import java.io.IOException;
 import java.net.URL;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.Clip;
+import javax.sound.sampled.LineEvent;
 import javax.sound.sampled.LineUnavailableException;
 import javax.sound.sampled.UnsupportedAudioFileException;
 import javafx.animation.AnimationTimer;
 import javafx.application.Platform;
+import javafx.css.PseudoClass;
 import javafx.geometry.Insets;
 import javafx.geometry.Point2D;
+import javafx.geometry.Pos;
 import javafx.geometry.VPos;
 import javafx.scene.AccessibleRole;
 import javafx.scene.SnapshotParameters;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.control.Button;
 import javafx.scene.effect.DropShadow;
 import javafx.scene.image.Image;
 import javafx.scene.layout.StackPane;
@@ -36,7 +40,7 @@ final class FinalIntro extends StackPane
     enum Match
     {
         CHAMPIONSHIP("Final", 144, 62, "#fffaca", "#ffe76d", "#edb926", "#cf8f15", "#ffe76d", "#f5af32"),
-        THIRD_PLACE("Third Place Final", 92, 52, "#ffe5c8", "#de9c5e", "#be7b43", "#a7643a", "#ffc18c", "#bc4fdc");
+        THIRD_PLACE("Third Place Final", 92, 52, "#ffe5c8", "#de9c5e", "#be7b43", "#a7643a", "#ffc18c", "#d78c52");
 
         private final String title;
         private final double fontSize;
@@ -75,26 +79,29 @@ final class FinalIntro extends StackPane
     private static final double LAUNCH = 0.82;
     private static final double IMPACT = 1.66;
     private static final double SETTLE = 2.72;
-    private static final double FADE_OUT = 4.38;
-    private static final double DURATION = 4.65;
     private static final Point2D LANDING = new Point2D(956, 401);
     private static final Color PALE_GOLD = Color.web("#fffaca");
     private static final Color GOLD = Color.web("#ffe76d");
     private static final Color AMBER = Color.web("#f5af32");
     private static final Color PINK = Color.web("#f650d0");
     private static final Color CYAN = Color.web("#61edff");
-    private static final Color MATCHUP_COLOUR = Color.web("#fff1d9");
+    private static final Color MATCHUP_BACKGROUND = Color.web("#090c24", 0.88);
     private static final double TITLE_MAX_WIDTH = 720;
     private static final double TITLE_RASTER_SCALE = 1.5;
-    private static final double MATCHUP_MAX_WIDTH = 620;
-    private static final double MATCHUP_RASTER_SCALE = 3;
+    private static final double NAMEPLATE_WIDTH = 370;
+    private static final double NAMEPLATE_HEIGHT = 92;
+    private static final double MATCHUP_WIDTH = 2 * NAMEPLATE_WIDTH + 90;
+    private static final double MATCHUP_HEIGHT = NAMEPLATE_HEIGHT + 12;
+    private static final double MATCHUP_RASTER_SCALE = 1.5;
     private static final RadialGradient TITLE_SCRIM = new RadialGradient(0, 0, 0.5, 0.5, 0.5, true,
         CycleMethod.NO_CYCLE, new Stop(0, Color.rgb(7, 5, 33, 0.83)),
         new Stop(0.62, Color.rgb(7, 5, 33, 0.65)), new Stop(1, Color.TRANSPARENT));
-    private static final Font MATCHUP_FONT = Font.font("Segoe UI", FontWeight.BOLD, 31);
+    private static final Font PLAYER_NAME_FONT = new Font("Segoe UI Black Italic", 64);
+    private static final Font VERSUS_FONT = Font.font("Segoe UI", FontWeight.BOLD, 23);
     private static final TrailSegment[] COMET_TAIL = createCometTail();
 
     private final Canvas canvas = new Canvas();
+    private final Button continueButton = new Button("Continue");
     private final Match match;
     private final TitleLayer titleLayer;
     private final Image matchupLayer;
@@ -110,13 +117,14 @@ final class FinalIntro extends StackPane
         {
             if(start == 0) start = now;
             elapsed = (now - start) / 1_000_000_000.0;
-            if(elapsed >= DURATION)
-            {
-                dismiss();
-                return;
-            }
-            canvas.setOpacity((0.64 + 0.36 * ease(0, 0.17, elapsed)) * (1 - ease(FADE_OUT, DURATION, elapsed)));
+            canvas.setOpacity(0.64 + 0.36 * ease(0, 0.17, elapsed));
             drawFrame(elapsed);
+            if(elapsed >= SETTLE && !continueButton.isVisible())
+            {
+                continueButton.setVisible(true);
+                continueButton.setDefaultButton(true);
+                continueButton.requestFocus();
+            }
         }
     };
 
@@ -126,15 +134,22 @@ final class FinalIntro extends StackPane
         this.onFinished = onFinished;
         titleLayer = match.titleLayer();
         String matchup = playerA + "  vs  " + playerB;
-        matchupLayer = rasterizeMatchup(matchup);
+        matchupLayer = rasterizeMatchup(playerA, playerB, match.accent);
         setId("finalIntro");
         getStyleClass().add("final-intro");
+        pseudoClassStateChanged(PseudoClass.getPseudoClass("third-place"), match == Match.THIRD_PLACE);
         setMinSize(0, 0);
         canvas.setManaged(false);
         canvas.setMouseTransparent(true);
         canvas.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
         canvas.setAccessibleText(match.title() + ". " + matchup);
-        getChildren().add(canvas);
+        continueButton.setId("continueFinalIntro");
+        continueButton.getStyleClass().add("final-intro-continue");
+        continueButton.setVisible(false);
+        continueButton.setOnAction(event -> dismiss());
+        StackPane.setAlignment(continueButton, Pos.BOTTOM_RIGHT);
+        StackPane.setMargin(continueButton, new Insets(16));
+        getChildren().addAll(canvas, continueButton);
     }
 
     void play()
@@ -149,12 +164,17 @@ final class FinalIntro extends StackPane
         if(finished) return;
         finished = true;
         animation.stop();
-        if(soundtrack != null)
-        {
-            soundtrack.stop();
-            Thread.startVirtualThread(soundtrack::close);
-        }
+        releaseSoundtrack();
         onFinished.run();
+    }
+
+    private void releaseSoundtrack()
+    {
+        Clip clip = soundtrack;
+        if(clip == null) return;
+        soundtrack = null;
+        clip.stop();
+        Thread.startVirtualThread(clip::close);
     }
 
     @Override
@@ -164,6 +184,7 @@ final class FinalIntro extends StackPane
         canvas.relocate(frame.getLeft(), frame.getTop());
         canvas.setWidth(Math.max(0, getWidth() - frame.getLeft() - frame.getRight()));
         canvas.setHeight(Math.max(0, getHeight() - frame.getTop() - frame.getBottom()));
+        super.layoutChildren();
         drawFrame(elapsed);
     }
 
@@ -186,6 +207,12 @@ final class FinalIntro extends StackPane
                 }
                 soundtrack = ready;
                 ready.setMicrosecondPosition(position);
+                ready.addLineListener(event -> {
+                    if(event.getType() == LineEvent.Type.STOP)
+                        Platform.runLater(() -> {
+                            if(soundtrack == ready) releaseSoundtrack();
+                        });
+                });
                 ready.start();
             });
         }
@@ -355,12 +382,15 @@ final class FinalIntro extends StackPane
     {
         double reveal = ease(IMPACT, 1.96, time);
         art.save();
+        art.translate(0, -60);
         art.setGlobalAlpha(reveal);
         art.drawImage(Artwork.SCRIM, 220, 59);
 
         art.translate(WIDTH / 2, 257 + 14 * (1 - reveal));
         double titleScale = 1 - 0.14 * (1 - reveal) + 0.035 * Math.sin(Math.PI * reveal);
         art.scale(titleScale, titleScale);
+        art.save();
+        art.translate(0, -18);
         // Match the softer fade of the original shadowed text during the reveal.
         art.setGlobalAlpha(reveal * reveal);
         Image title = titleLayer.image();
@@ -376,13 +406,13 @@ final class FinalIntro extends StackPane
         art.strokeLine(streakStart, 0, streakEnd, 0);
         star(art, -streakEnd - 3, 0, 5 * reveal, match.highlight, 0.85);
         star(art, streakEnd + 3, 0, 5 * reveal, match.highlight, 0.85);
+        art.restore();
         double nameReveal = ease(1.88, 2.20, time);
         if(nameReveal > 0)
         {
             art.setGlobalAlpha(nameReveal);
-            double width = matchupLayer.getWidth() / MATCHUP_RASTER_SCALE;
-            double height = matchupLayer.getHeight() / MATCHUP_RASTER_SCALE;
-            art.drawImage(matchupLayer, -width / 2, 91 - height / 2, width, height);
+            double y = 106 + 10 * (1 - nameReveal) - MATCHUP_HEIGHT / 2;
+            art.drawImage(matchupLayer, -MATCHUP_WIDTH / 2, y, MATCHUP_WIDTH, MATCHUP_HEIGHT);
         }
         art.restore();
     }
@@ -453,22 +483,44 @@ final class FinalIntro extends StackPane
         return new TitleLayer(snapshotLayer(layer), textWidth / 2 + 20);
     }
 
-    private static Image rasterizeMatchup(String matchup)
+    private static Image rasterizeMatchup(String playerA, String playerB, Color accent)
     {
-        Text measurement = new Text(matchup);
-        measurement.setFont(MATCHUP_FONT);
-        double width = Math.ceil(Math.min(MATCHUP_MAX_WIDTH, measurement.getLayoutBounds().getWidth())) + 8;
-        double height = Math.ceil(measurement.getLayoutBounds().getHeight()) + 8;
-        Canvas layer = new Canvas(width * MATCHUP_RASTER_SCALE, height * MATCHUP_RASTER_SCALE);
+        Canvas layer = new Canvas(MATCHUP_WIDTH * MATCHUP_RASTER_SCALE, MATCHUP_HEIGHT * MATCHUP_RASTER_SCALE);
         GraphicsContext art = layer.getGraphicsContext2D();
-        // Supersample once so playback never has to build a glyph cache for the reveal.
+        // Cache the whole matchup so neither name is rasterized during the reveal.
         art.scale(MATCHUP_RASTER_SCALE, MATCHUP_RASTER_SCALE);
         art.setTextAlign(TextAlignment.CENTER);
         art.setTextBaseline(VPos.CENTER);
-        art.setFont(MATCHUP_FONT);
-        art.setFill(MATCHUP_COLOUR);
-        art.fillText(matchup, width / 2, height / 2, MATCHUP_MAX_WIDTH);
+        drawNameplate(art, playerA, 6, CYAN);
+        drawNameplate(art, playerB, MATCHUP_WIDTH - NAMEPLATE_WIDTH - 6, PINK);
+
+        double centerX = MATCHUP_WIDTH / 2;
+        double centerY = MATCHUP_HEIGHT / 2;
+        art.setFill(MATCHUP_BACKGROUND);
+        art.fillOval(centerX - 25, centerY - 25, 50, 50);
+        art.setStroke(withOpacity(accent, 0.63));
+        art.setLineWidth(1.5);
+        art.strokeOval(centerX - 25, centerY - 25, 50, 50);
+        art.setFont(VERSUS_FONT);
+        art.setFill(accent);
+        art.setEffect(new DropShadow(4, accent));
+        art.fillText("VS", centerX, centerY);
         return snapshotLayer(layer);
+    }
+
+    private static void drawNameplate(GraphicsContext art, String name, double x, Color accent)
+    {
+        art.setFill(MATCHUP_BACKGROUND);
+        art.fillRoundRect(x, 6, NAMEPLATE_WIDTH, NAMEPLATE_HEIGHT, 26, 26);
+        art.setStroke(withOpacity(accent, 0.65));
+        art.setLineWidth(1.5);
+        art.strokeRoundRect(x, 6, NAMEPLATE_WIDTH, NAMEPLATE_HEIGHT, 26, 26);
+        art.setFont(PLAYER_NAME_FONT);
+        art.setFill(new LinearGradient(0, 0, 0, 1, true, CycleMethod.NO_CYCLE,
+            new Stop(0.18, Color.WHITE), new Stop(1, Color.WHITE.interpolate(accent, 0.42))));
+        art.setEffect(new DropShadow(12, accent));
+        art.fillText(name, x + NAMEPLATE_WIDTH / 2, MATCHUP_HEIGHT / 2, NAMEPLATE_WIDTH - 34);
+        art.setEffect(null);
     }
 
     private static Image rasterizeOval(double width, double height, Paint fill)

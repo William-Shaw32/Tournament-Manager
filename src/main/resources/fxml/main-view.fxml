@@ -151,7 +151,7 @@
                   <Region minHeight="10.0" prefHeight="73.0" prefWidth="908.0" />
                   <HBox alignment="CENTER" prefHeight="133.0" prefWidth="908.0">
                      <children>
-                        <Button fx:id="endGameButton" minHeight="66.0" minWidth="165.0" mnemonicParsing="false" onAction="#endGame" prefHeight="66.0" prefWidth="195.0" style="-fx-background-color: #243847; -fx-padding: 8px 16px;" text="END GAME" textFill="#3eb9f2">
+                        <Button fx:id="endGameButton" minHeight="66.0" minWidth="165.0" mnemonicParsing="false" onAction="#endGame" prefHeight="66.0" prefWidth="195.0" style="-fx-background-color: #243847;" text="END GAME" textFill="#3eb9f2">
                            <font>
                               <Font name="Segoe UI Black Italic" size="24.0" />
                            </font>

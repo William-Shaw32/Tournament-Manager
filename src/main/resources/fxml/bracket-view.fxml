@@ -2,7 +2,6 @@
 
 <!-- This is the fxml file for the read-only bracket window -->
 <?import java.net.URL?>
-<?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.layout.BorderPane?>
@@ -15,13 +14,9 @@
       <URL value="@../css/bracket-view.css" />
    </stylesheets>
    <top>
-      <VBox spacing="5.0" mouseTransparent="true">
-         <padding>
-            <Insets top="22.0" right="24.0" bottom="12.0" left="24.0" />
-         </padding>
+      <VBox fx:id="bracketHeader" alignment="TOP_CENTER" mouseTransparent="true">
          <children>
-            <Label fx:id="bracketTitleLabel" text="Playoff Bracket" styleClass="bracket-title" />
-            <Label fx:id="bracketStatusLabel" maxWidth="1.7976931348623157E308" text="No playoff bracket" styleClass="bracket-status" />
+            <Label fx:id="bracketStatusLabel" text="No playoff bracket" styleClass="bracket-status" />
          </children>
       </VBox>
    </top>
