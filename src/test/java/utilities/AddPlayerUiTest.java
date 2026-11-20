@@ -108,6 +108,28 @@ public class AddPlayerUiTest
             .findFirst().orElse(null);
     }
 
+    private static void finishOpeningIntro(Stage owner)
+    {
+        Stage intro = showingIntro(owner, "openingIntro");
+        assertNotNull(intro);
+        // Settle the ceremony immediately in tests of the tournament actions that follow it.
+        Parent ceremony = intro.getScene().getRoot();
+        try
+        {
+            var finish = ceremony.getClass().getDeclaredMethod("dismiss");
+            finish.setAccessible(true);
+            finish.invoke(ceremony);
+        }
+        catch(ReflectiveOperationException exception) { throw new AssertionError(exception); }
+        assertNull(showingIntro(owner, "openingIntro"));
+    }
+
+    private static void startTournament(Stage owner, MainController controller)
+    {
+        button(controller, "startEndTournamentButton").fire();
+        finishOpeningIntro(owner);
+    }
+
     private static Stage skipPlayoffIntro(Stage owner, MainController controller)
     {
         Stage intro = showingIntro(owner, "playoffIntro");
@@ -224,7 +246,7 @@ public class AddPlayerUiTest
                 spinner(controller, "gamesEachSpinner").getValueFactory().setValue(2);
                 ((javafx.scene.control.TextField)field(controller, "scoreToWinTextField")).setText("11");
                 button(controller, "generateScheduleButton").fire();
-                button(controller, "startEndTournamentButton").fire();
+                startTournament(stage, controller);
                 Schedule schedule = field(controller, "schedule");
                 for(int[] scores : new int[][] {{10, 9}, {9, 10}})
                 {
@@ -294,7 +316,7 @@ public class AddPlayerUiTest
                 spinner(controller, "gamesEachSpinner").getValueFactory().setValue(2);
                 spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(4);
                 button(controller, "generateScheduleButton").fire();
-                button(controller, "startEndTournamentButton").fire();
+                startTournament(stage, controller);
                 spinner(controller, "player1Spinner").getValueFactory().setValue(11);
                 button(controller, "endGameButton").fire();
                 Schedule previous = field(controller, "schedule");
@@ -348,7 +370,7 @@ public class AddPlayerUiTest
                     spinner(controller, "gamesEachSpinner").getValueFactory().setValue(2);
                     spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(advancing);
                     button(controller, "generateScheduleButton").fire();
-                    button(controller, "startEndTournamentButton").fire();
+                    startTournament(stage, controller);
                     for(int i = 0; i < 2; i++)
                     {
                         spinner(controller, "player1Spinner").getValueFactory().setValue(11);
@@ -392,7 +414,7 @@ public class AddPlayerUiTest
                 spinner(controller, "gamesEachSpinner").getValueFactory().setValue(2);
                 spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(4);
                 button(controller, "generateScheduleButton").fire();
-                button(controller, "startEndTournamentButton").fire();
+                startTournament(stage, controller);
                 Schedule original = field(controller, "schedule");
                 assertEquals("Edit", button(controller, "generateScheduleButton").getText());
                 assertTrue(spinner(controller, "gamesEachSpinner").isDisabled());
@@ -460,7 +482,7 @@ public class AddPlayerUiTest
                 button(controller, "viewGameHistoryButton").fire();
                 Stage viewer = field(controller, "historyStage");
                 TableView<Game> log = (TableView<Game>)viewer.getScene().lookup("#gameHistoryTable");
-                button(controller, "startEndTournamentButton").fire();
+                startTournament(stage, controller);
                 Schedule first = field(controller, "schedule");
                 answerNextDialog(ButtonBar.ButtonData.CANCEL_CLOSE);
                 button(controller, "startEndTournamentButton").fire();
@@ -483,7 +505,7 @@ public class AddPlayerUiTest
 
                 button(controller, "generateScheduleButton").fire();
                 assertEquals(4, log.getItems().size());
-                button(controller, "startEndTournamentButton").fire();
+                startTournament(stage, controller);
                 Game result = field(controller, "currentGame");
                 spinner(controller, "player1Spinner").getValueFactory().setValue(11);
                 button(controller, "endGameButton").fire();
@@ -528,9 +550,10 @@ public class AddPlayerUiTest
                 answerNextDialog(ButtonBar.ButtonData.CANCEL_CLOSE);
                 button(controller, "startEndTournamentButton").fire();
                 assertFalse(((Schedule)field(controller, "schedule")).playoffsStarted());
+                assertNull(showingIntro(stage, "openingIntro"));
                 assertNull(showingIntro(stage, "playoffIntro"));
                 answerNextDialog(ButtonBar.ButtonData.NO); // Preserve seed order.
-                button(controller, "startEndTournamentButton").fire();
+                startTournament(stage, controller);
                 Schedule schedule = field(controller, "schedule");
                 assertTrue(schedule.playoffsStarted());
                 assertEquals(5, schedule.getNumGamesRemaining()); // Four elimination games plus bronze.
@@ -674,16 +697,34 @@ public class AddPlayerUiTest
             try
             {
                 MainController controller = main(stage);
-                for(int i = 0; i < 4; i++) button(controller, "addPlayerButton").fire();
+                for(int i = 0; i < 5; i++) button(controller, "addPlayerButton").fire();
                 spinner(controller, "gamesEachSpinner").getValueFactory().setValue(0);
-                spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(4);
+                spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(5);
                 button(controller, "generateScheduleButton").fire();
                 answerNextDialog(ButtonBar.ButtonData.YES); // Shuffle seed order.
                 button(controller, "startEndTournamentButton").fire();
                 Schedule schedule = field(controller, "schedule");
+                Game first = schedule.getGame(0);
+                Stage ceremony = showingIntro(stage, "openingIntro");
+                assertNotNull(ceremony);
+                assertEquals(Modality.WINDOW_MODAL, ceremony.getModality());
+                assertNull(showingIntro(stage, "playoffIntro"));
+                assertFalse(schedule.playoffsStarted());
+                assertTrue(button(controller, "endGameButton").isDisabled());
+                assertTrue(spinner(controller, "player1Spinner").isDisabled());
+                assertTrue(spinner(controller, "player2Spinner").isDisabled());
+                Label leftPlayer = (Label)ceremony.getScene().lookup("#openingPlayerA");
+                Label rightPlayer = (Label)ceremony.getScene().lookup("#openingPlayerB");
+                assertNotNull(leftPlayer);
+                assertNotNull(rightPlayer);
+                assertNull(ceremony.getScene().lookup("#continueOpeningIntro"));
+                letAnimationRun(10.5);
+                assertFalse(ceremony.isShowing());
                 assertTrue(schedule.playoffsStarted());
+                assertEquals(first.getPlayerA().getName(), leftPlayer.getText());
+                assertEquals(first.getPlayerB().getName(), rightPlayer.getText());
                 skipAndContinuePlayoffIntro(stage, controller);
-                assertSame(schedule.getGame(0), field(controller, "currentGame"));
+                assertSame(first, field(controller, "currentGame"));
                 assertFalse(spinner(controller, "player1Spinner").isDisabled());
                 assertFalse(spinner(controller, "player2Spinner").isDisabled());
             }
@@ -703,7 +744,7 @@ public class AddPlayerUiTest
                 for(int i = 0; i < 4; i++) button(controller, "addPlayerButton").fire();
                 spinner(controller, "gamesEachSpinner").getValueFactory().setValue(2);
                 button(controller, "generateScheduleButton").fire();
-                button(controller, "startEndTournamentButton").fire();
+                startTournament(stage, controller);
                 spinner(controller, "player1Spinner").getValueFactory().setValue(11);
                 button(controller, "endGameButton").fire();
                 TableView<Player> table = field(controller, "playersTableView");
@@ -798,7 +839,7 @@ public class AddPlayerUiTest
                 assertSame(viewer, field(controller, "historyStage"));
                 assertEquals(1, pages.getCurrentPageIndex());
                 pages.setCurrentPageIndex(0);
-                button(controller, "startEndTournamentButton").fire();
+                startTournament(stage, controller);
                 spinner(controller, "player1Spinner").getValueFactory().setValue(11);
                 spinner(controller, "player2Spinner").getValueFactory().setValue(7);
                 button(controller, "endGameButton").fire();
@@ -867,7 +908,7 @@ public class AddPlayerUiTest
                 for(Player player : roster) player.updateStats(7, 3); // Prior retained statistics.
                 spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(4);
                 button(controller, "generateScheduleButton").fire();
-                button(controller, "startEndTournamentButton").fire();
+                startTournament(stage, controller);
                 Schedule original = field(controller, "schedule");
                 Game played = original.getGame(0);
                 spinner(controller, "player1Spinner").getValueFactory().setValue(11);
@@ -944,7 +985,7 @@ public class AddPlayerUiTest
                 for(int i = 0; i < 4; i++) button(controller, "addPlayerButton").fire();
                 spinner(controller, "gamesEachSpinner").getValueFactory().setValue(4);
                 button(controller, "generateScheduleButton").fire();
-                button(controller, "startEndTournamentButton").fire();
+                startTournament(stage, controller);
                 TableView<Player> table = field(controller, "playersTableView");
                 for(int i = 0; i < 2; i++)
                 {
@@ -1018,7 +1059,7 @@ public class AddPlayerUiTest
                 for(int i = 0; i < 4; i++) button(controller, "addPlayerButton").fire();
                 spinner(controller, "gamesEachSpinner").getValueFactory().setValue(2);
                 button(controller, "generateScheduleButton").fire();
-                button(controller, "startEndTournamentButton").fire();
+                startTournament(stage, controller);
                 assertFalse(button(controller, "addPlayerButton").isDisabled());
                 spinner(controller, "player1Spinner").getValueFactory().setValue(11);
                 button(controller, "endGameButton").fire();
@@ -1098,7 +1139,7 @@ public class AddPlayerUiTest
                 for(int i = 0; i < 4; i++) button(controller, "addPlayerButton").fire();
                 spinner(controller, "gamesEachSpinner").getValueFactory().setValue(2);
                 button(controller, "generateScheduleButton").fire();
-                button(controller, "startEndTournamentButton").fire();
+                startTournament(stage, controller);
                 for(int i = 0; i < 4; i++)
                 {
                     assertFalse(button(controller, "addPlayerButton").isDisabled());
@@ -1134,7 +1175,7 @@ public class AddPlayerUiTest
                 spinner(controller, "gamesEachSpinner").getValueFactory().setValue(2);
                 spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(2);
                 button(controller, "generateScheduleButton").fire();
-                button(controller, "startEndTournamentButton").fire();
+                startTournament(stage, controller);
                 for(int i = 0; i < 4; i++)
                 {
                     spinner(controller, "player1Spinner").getValueFactory().setValue(11);
@@ -1196,7 +1237,7 @@ public class AddPlayerUiTest
                 spinner(controller, "gamesEachSpinner").getValueFactory().setValue(2);
                 spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(2);
                 button(controller, "generateScheduleButton").fire();
-                button(controller, "startEndTournamentButton").fire();
+                startTournament(stage, controller);
                 finishPreliminaryGames(controller);
                 button(controller, "generateScheduleButton").fire();
                 assertTrue(button(controller, "endGameButton").isDisabled());

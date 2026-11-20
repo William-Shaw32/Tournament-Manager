@@ -130,6 +130,7 @@ public class MainController
     private Queue<Color> cachedColours = new ArrayDeque<>();
     private Game currentGame;
     private final Set<Game> startedPlacementGames = Collections.newSetFromMap(new IdentityHashMap<>());
+    private OpeningIntro openingIntro;
     private PlayoffIntro playoffIntro;
     private FinalIntro finalIntro;
     private Player playerA;
@@ -435,7 +436,7 @@ public class MainController
     @FXML
     private void startEndTournament(ActionEvent e)
     {
-        if(editingBracket || playoffIntro != null)
+        if(editingBracket || openingIntro != null || playoffIntro != null)
             return;
         if(tournamentIsActive.get() == false)
             startTournament();
@@ -668,7 +669,7 @@ public class MainController
     @FXML
     private void endGame(ActionEvent e)
     {  
-        if(currentGame == null || editingBracket || playoffIntro != null || finalIntro != null)
+        if(currentGame == null || editingBracket || openingIntro != null || playoffIntro != null || finalIntro != null)
             return;
         if(awaitingPlayoffs())
         {
@@ -776,7 +777,7 @@ public class MainController
      */
     private void reorderGame(int oldIndex, int newIndex)
     {
-        if(editingBracket || playoffIntro != null)
+        if(editingBracket || openingIntro != null || playoffIntro != null)
             return;
         schedule.changeGameIndex(oldIndex, newIndex);
         displayRound();
@@ -797,7 +798,8 @@ public class MainController
     {
         if(schedule.isEmpty())
             return;
-        if(gamesEachSpinner.getValue() == 0)
+        boolean bracketOnly = gamesEachSpinner.getValue() == 0;
+        if(bracketOnly)
         {
             Alert alert = MainControllerUtilities.createSeedShuffleAlert();
             alert.initOwner(root.getScene().getWindow());
@@ -833,7 +835,11 @@ public class MainController
         }
         currentGameIndex.set(0);
         currentGame = schedule.getGame(0);
-        loadCurrentGame();
+        // The first knockout game uses seeded slots, including when other players received byes.
+        // Resolve just this matchup for the ceremony. Assign the bracket when the ceremony ends.
+        Player firstPlayer = bracketOnly ? seedOrder.get(currentGame.getSlotA().getSeed() - 1) : currentGame.getPlayerA();
+        Player secondPlayer = bracketOnly ? seedOrder.get(currentGame.getSlotB().getSeed() - 1) : currentGame.getPlayerB();
+        playOpeningIntro(firstPlayer, secondPlayer);
     }
 
     /**
@@ -896,7 +902,7 @@ public class MainController
      */
     private void loadCurrentGame()
     {
-        if(currentGame == null || playoffIntro != null)
+        if(currentGame == null || openingIntro != null || playoffIntro != null)
             return;
         if(currentGame.isPlayoff() && !schedule.playoffsStarted())
         {
@@ -907,7 +913,7 @@ public class MainController
                 updateTournamentControls();
                 return;
             }
-            // Bracket-only tournaments still begin directly after their seed-order prompt.
+            // A bracket-only start reveals the seeds after its opening ceremony.
             beginPlayoffs();
             return;
         }
@@ -939,6 +945,32 @@ public class MainController
         player2ScoreLabel.setBackground(new Background(new BackgroundFill(playerB.getColour(), CornerRadii.EMPTY, Insets.EMPTY)));
         player1Spinner.getValueFactory().setValue(0);
         player2Spinner.getValueFactory().setValue(0);
+    }
+
+    private void playOpeningIntro(Player firstPlayer, Player secondPlayer)
+    {
+        Window owner = root.getScene().getWindow();
+        Stage popup = createIntroPopup(owner, "Opening Ceremony", 16.0 / 9, 1080, 0.82);
+        OpeningIntro intro = new OpeningIntro(firstPlayer.getName(), secondPlayer.getName(), () -> {
+            openingIntro = null;
+            popup.hide();
+            mainHBox.setDisable(false);
+            if(owner.isShowing())
+            {
+                loadCurrentGame();
+                if(playoffIntro == null && !player1Spinner.isDisabled()) player1Spinner.requestFocus();
+            }
+        });
+        Scene scene = new Scene(intro, popup.getWidth(), popup.getHeight(), Color.web("#08091d"));
+        scene.getStylesheets().setAll(root.getStylesheets());
+        popup.setScene(scene);
+        popup.setOnHidden(event -> intro.dismiss());
+        openingIntro = intro;
+        mainHBox.setDisable(true);
+        clearScoreboard();
+        updateTournamentControls();
+        popup.show();
+        intro.play();
     }
 
     private void playFinalIntro(FinalIntro.Match match)
@@ -1177,8 +1209,8 @@ public class MainController
         playersTableView.pseudoClassStateChanged(PseudoClass.getPseudoClass("stats-frozen"), schedule.playoffsStarted());
         boolean waitingForPlayoffs = awaitingPlayoffs();
         FinalIntro.Match pendingPlacement = pendingPlacementIntro();
-        boolean revealingBracket = playoffIntro != null;
-        boolean waiting = waitingForPlayoffs || pendingPlacement != null || revealingBracket;
+        boolean showingCeremony = openingIntro != null || playoffIntro != null;
+        boolean waiting = waitingForPlayoffs || pendingPlacement != null || showingCeremony;
         boolean playing = active && currentGame != null && currentGame.isReady() && !editingBracket && !waiting;
         gamesEachSpinner.setDisable(players.size() < 2 || (active && (!editingBracket || playerEntryClosed())));
         playersAdvancingSpinner.setDisable(players.size() < 2 || (active && !editingBracket));
@@ -1197,7 +1229,7 @@ public class MainController
             case null -> waitingForPlayoffs ? "Start Playoffs" : "End Game";
         });
         endGameButton.pseudoClassStateChanged(PseudoClass.getPseudoClass("awaiting-playoffs"), waitingForPlayoffs);
-        endGameButton.setDisable(revealingBracket || (!playing && !(waiting && !editingBracket)));
+        endGameButton.setDisable(showingCeremony || (!playing && !(waiting && !editingBracket)));
         player1Spinner.setDisable(!playing);
         player2Spinner.setDisable(!playing);
         scoreToWinTextField.setDisable(active && (currentGame == null || waiting));
@@ -1211,7 +1243,7 @@ public class MainController
             "Bracket view supports up to " + BracketController.MAX_PLAYERS + " advancing players" : "View Bracket");
         refreshBracketView();
         dragDropEnabled.set(!editScheduleToggle.isDisabled() && editScheduleToggle.isSelected());
-        playersTableView.setEditable(!editingBracket && !revealingBracket);
+        playersTableView.setEditable(!editingBracket && !showingCeremony);
         if(active)
         {
             generateScheduleButton.setText(editingBracket ? "Confirm Edit" : "Edit");

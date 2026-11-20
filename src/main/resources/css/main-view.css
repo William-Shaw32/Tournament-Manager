@@ -1,4 +1,31 @@
 /* This is the css file for the main-view fxml file */
+.opening-intro {
+    -fx-background-color: #08091d;
+    -fx-border-color: #665184;
+    -fx-border-width: 1;
+}
+
+.opening-intro .opening-name {
+    -fx-background-color: rgba(10, 9, 30, 0.94);
+    -fx-background-radius: 8px;
+    -fx-border-color: -opening-accent;
+    -fx-border-radius: 8px;
+    -fx-padding: 5px 15px 6px;
+    -fx-font-family: "Segoe UI Black";
+    -fx-font-size: 25px;
+    -fx-text-fill: -opening-text;
+}
+
+.opening-intro .opening-name-left {
+    -opening-accent: #6adcf8;
+    -opening-text: #e4fbff;
+}
+
+.opening-intro .opening-name-right {
+    -opening-accent: #f58fcb;
+    -opening-text: #ffe6f6;
+}
+
 .final-intro {
     -fx-background-color: #050511;
     -fx-border-color: #66517f;
