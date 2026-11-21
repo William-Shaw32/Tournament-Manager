@@ -1,0 +1,279 @@
+package utilities;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
+import javax.sound.sampled.AudioSystem;
+import javax.sound.sampled.Clip;
+import javax.sound.sampled.LineUnavailableException;
+import javax.sound.sampled.UnsupportedAudioFileException;
+import javafx.beans.value.ObservableBooleanValue;
+import javafx.collections.ListChangeListener;
+import javafx.event.ActionEvent;
+import javafx.event.Event;
+import javafx.event.EventHandler;
+import javafx.event.EventType;
+import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonBase;
+import javafx.scene.control.Pagination;
+import javafx.scene.control.Spinner;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
+import javafx.stage.Window;
+
+/** Plays audio feedback for controls, tournament actions, and reveals. */
+public final class ButtonSounds
+{
+    private static final Object MUTE_CONDITION = new Object();
+    private static final EventType<SoundRequest> PLAY_SOUND = new EventType<>(Event.ANY, "PLAY_SOUND");
+
+    private enum Sound
+    {
+        UP("/audio/button-press.wav"),
+        DOWN("/audio/button-press-down.wav"),
+        PAGE_FORWARD("/audio/page-forward.wav"),
+        PAGE_BACK("/audio/page-back.wav"),
+        VIEWER_OPEN("/audio/viewer-portal-open.wav"),
+        SCHEDULE_COMPLETE("/audio/schedule-generated.wav"),
+        GAME_ENDED("/audio/game-ended.wav"),
+        PLAYOFF_CARD_FALL("/audio/playoff-card-fall.wav"),
+        PLAYOFF_CARD_LAND("/audio/playoff-card-land.wav"),
+        WARNING_ALERT("/audio/warning-alert.wav");
+
+        private final String resource;
+
+        Sound(String resource)
+        {
+            this.resource = resource;
+        }
+    }
+
+    private static final class SoundRequest extends Event
+    {
+        private final Sound sound;
+
+        SoundRequest(Sound sound)
+        {
+            super(PLAY_SOUND);
+            this.sound = sound;
+        }
+    }
+
+    private final ExecutorService playback =
+        Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon().name("button-sound").factory());
+    private final AtomicBoolean pressPending = new AtomicBoolean();
+    private final EnumMap<Sound, List<Clip>> clips = new EnumMap<>(Sound.class);
+
+    private final EventHandler<ActionEvent> buttonAction = event -> {
+        if(event.getTarget() instanceof ButtonBase button && !button.isDisabled())
+        {
+            Sound sound = buttonSound(button);
+            if(sound != null) play(sound);
+        }
+    };
+    private final EventHandler<MouseEvent> spinnerPress = this::playSpinnerPress;
+    private final EventHandler<KeyEvent> navigationKey = this::playNavigationKey;
+    private final EventHandler<SoundRequest> soundRequested =
+        event -> playback.execute(() -> playClip(event.sound));
+    private final ListChangeListener<Window> windowsChanged = change -> {
+        while(change.next())
+        {
+            for(Window window : change.getRemoved()) detach(window.getScene());
+            for(Window window : change.getAddedSubList())
+            {
+                attach(window.getScene());
+                if(Boolean.TRUE.equals(window.getProperties().get(Sound.VIEWER_OPEN)))
+                    playback.execute(() -> playClip(Sound.VIEWER_OPEN));
+                if(window.getProperties().get(Sound.WARNING_ALERT) instanceof BooleanSupplier warning
+                    && warning.getAsBoolean())
+                    playback.execute(() -> playClip(Sound.WARNING_ALERT));
+            }
+        }
+    };
+
+    public static void enableViewerOpenSound(Window window)
+    {
+        window.getProperties().put(Sound.VIEWER_OPEN, Boolean.TRUE);
+    }
+
+    static void enableWarningAlertSound(Alert alert)
+    {
+        Window window = alert.getDialogPane().getScene().getWindow();
+        // Callers can replace the buttons with decision options before showing the alert.
+        BooleanSupplier warning = () -> alert.getAlertType() == Alert.AlertType.WARNING
+            && alert.getButtonTypes().size() == 1;
+        window.getProperties().put(Sound.WARNING_ALERT, warning);
+    }
+
+    public static void muteWhile(ButtonBase button, ObservableBooleanValue condition)
+    {
+        button.getProperties().put(MUTE_CONDITION, condition);
+    }
+
+    public static void playScheduleGenerated(Node source)
+    {
+        Event.fireEvent(source, new SoundRequest(Sound.SCHEDULE_COMPLETE));
+    }
+
+    public static void playGameEnded(Node source)
+    {
+        Event.fireEvent(source, new SoundRequest(Sound.GAME_ENDED));
+    }
+
+    public static void playPlayoffCardFall(Node source)
+    {
+        Event.fireEvent(source, new SoundRequest(Sound.PLAYOFF_CARD_FALL));
+    }
+
+    public static void playPlayoffCardLand(Node source)
+    {
+        Event.fireEvent(source, new SoundRequest(Sound.PLAYOFF_CARD_LAND));
+    }
+
+    public void install()
+    {
+        playback.execute(this::load);
+        Window.getWindows().addListener(windowsChanged);
+        for(Window window : Window.getWindows()) attach(window.getScene());
+    }
+
+    public void close()
+    {
+        Window.getWindows().removeListener(windowsChanged);
+        for(Window window : Window.getWindows()) detach(window.getScene());
+        playback.execute(() -> clips.values().forEach(voices -> voices.forEach(Clip::close)));
+        playback.shutdown();
+    }
+
+    private void attach(Scene scene)
+    {
+        if(scene == null) return;
+        scene.addEventFilter(ActionEvent.ACTION, buttonAction);
+        scene.addEventFilter(MouseEvent.MOUSE_PRESSED, spinnerPress);
+        scene.addEventFilter(KeyEvent.KEY_PRESSED, navigationKey);
+        scene.addEventHandler(PLAY_SOUND, soundRequested);
+    }
+
+    private void detach(Scene scene)
+    {
+        if(scene == null) return;
+        scene.removeEventFilter(ActionEvent.ACTION, buttonAction);
+        scene.removeEventFilter(MouseEvent.MOUSE_PRESSED, spinnerPress);
+        scene.removeEventFilter(KeyEvent.KEY_PRESSED, navigationKey);
+        scene.removeEventHandler(PLAY_SOUND, soundRequested);
+    }
+
+    private static Sound buttonSound(ButtonBase button)
+    {
+        if(button.getProperties().get(MUTE_CONDITION) instanceof ObservableBooleanValue muted && muted.get())
+            return null;
+        if("addPlayerButton".equals(button.getId())) return Sound.UP;
+        if("removePlayerButton".equals(button.getId())) return Sound.DOWN;
+        for(Node node = button.getParent(); node != null; node = node.getParent())
+        {
+            if(node instanceof Pagination pages)
+            {
+                var styles = button.getStyleClass();
+                if(styles.contains("left-arrow-button")) return Sound.PAGE_BACK;
+                if(styles.contains("right-arrow-button")) return Sound.PAGE_FORWARD;
+                if(!styles.contains("number-button")) return null;
+                // JavaFX numbers its buttons from one but indexes pages from zero.
+                try
+                {
+                    int page = Integer.parseInt(button.getText()) - 1;
+                    int current = pages.getCurrentPageIndex();
+                    if(page == current) return null;
+                    return page < current ? Sound.PAGE_BACK : Sound.PAGE_FORWARD;
+                }
+                catch(NumberFormatException exception) { return null; }
+            }
+        }
+        return null;
+    }
+
+    private void playSpinnerPress(MouseEvent event)
+    {
+        if(event.getButton() != MouseButton.PRIMARY || !(event.getTarget() instanceof Node target)) return;
+        Sound sound = null;
+        for(Node node = target; node != null; node = node.getParent())
+        {
+            if(node instanceof Spinner<?> spinner)
+            {
+                if(sound != null && !spinner.isDisabled()) play(sound);
+                return;
+            }
+            if(node.getStyleClass().contains("increment-arrow-button")) sound = Sound.UP;
+            if(node.getStyleClass().contains("decrement-arrow-button")) sound = Sound.DOWN;
+        }
+    }
+
+    private void playNavigationKey(KeyEvent event)
+    {
+        if(event.isControlDown() || event.isAltDown() || event.isMetaDown() || event.isShiftDown()) return;
+        KeyCode key = event.getCode();
+        if(event.getTarget() instanceof Spinner<?> spinner && !spinner.isDisabled())
+        {
+            if(key == KeyCode.UP) play(Sound.UP);
+            if(key == KeyCode.DOWN) play(Sound.DOWN);
+        }
+        else if(event.getTarget() instanceof Pagination pages && !pages.isDisabled())
+        {
+            if(key == KeyCode.LEFT && pages.getCurrentPageIndex() > 0) play(Sound.PAGE_BACK);
+            if(key == KeyCode.RIGHT && pages.getCurrentPageIndex() < pages.getPageCount() - 1) play(Sound.PAGE_FORWARD);
+        }
+    }
+
+    private void play(Sound sound)
+    {
+        // Coalesce requests if the audio device is busy. Never queue a backlog of clicks.
+        if(!pressPending.compareAndSet(false, true)) return;
+        playback.execute(() -> {
+            try { playClip(sound); }
+            finally { pressPending.set(false); }
+        });
+    }
+
+    private void playClip(Sound sound)
+    {
+        List<Clip> voices = clips.get(sound);
+        if(voices == null || voices.isEmpty()) return;
+        Clip clip = voices.stream().filter(voice -> !voice.isRunning()).findFirst().orElse(voices.getFirst());
+        if(clip.isRunning()) clip.stop();
+        clip.setFramePosition(0);
+        clip.start();
+    }
+
+    private void load()
+    {
+        for(Sound sound : Sound.values()) loadVoice(sound);
+        // Give fast spinner taps a second voice in each direction.
+        loadVoice(Sound.UP);
+        loadVoice(Sound.DOWN);
+    }
+
+    private void loadVoice(Sound sound)
+    {
+        var source = ButtonSounds.class.getResource(sound.resource);
+        if(source == null) return;
+        Clip clip = null;
+        try(var sample = AudioSystem.getAudioInputStream(source))
+        {
+            clip = AudioSystem.getClip();
+            clip.open(sample);
+            clips.computeIfAbsent(sound, key -> new ArrayList<>(2)).add(clip);
+        }
+        catch(IOException | LineUnavailableException | UnsupportedAudioFileException | IllegalArgumentException exception)
+        {
+            if(clip != null) clip.close();
+        }
+    }
+}

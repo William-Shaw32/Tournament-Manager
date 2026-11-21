@@ -42,10 +42,6 @@
     -fx-background-insets: 0;
 }
 
-.history-root .table-row-cell:odd {
-    -fx-background-color: #15223a;
-}
-
 .history-root .table-cell {
     -fx-alignment: CENTER;
     -fx-border-color: transparent transparent -history-divider transparent;

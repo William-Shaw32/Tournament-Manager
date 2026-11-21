@@ -1,0 +1,74 @@
+.dialog-pane.add-player-dialog > .header-panel .label {
+    -fx-font-size: 28px;
+}
+
+.add-player-dialog > .length-choices {
+    -fx-padding: 24px;
+}
+
+.add-player-dialog .length-heading {
+    -fx-font-family: "Segoe UI Semibold";
+    -fx-font-size: 17px;
+    -fx-text-fill: -space-accent;
+}
+
+.add-player-dialog .length-heading-unavailable {
+    -fx-text-fill: -space-muted;
+}
+
+.add-player-dialog .length-option {
+    -fx-background-color: linear-gradient(to bottom right, #202f4b, #10192e);
+    -fx-background-insets: 0;
+    -fx-background-radius: 10px;
+    -fx-border-color: -space-border;
+    -fx-border-width: 1px;
+    -fx-border-radius: 10px;
+    -fx-padding: 15px 17px;
+    -fx-alignment: CENTER_LEFT;
+    -fx-cursor: hand;
+}
+
+.add-player-dialog .length-option:hover {
+    -fx-background-color: linear-gradient(to bottom right, #293d60, #19233b);
+    -fx-border-color: #6e8eaf;
+}
+
+.add-player-dialog .length-option:selected {
+    -fx-background-color: linear-gradient(to bottom right, #264569, #1a2c50 60%, #1a2242);
+    -fx-border-color: -space-accent;
+    -fx-border-width: 2px;
+    -fx-padding: 14px 16px;
+}
+
+.add-player-dialog .length-option:focused {
+    -fx-border-color: #d0edff;
+    -fx-effect: dropshadow(gaussian, rgba(114,177,255,0.40), 8, 0.18, 0, 0);
+}
+
+.add-player-dialog .length-option:disabled {
+    -fx-background-color: #11192c;
+    -fx-border-color: #405674;
+    -fx-opacity: 0.4;
+    -fx-cursor: default;
+}
+
+.add-player-dialog .length-each {
+    -fx-font-family: "Segoe UI Black";
+    -fx-font-size: 19px;
+    -fx-text-fill: -space-text;
+}
+
+.add-player-dialog .length-total {
+    -fx-font-family: "Segoe UI";
+    -fx-font-size: 15px;
+    -fx-text-fill: -space-muted;
+}
+
+.add-player-dialog .length-option:selected .length-total {
+    -fx-text-fill: -space-accent;
+}
+
+.add-player-dialog .length-option:disabled .length-total {
+    -fx-text-fill: white;
+    -fx-opacity: 1;
+}

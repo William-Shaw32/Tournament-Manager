@@ -796,8 +796,9 @@ public class AddPlayerUiTest
                 root.applyCss();
                 root.layout();
                 double headerHeight = table.lookup(".column-header-background").getLayoutBounds().getHeight();
-                assertTrue("Short tables end at the last game", table.getHeight()
-                    <= headerHeight + table.getItems().size() * table.getFixedCellSize() + 4);
+                double sixRowHeight = headerHeight + 6 * table.getFixedCellSize()
+                    + table.getInsets().getTop() + table.getInsets().getBottom();
+                assertEquals(sixRowHeight, table.getHeight(), 1);
                 assertFalse(table.isEditable());
                 assertNull(table.getSelectionModel());
                 for(var column : table.getColumns())
@@ -811,6 +812,7 @@ public class AddPlayerUiTest
                 pages.setCurrentPageIndex(schedule.getNumRounds() - 1);
                 root.applyCss();
                 root.layout();
+                assertEquals("Short rounds keep six rows of space", sixRowHeight, table.getHeight(), 1);
                 int placementRows = 0;
                 for(var node : table.lookupAll(".history-player-a"))
                     if(node instanceof javafx.scene.control.TableCell<?,?> cell && !cell.isEmpty())
@@ -882,6 +884,13 @@ public class AddPlayerUiTest
                 assertEquals("Upcoming", table.getColumns().get(3).getCellData(0));
                 ((controllers.GameHistoryView)root).refresh(new Schedule());
                 assertTrue(table.getItems().isEmpty());
+                double windowFrameHeight = viewer.getHeight() - viewer.getScene().getHeight();
+                double minimumSceneHeight = viewer.getMinHeight() - windowFrameHeight;
+                root.resize(root.getLayoutBounds().getWidth(), minimumSceneHeight);
+                root.layout();
+                assertEquals("Empty logs keep six rows of space", sixRowHeight, table.getHeight(), 1);
+                assertTrue("The paginator fits at the minimum window height",
+                    pages.getBoundsInParent().getMaxY() <= minimumSceneHeight);
                 assertTrue(pages.isDisabled());
                 assertEquals("No Schedule", ((javafx.scene.control.Label)root.lookup("#historyRoundTitle")).getText());
             }

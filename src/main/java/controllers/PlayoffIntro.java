@@ -22,6 +22,7 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
 import javafx.util.Duration;
+import utilities.ButtonSounds;
 import utilities.MainControllerUtilities;
 
 /** Reveals qualifiers and advancing players on the playoff bracket. */
@@ -30,6 +31,7 @@ final class PlayoffIntro extends BorderPane
     private static final double FIRST_REVEAL = 0.36;
     private static final double DROP_START = 0.35;
     private static final double IMPACT = 0.85;
+    private static final double FALL_SOUND_LEAD = 0.20;
     private static final double LANDED = 1.02;
     private static final double REVEAL_INTERVAL = 1.34;
     private static final Interpolator FALL = Interpolator.SPLINE(0.55, 0.02, 0.81, 0.43);
@@ -151,15 +153,20 @@ final class PlayoffIntro extends BorderPane
         diagram.getChildren().add(card);
 
         flyingCards.add(card);
+        double dropStart = start + DROP_START * timeScale;
+        double impact = start + IMPACT * timeScale;
+        // Keep the short whirl close to contact at every bracket speed.
+        double fallSoundStart = Math.max(dropStart, impact - FALL_SOUND_LEAD);
         timeline.getKeyFrames().addAll(
             new KeyFrame(Duration.seconds(start), event -> highlightSlot(reveal),
                 new KeyValue(card.opacityProperty(), 0)),
             new KeyFrame(Duration.seconds(start + 0.13 * timeScale),
                 new KeyValue(card.opacityProperty(), 1, Interpolator.EASE_OUT)),
-            new KeyFrame(Duration.seconds(start + DROP_START * timeScale),
+            new KeyFrame(Duration.seconds(dropStart),
                 new KeyValue(card.translateYProperty(), -dropHeight),
                 new KeyValue(card.translateXProperty(), drift)),
-            new KeyFrame(Duration.seconds(start + IMPACT * timeScale),
+            new KeyFrame(Duration.seconds(fallSoundStart), event -> ButtonSounds.playPlayoffCardFall(this)),
+            new KeyFrame(Duration.seconds(impact), event -> ButtonSounds.playPlayoffCardLand(this),
                 new KeyValue(card.translateYProperty(), 2, FALL),
                 new KeyValue(card.translateXProperty(), 0, Interpolator.EASE_OUT)),
             new KeyFrame(Duration.seconds(start + (IMPACT + 0.07) * timeScale),

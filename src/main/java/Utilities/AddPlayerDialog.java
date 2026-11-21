@@ -2,7 +2,6 @@ package utilities;
 
 import java.util.OptionalInt;
 import data_classes.ScheduleFeasibility;
-import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
@@ -35,7 +34,8 @@ public final class AddPlayerDialog extends Dialog<Integer>
         setTitle(action);
         boolean adjusting = action.equals("Adjust Games Each");
         setHeaderText(adjusting ? action : action + ": Adjust Games Each");
-        getDialogPane().getStylesheets().add(getClass().getResource("/css/main-view.css").toExternalForm());
+        DialogStyling.apply(this);
+        getDialogPane().getStylesheets().add(getClass().getResource("/css/roster-dialog.css").toExternalForm());
         getDialogPane().getStyleClass().add("add-player-dialog");
         ButtonType add = new ButtonType(adjusting ? "Select" : action, ButtonBar.ButtonData.OK_DONE);
         getDialogPane().getButtonTypes().setAll(add, ButtonType.CANCEL);
@@ -44,10 +44,10 @@ public final class AddPlayerDialog extends Dialog<Integer>
         ToggleButton shorter = option("shorter", "Fewer", options.lower(), -1, playerCount, playoffGames, completedGames, choices);
         ToggleButton same = option("same", "Same", options.current(), currentGamesEach, playerCount, playoffGames, completedGames, choices);
         ToggleButton longer = option("longer", "More", options.higher(), -1, playerCount, playoffGames, completedGames, choices);
-        HBox cards = new HBox(20, column("Fewer", shorter), column("Same", same), column("More", longer));
-        VBox content = new VBox(cards);
-        content.setPadding(new Insets(26, 28, 24, 28));
-        getDialogPane().setContent(content);
+        HBox cards = new HBox(16, column("Fewer", shorter), column("Same", same), column("More", longer));
+        cards.getStyleClass().add("length-choices");
+        cards.setAlignment(Pos.CENTER);
+        getDialogPane().setContent(cards);
         if(!same.isDisabled()) same.setSelected(true);
         else if(!longer.isDisabled()) longer.setSelected(true);
         else if(!shorter.isDisabled()) shorter.setSelected(true);
@@ -60,8 +60,8 @@ public final class AddPlayerDialog extends Dialog<Integer>
     {
         Label heading = new Label(title);
         heading.getStyleClass().add("length-heading");
-        heading.setOpacity(card.isDisabled() ? 0.4 : 1);
-        VBox column = new VBox(14, heading, card);
+        if(card.isDisabled()) heading.getStyleClass().add("length-heading-unavailable");
+        VBox column = new VBox(11, heading, card);
         column.setAlignment(Pos.TOP_CENTER);
         return column;
     }
@@ -85,7 +85,8 @@ public final class AddPlayerDialog extends Dialog<Integer>
         Label total = new Label(gamesEach.isPresent()
             ? ((long)players * gamesEach.getAsInt() / 2 + playoffs - completedGames) + " Remaining Games" : "No Valid Schedules");
         total.getStyleClass().add("length-total");
-        VBox text = new VBox(16, each, total);
+        VBox text = new VBox(8, each, total);
+        text.setAlignment(Pos.CENTER_LEFT);
         text.setMouseTransparent(true);
         card.setGraphic(text);
         card.setDisable(gamesEach.isEmpty());

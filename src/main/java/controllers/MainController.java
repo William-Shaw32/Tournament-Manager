@@ -63,6 +63,7 @@ import javafx.stage.StageStyle;
 import javafx.stage.Window;
 import utilities.DragDropUtilities;
 import utilities.AddPlayerDialog;
+import utilities.ButtonSounds;
 import utilities.DynamicColouringUtilities;
 import utilities.MainControllerUtilities;
 
@@ -156,6 +157,8 @@ public class MainController
     @FXML
     private void initialize()
     {
+        ButtonSounds.muteWhile(addPlayerButton, tournamentIsActive);
+        ButtonSounds.muteWhile(removePlayerButton, tournamentIsActive);
         playersTableView.setVisible(false);
         statsLabel.setVisible(false);
         startEndTournamentButton.setDisable(true);
@@ -295,8 +298,8 @@ public class MainController
             historyStage.setTitle("View Game Log");
             historyStage.getIcons().addAll(owner.getIcons());
             historyStage.setScene(new Scene(historyView));
+            ButtonSounds.enableViewerOpenSound(historyStage);
             historyStage.setMinWidth(660);
-            historyStage.setMinHeight(380);
             Rectangle2D screen = Screen.getScreensForRectangle(owner.getX(), owner.getY(),
                 owner.getWidth(), owner.getHeight()).getFirst().getVisualBounds();
             historyStage.setWidth(Math.min(860, screen.getWidth() * 0.9));
@@ -304,6 +307,11 @@ public class MainController
         }
         historyView.refresh(schedule);
         historyStage.show();
+        historyView.applyCss();
+        double windowFrameHeight = Math.max(0, historyStage.getHeight() - historyStage.getScene().getHeight());
+        double minimumHeight = Math.ceil(historyView.minHeight(-1) + windowFrameHeight);
+        historyStage.setMinHeight(minimumHeight);
+        if(historyStage.getHeight() < minimumHeight) historyStage.setHeight(minimumHeight);
         historyStage.toFront();
         historyStage.requestFocus();
     }
@@ -328,6 +336,7 @@ public class MainController
                 window.setTitle("View Playoff Bracket");
                 window.getIcons().addAll(owner.getIcons());
                 window.setScene(new Scene(bracketRoot));
+                ButtonSounds.enableViewerOpenSound(window);
                 window.setMinWidth(560);
                 window.setMinHeight(400);
                 Rectangle2D screen = Screen.getScreensForRectangle(owner.getX(), owner.getY(),
@@ -384,6 +393,7 @@ public class MainController
         currentGameIndex.set(0);
         refreshSchedule();
         roundsPagination.setCurrentPageIndex(0);
+        ButtonSounds.playScheduleGenerated(generateScheduleButton);
     }  
 
     /**
@@ -720,6 +730,7 @@ public class MainController
             playersTableView.refresh();
         }
         currentGame.finish(player1Score, player2Score);
+        ButtonSounds.playGameEnded(endGameButton);
         if(currentGame.isPlayoff())
         {
             // Fades players only when they have no remaining games, including a possible third place match
@@ -1198,6 +1209,8 @@ public class MainController
                 clearScoreboard();
         }
         updateTournamentControls();
+        if(regenerated)
+            ButtonSounds.playScheduleGenerated(generateScheduleButton);
     }
 
     /**

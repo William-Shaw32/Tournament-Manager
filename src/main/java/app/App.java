@@ -6,6 +6,7 @@ import javafx.scene.Scene;
 import javafx.stage.Stage;
 import javafx.scene.Parent;
 import javafx.scene.image.Image;
+import utilities.ButtonSounds;
 
 /**
  * This is the App class needed for javaFX
@@ -14,6 +15,8 @@ import javafx.scene.image.Image;
  */
 public class App extends Application 
 {
+    private final ButtonSounds buttonSounds = new ButtonSounds();
+
     /**
      * Overide of the start method in scene builder
      * It is called when scene builder starts
@@ -31,8 +34,15 @@ public class App extends Application
         Image icon = new Image(getClass().getResourceAsStream("/images/ping-pong-paddle.png"));
         stage.getIcons().add(icon);
         stage.setMaximized(true);
+        buttonSounds.install();
         stage.show();
         root.requestFocus();
+    }
+
+    @Override
+    public void stop()
+    {
+        buttonSounds.close();
     }
     
     /**

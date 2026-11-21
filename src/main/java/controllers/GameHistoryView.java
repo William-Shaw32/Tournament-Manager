@@ -13,6 +13,7 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.TableRow;
 import javafx.css.PseudoClass;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.shape.SVGPath;
@@ -92,7 +93,6 @@ public final class GameHistoryView extends VBox
             }
         });
         table.getColumns().addAll(java.util.List.of(a, score, b, status));
-        table.setMinHeight(0);
         pages.setId("historyPagination");
         pages.getStyleClass().add("gold-pagination");
         pages.setMaxPageIndicatorCount(5);
@@ -105,16 +105,33 @@ public final class GameHistoryView extends VBox
 
     @Override protected void layoutChildren()
     {
-        var header = table.lookup(".column-header-background");
-        double headerHeight = header == null ? 28 : header.getLayoutBounds().getHeight();
-        double contentHeight = headerHeight + table.getFixedCellSize() * Math.max(1, table.getItems().size())
-            + table.getInsets().getTop() + table.getInsets().getBottom();
-        double available = Math.max(0, getHeight() - getInsets().getTop() - getInsets().getBottom()
-            - heading.prefHeight(-1) - roundTitle.prefHeight(-1) - pages.prefHeight(-1) - getSpacing() * 3);
+        double minimum = minimumTableHeight();
+        int additionalRows = Math.max(0, table.getItems().size() - MainControllerUtilities.MIN_GAME_ROWS);
+        double contentHeight = minimum + table.getFixedCellSize() * additionalRows;
+        double available = Math.max(minimum, getHeight() - surroundingHeight());
         double height = Math.min(contentHeight, available);
+        table.setMinHeight(minimum);
         table.setPrefHeight(height);
         table.setMaxHeight(height);
         super.layoutChildren();
+    }
+
+    @Override protected double computeMinHeight(double width)
+    {
+        return minimumTableHeight() + surroundingHeight();
+    }
+
+    private double minimumTableHeight()
+    {
+        double headerHeight = table.lookup(".column-header-background") instanceof Region header ? header.prefHeight(-1) : 32;
+        return headerHeight + table.getFixedCellSize() * MainControllerUtilities.MIN_GAME_ROWS
+            + table.getInsets().getTop() + table.getInsets().getBottom();
+    }
+
+    private double surroundingHeight()
+    {
+        return getInsets().getTop() + getInsets().getBottom() + heading.prefHeight(-1)
+            + roundTitle.prefHeight(-1) + pages.prefHeight(-1) + getSpacing() * 3;
     }
 
     private TableColumn<Game, String> column(String title, double width, java.util.function.Function<Game, String> text)

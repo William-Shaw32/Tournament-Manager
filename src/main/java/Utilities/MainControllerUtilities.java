@@ -31,7 +31,6 @@ import javafx.scene.control.SpinnerValueFactory;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.Alert;
-import javafx.scene.control.DialogPane;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ListView;
@@ -48,6 +47,8 @@ import javafx.event.EventHandler;
  */
 public class MainControllerUtilities 
 {
+    public static final int MIN_GAME_ROWS = 6;
+
     // Pseudo css class for when the schedule list-view is put into edit mode
     private static final PseudoClass EDIT_MODE = PseudoClass.getPseudoClass("edit-mode");
     private static final PseudoClass PODIUM_ROW = PseudoClass.getPseudoClass("podium");
@@ -236,8 +237,8 @@ public class MainControllerUtilities
         alert.setTitle(title);
         alert.setHeaderText(header);
         alert.setContentText(content);
-        DialogPane pane = alert.getDialogPane();
-        pane.getStylesheets().add(MainControllerUtilities.class.getResource("/css/main-view.css").toExternalForm());
+        DialogStyling.apply(alert);
+        ButtonSounds.enableWarningAlertSound(alert);
         return alert;
     }
 
@@ -251,15 +252,10 @@ public class MainControllerUtilities
      */
     public static Alert createDecisionAlert(Alert.AlertType type, String title, String header, String content)
     {
-        Alert alert = new Alert(type);
-        alert.setTitle(title);
-        alert.setHeaderText(header);
-        alert.setContentText(content);
+        Alert alert = createBasicAlert(type, title, header, content);
         ButtonType yesButton = new ButtonType("Yes", ButtonBar.ButtonData.YES);
         ButtonType noButton  = new ButtonType("No", ButtonBar.ButtonData.CANCEL_CLOSE);
         alert.getButtonTypes().setAll(yesButton, noButton);
-        DialogPane pane = alert.getDialogPane();
-        pane.getStylesheets().add(MainControllerUtilities.class.getResource("/css/main-view.css").toExternalForm());
         return alert;
     }
 
@@ -273,16 +269,11 @@ public class MainControllerUtilities
      */
     public static Alert createClearKeepAlert(Alert.AlertType type, String title, String header, String content)
     {
-        Alert alert = new Alert(type);
-        alert.setTitle(title);
-        alert.setHeaderText(header);
-        alert.setContentText(content);
+        Alert alert = createBasicAlert(type, title, header, content);
         ButtonType clearButton = new ButtonType("Clear", ButtonBar.ButtonData.YES);
         ButtonType keepButton  = new ButtonType("Keep", ButtonBar.ButtonData.NO);
         ButtonType cancelButton = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
         alert.getButtonTypes().setAll(clearButton, keepButton, cancelButton);
-        DialogPane pane = alert.getDialogPane();
-        pane.getStylesheets().add(MainControllerUtilities.class.getResource("/css/main-view.css").toExternalForm());
         return alert;
     }
 
@@ -311,7 +302,7 @@ public class MainControllerUtilities
     {
         scheduleListView.setFixedCellSize(36);
         // Sets the default empty size to the height of 6 games plus the border buffer
-        double defaultHeight = scheduleListView.getFixedCellSize() * 6 + 4;
+        double defaultHeight = scheduleListView.getFixedCellSize() * MIN_GAME_ROWS + 4;
         scheduleListView.setMinHeight(defaultHeight);
         scheduleListView.setPrefHeight(defaultHeight);
         scheduleListView.setMaxHeight(Region.USE_PREF_SIZE);
