@@ -11,6 +11,8 @@ import javafx.scene.Node;
 import javafx.scene.paint.Color;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
@@ -319,6 +321,35 @@ public class MainControllerUtilities
         {
             scheduleListView.pseudoClassStateChanged(EDIT_MODE, is);
         });
+    }
+
+    /** Gives each side of the matchup the same width so VS stays in the centre. */
+    public static GridPane createScheduleMatchup(Game game)
+    {
+        Label left = new Label(game.isPlayoff() ? game.getSlotA().getName() : game.getPlayerA().getName());
+        Label right = new Label(game.isPlayoff() ? game.getSlotB().getName() : game.getPlayerB().getName());
+        Label versus = new Label("VS");
+        left.setAlignment(Pos.CENTER_RIGHT);
+        right.setAlignment(Pos.CENTER_LEFT);
+        versus.setAlignment(Pos.CENTER);
+        versus.getStyleClass().add("schedule-versus");
+        for(Label label : new Label[]{left, versus, right})
+        {
+            label.setMinWidth(0);
+            label.setMaxWidth(Double.MAX_VALUE);
+        }
+
+        GridPane matchup = new GridPane();
+        matchup.setAlignment(Pos.CENTER);
+        matchup.getStyleClass().add("schedule-matchup");
+        for(int width : new int[]{44, 12, 44})
+        {
+            ColumnConstraints column = new ColumnConstraints();
+            column.setPercentWidth(width);
+            matchup.getColumnConstraints().add(column);
+        }
+        matchup.addRow(0, left, versus, right);
+        return matchup;
     }
 
     /**

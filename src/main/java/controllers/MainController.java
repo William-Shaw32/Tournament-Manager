@@ -123,6 +123,7 @@ public class MainController
     private ArrayList<Player> players = new ArrayList<>();
     private Schedule schedule = new Schedule();
     private Player selectedPlayer; 
+    private PlayerRowAnimation playerRowAnimation;
     private Queue<Color> cachedColours = new ArrayDeque<>();
     private Game currentGame;
     private final Set<Game> startedPlacementGames = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -238,11 +239,12 @@ public class MainController
         rightTopVBox.heightProperty().addListener((obs, o, n) -> 
             MainControllerUtilities.resizeSchedule(scheduleListView, rightVBox, rightTopVBox, roundsPagination, paginationVSpacer));
         // Makes the schedule list view draggable
-        DragDropUtilities.configureDragDrop(scheduleListView, game -> new Label(game.toString()),
+        DragDropUtilities.configureDragDrop(scheduleListView, MainControllerUtilities::createScheduleMatchup,
         game -> MainControllerUtilities.getPlacementGameAccent(game.isThirdPlace() ? 3 : game == schedule.getChampionshipGame() ? 1 : 0),
         this::reorderGame, dragDropEnabled,
         player1Spinner, player2Spinner, roundsPagination, currentGameIndex, displayedRoundStart);
         MainControllerUtilities.configurePlayersTable(playersTableView, removePlayerButton);
+        playerRowAnimation = new PlayerRowAnimation(root, playersTableView);
         MainControllerUtilities.configureNameColumn(nameColumn);
         // Configures the dynamic behaviour of the players table view
         rightVBox.heightProperty().addListener((obs, o, n) ->
@@ -488,6 +490,7 @@ public class MainController
         MainControllerUtilities.updatePlayersAdvancingSpinner(playersAdvancingSpinner, players.size());
         playersTableView.getItems().add(newPlayer); 
         MainControllerUtilities.resizePlayersTable(playersTableView, rightVBox, rightTopVBox); 
+        playerRowAnimation.added(newPlayer);
         if(players.size() >= 2)
         {
             gamesEachSpinner.getValueFactory().setValue(players.size()-1);
@@ -556,6 +559,8 @@ public class MainController
         if(currentGame != null) loadCurrentGame();
         updatePlacements();
         playersTableView.getSelectionModel().select(newcomer);
+        playerRowAnimation.added(newcomer);
+        ButtonSounds.playPlayerAdded(addPlayerButton);
     }
 
     /**
@@ -577,6 +582,7 @@ public class MainController
             removePlayerDuringTournament();
             return;
         }
+        playerRowAnimation.removing(selectedPlayer);
         players.remove(selectedPlayer);
         seedOrder.remove(selectedPlayer);
         updatingPlayers = true;
@@ -617,6 +623,7 @@ public class MainController
         Schedule rebuilt = ScheduleRebuilder.rebuild(remaining, preview, selected.get());
         Map<Player, Player.Statistics> standings = TournamentStandings.calculate(remaining, rebuilt, standingsBaseline);
         // Commit only after the schedule and standings have both been calculated successfully.
+        playerRowAnimation.removing(departing);
         players.remove(departing);
         seedOrder.remove(departing);
         cachedColours.offer(departing.getColour());
@@ -649,6 +656,7 @@ public class MainController
         updatePlacements();
         refreshSchedule();
         if(currentGame != null) loadCurrentGame();
+        ButtonSounds.playPlayerRemoved(removePlayerButton);
     }
 
     /**
@@ -835,6 +843,7 @@ public class MainController
             }
         }
         startedPlacementGames.clear();
+        playerRowAnimation.clear();
         tournamentIsActive.set(true);
         standingsBaseline.clear();
         for(Player player : players) standingsBaseline.put(player, player.statistics());

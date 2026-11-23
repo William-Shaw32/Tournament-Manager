@@ -119,6 +119,16 @@ public final class ButtonSounds
         button.getProperties().put(MUTE_CONDITION, condition);
     }
 
+    public static void playPlayerAdded(Node source)
+    {
+        Event.fireEvent(source, new SoundRequest(Sound.UP));
+    }
+
+    public static void playPlayerRemoved(Node source)
+    {
+        Event.fireEvent(source, new SoundRequest(Sound.DOWN));
+    }
+
     public static void playScheduleGenerated(Node source)
     {
         Event.fireEvent(source, new SoundRequest(Sound.SCHEDULE_COMPLETE));

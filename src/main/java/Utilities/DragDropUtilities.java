@@ -3,8 +3,6 @@ package utilities;
 import javafx.scene.SnapshotParameters;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ContentDisplay;
-import javafx.scene.control.Label;
-import javafx.beans.binding.Bindings;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.layout.Background;
@@ -119,26 +117,32 @@ public class DragDropUtilities
             // Instantiates a template cell for the list-view
             ListCell<T> cell = new ListCell<>()
             {
-                private final Label matchupLabel = new Label();
                 private final Region placementStripe = new Region();
-                private final StackPane placementGraphic = new StackPane(matchupLabel, placementStripe);
+                private final StackPane rowGraphic = new StackPane();
 
                 {
                     // Keeps the marker independent of selection, focus, and drag background styling
-                    placementGraphic.setMouseTransparent(true);
-                    placementGraphic.prefWidthProperty().bind(Bindings.createDoubleBinding(
-                        () -> Math.max(0, getWidth() - getInsets().getLeft() - getInsets().getRight()),
-                        widthProperty(), insetsProperty()));
-                    placementGraphic.prefHeightProperty().bind(Bindings.createDoubleBinding(
-                        () -> Math.max(0, getHeight() - getInsets().getTop() - getInsets().getBottom()),
-                        heightProperty(), insetsProperty()));
-                    matchupLabel.setAlignment(Pos.CENTER);
-                    matchupLabel.setMaxWidth(Double.MAX_VALUE);
+                    rowGraphic.setMouseTransparent(true);
+                    rowGraphic.setMinWidth(0);
+                    rowGraphic.setPrefWidth(0);
+                    setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
                     placementStripe.getStyleClass().add("placement-stripe");
                     placementStripe.setMinWidth(7);
                     placementStripe.setPrefWidth(7);
                     placementStripe.setMaxWidth(7);
                     StackPane.setAlignment(placementStripe, Pos.CENTER_LEFT);
+                }
+
+                @Override
+                protected void layoutChildren()
+                {
+                    super.layoutChildren();
+                    if(getGraphic() != rowGraphic) return;
+                    // Fit the graphic to the visible row without feeding its width back into the scroll area.
+                    Insets insets = getInsets();
+                    rowGraphic.resizeRelocate(insets.getLeft(), insets.getTop(),
+                        Math.max(0, getWidth() - insets.getLeft() - insets.getRight()),
+                        Math.max(0, getHeight() - insets.getTop() - insets.getBottom()));
                 }
 
                 /**
@@ -156,22 +160,19 @@ public class DragDropUtilities
                     // Resets recycled markers while leaving normal selection and drag indicators to CSS
                     Color accent = empty || item == null ? null : accentProvider.apply(item);
                     pseudoClassStateChanged(PLACEMENT_GAME, accent != null);
-                    setContentDisplay(accent == null ? ContentDisplay.LEFT : ContentDisplay.GRAPHIC_ONLY);
-                    if(accent == null)
-                        setGraphic(null);
-                    else
-                    {
-                        matchupLabel.setText(item.toString());
-                        placementStripe.setBackground(new Background(new BackgroundFill(accent, CornerRadii.EMPTY, Insets.EMPTY)));
-                        setGraphic(placementGraphic);
-                    }
                     if (empty || item == null)
                     {
                         setText(null);
+                        setGraphic(null);
                         setOpacity(1.0);       
                     }
                     else
                     {
+                        placementStripe.setVisible(accent != null);
+                        if(accent != null)
+                            placementStripe.setBackground(new Background(new BackgroundFill(accent, CornerRadii.EMPTY, Insets.EMPTY)));
+                        rowGraphic.getChildren().setAll(renderer.build(item), placementStripe);
+                        setGraphic(rowGraphic);
                         setText(item.toString());
                         // Dim played games
                         if (item instanceof Game g)
@@ -199,7 +200,9 @@ public class DragDropUtilities
                 ClipboardContent content = new ClipboardContent();
                 content.put(DRAG_INDEX, cell.getIndex());
                 db.setContent(content);
-                Image ghost = cell.snapshot(new SnapshotParameters(), null);
+                SnapshotParameters ghostBackground = new SnapshotParameters();
+                ghostBackground.setFill(Color.web("#101a2d"));
+                Image ghost = cell.snapshot(ghostBackground, null);
                 db.setDragView(ghost, e.getX(), e.getY());
                 e.consume();
             });

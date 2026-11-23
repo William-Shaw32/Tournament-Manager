@@ -1,4 +1,9 @@
 /* This is the css file for the main-view fxml file */
+@font-face {
+    font-family: "Barlow Semi Condensed";
+    src: url("../fonts/BarlowSemiCondensed-SemiBold.ttf");
+}
+
 .opening-intro {
     -fx-background-color: #08091d;
     -fx-border-color: #665184;
@@ -581,9 +586,10 @@
     -screen-focus: #91d8ff;
     -screen-edge: #405775;
     -screen-inset: #101a2d;
+    -screen-ambient-light: #232449;
     -screen-control: linear-gradient(to bottom, #29405f, #1c2c47);
     -screen-control-hover: linear-gradient(to bottom, #344e73, #233955);
-    -fx-background-color: radial-gradient(center 50% 20%, radius 82%, #232449 0%, #151d35 43%, #0e1627 73%, #0a101e 100%);
+    -fx-background-color: radial-gradient(center 50% 20%, radius 82%, -screen-ambient-light 0%, #151d35 43%, #0e1627 73%, #0a101e 100%);
 }
 
 .tournament-main .players-panel {
@@ -855,23 +861,52 @@
     -fx-border-color: -screen-focus -screen-focus -screen-focus transparent;
 }
 
+/* The light is painted once, behind the scrolling cells. */
+.tournament-main #scheduleListView {
+    -fx-background-color:
+        -screen-inset,
+        radial-gradient(center 50% 0%, radius 110%, derive(-screen-ambient-light, 12%) 0%,
+            derive(-screen-ambient-light, 4%) 28%, -screen-ambient-light 43%, -screen-inset 100%),
+        linear-gradient(from 0% 22% to 100% 0%,
+            transparent 9%, rgba(139,151,246,0.024) 16%, rgba(143,158,251,0.105) 21%,
+            rgba(143,158,251,0.056) 21.7%, transparent 24%,
+            transparent 47%, rgba(139,151,246,0.027) 53%, rgba(143,158,251,0.084) 56.5%, transparent 58.5%,
+            transparent 75%, rgba(139,151,246,0.047) 80%, transparent 83%),
+        linear-gradient(to bottom, transparent 37%, rgba(16,26,45,0.23) 78%, rgba(16,26,45,0.55) 100%);
+    -fx-border-color: linear-gradient(to bottom, #6b7aae 0%, #48537c 21%, -screen-edge 78%);
+}
+
 .tournament-main #scheduleListView .list-cell {
-    -fx-background-color: -screen-inset;
+    -fx-background-color: transparent;
 }
 
 .tournament-main #scheduleListView .list-cell:filled:hover {
-    -fx-background-color: #1b2b45;
+    -fx-background-color: rgba(111,151,223,0.13);
 }
 
 .tournament-main #scheduleListView .list-cell:filled:selected {
-    -fx-background-color: #233a59;
+    -fx-background-color: rgba(111,151,223,0.24);
+}
+
+.tournament-main #scheduleListView .schedule-matchup .label,
+.tournament-main #scheduleListView .list-cell .text {
+    -fx-font-family: "Barlow Semi Condensed SemiBold";
+    -fx-font-size: 16px;
 }
 
 .tournament-main #scheduleListView .list-cell .text {
     -fx-fill: #dbeafe;
-    -fx-font-family: "Segoe UI Semibold";
-    -fx-font-size: 15px;
     -fx-effect: null;
+}
+
+.tournament-main #scheduleListView .schedule-matchup {
+    -fx-padding: 0 12px;
+}
+
+.tournament-main #scheduleListView .schedule-matchup .schedule-versus,
+.tournament-main #scheduleListView .list-cell .schedule-versus > .text {
+    -fx-fill: #afbee6;
+    -fx-font-size: 11px;
 }
 
 .tournament-main #scheduleListView:edit-mode {
