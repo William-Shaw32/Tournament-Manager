@@ -26,6 +26,7 @@ import javafx.scene.shape.HLineTo;
 import javafx.scene.shape.MoveTo;
 import javafx.scene.shape.Path;
 import javafx.scene.shape.VLineTo;
+import utilities.DynamicColouringUtilities;
 import utilities.MainControllerUtilities;
 
 /**
@@ -39,6 +40,8 @@ public class BracketController
     private static final double MIN_CARD_WIDTH = 148;
     private static final double MIN_CARD_HEIGHT = 38;
     private static final double MIN_MATCH_GAP = 6;
+    private static final Background PLACEHOLDER_BACKGROUND = new Background(
+        new BackgroundFill(Color.web("#243847"), new CornerRadii(4), Insets.EMPTY));
 
     @FXML private ScrollPane bracketScrollPane;
     @FXML private Pane bracketPane;
@@ -332,7 +335,10 @@ public class BracketController
         label.setMaxHeight(Region.USE_PREF_SIZE);
         label.setMinWidth(0);
         label.setMaxWidth(Double.MAX_VALUE);
-        setCardColour(label, showPlayer ? player.getColour() : Color.web("#243847"));
+        if(showPlayer)
+            setCardColour(label, player.getColour());
+        else
+            label.setBackground(PLACEHOLDER_BACKGROUND);
         if(!showPlayer && (seed > 0 || revealOrder > 0))
             label.getStyleClass().add("bracket-seed-slot");
         if(revealOrder > 0)
@@ -342,7 +348,7 @@ public class BracketController
 
     static void setCardColour(Label card, Color colour)
     {
-        card.setBackground(new Background(new BackgroundFill(colour, new CornerRadii(4), Insets.EMPTY)));
+        card.setBackground(DynamicColouringUtilities.bracketCardBackground(colour));
     }
 
     /**

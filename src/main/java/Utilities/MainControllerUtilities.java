@@ -6,14 +6,9 @@ import data_classes.Player;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.css.PseudoClass;
-import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.paint.Color;
-import javafx.scene.paint.CycleMethod;
-import javafx.scene.paint.LinearGradient;
-import javafx.scene.paint.RadialGradient;
-import javafx.scene.paint.Stop;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.HBox;
@@ -21,8 +16,6 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Background;
-import javafx.scene.layout.BackgroundFill;
-import javafx.scene.layout.CornerRadii;
 import javafx.util.converter.DefaultStringConverter;
 import javafx.scene.control.TextFormatter;
 import javafx.scene.control.cell.TextFieldTableCell;
@@ -54,7 +47,7 @@ public class MainControllerUtilities
     private static final PseudoClass EDIT_MODE = PseudoClass.getPseudoClass("edit-mode");
     private static final PseudoClass PODIUM_ROW = PseudoClass.getPseudoClass("podium");
     private static final Background ELIMINATED_BACKGROUND =
-        new Background(new BackgroundFill(Color.web("#52606b"), CornerRadii.EMPTY, Insets.EMPTY));
+        DynamicColouringUtilities.standingsBackground(Color.web("#52606b"));
     private static final Background[] PODIUM_BACKGROUNDS = {
         null,
         createMedalBackground("#ffd66f", "#bd682d", "#30213d"),
@@ -677,24 +670,7 @@ public class MainControllerUtilities
     /** A dark metallic surface with light concentrated around the trophy and the leading edge. */
     private static Background createMedalBackground(String highlight, String reflectedLight, String shadow)
     {
-        Color metal = Color.web(highlight);
-        Color light = Color.web(reflectedLight);
-        var surface = new LinearGradient(0, 0, 1, 1, true, CycleMethod.NO_CYCLE,
-            new Stop(0, Color.web(shadow)), new Stop(0.61, Color.web("#1a1830")),
-            new Stop(1, Color.web("#141b32")));
-        var halo = new RadialGradient(0, 0, 0.13, 0.52, 0.54, true, CycleMethod.NO_CYCLE,
-            new Stop(0, light.deriveColor(0, 1, 1, 0.60)),
-            new Stop(0.47, light.deriveColor(0, 1, 1, 0.24)), new Stop(1, Color.TRANSPARENT));
-        var reflections = new LinearGradient(0, 1, 0.81, 0, true, CycleMethod.NO_CYCLE,
-            new Stop(0.10, Color.TRANSPARENT), new Stop(0.17, metal.deriveColor(0, 1, 1, 0.11)),
-            new Stop(0.21, Color.TRANSPARENT), new Stop(0.26, Color.TRANSPARENT),
-            new Stop(0.265, metal.deriveColor(0, 1, 1, 0.14)), new Stop(0.28, Color.TRANSPARENT));
-        var rail = new LinearGradient(0, 0, 4, 0, false, CycleMethod.NO_CYCLE,
-            new Stop(0, light), new Stop(0.46, metal), new Stop(0.7, light), new Stop(1, Color.TRANSPARENT));
-        return new Background(
-            new BackgroundFill(surface, CornerRadii.EMPTY, Insets.EMPTY),
-            new BackgroundFill(halo, CornerRadii.EMPTY, Insets.EMPTY),
-            new BackgroundFill(reflections, CornerRadii.EMPTY, Insets.EMPTY),
-            new BackgroundFill(rail, CornerRadii.EMPTY, Insets.EMPTY));
+        return DynamicColouringUtilities.standingsBackground(Color.web(highlight), Color.web(reflectedLight),
+            Color.web(shadow), 0.13);
     }
 }

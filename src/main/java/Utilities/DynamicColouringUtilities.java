@@ -1,5 +1,7 @@
 package utilities;
 
+import java.util.ArrayList;
+import java.util.List;
 import javafx.geometry.Insets;
 import javafx.scene.layout.Background;
 import javafx.scene.layout.BackgroundFill;
@@ -8,9 +10,10 @@ import javafx.scene.paint.Color;
 import javafx.scene.paint.CycleMethod;
 import javafx.scene.paint.LinearGradient;
 import javafx.scene.paint.Paint;
+import javafx.scene.paint.RadialGradient;
 import javafx.scene.paint.Stop;
 
-/** Assigns player colours and derives the scoreboard and standings surfaces from them. */
+/** Assigns player colours and lights the scoreboard, standings, and bracket surfaces. */
 public class DynamicColouringUtilities 
 {
     private static final double[] ANCHOR_HUES = {25, 54, 133, 183, 218, 258, 312, 352};
@@ -20,6 +23,7 @@ public class DynamicColouringUtilities
     private static final CornerRadii SCORE_CARD_RADIUS = new CornerRadii(11);
     private static final CornerRadii SCORE_CARD_FACE_RADIUS = new CornerRadii(10);
     private static final Insets SCORE_CARD_INSET = new Insets(1);
+    private static final CornerRadii BRACKET_CARD_RADIUS = new CornerRadii(4);
     private static final Color EDGE_LIGHT = Color.web("#c7e4ff");
     private static final Background EMPTY_SCORE_CARD = scoreCard(
         Color.web("#36506f"), gradient(Color.web("#19273f"), Color.web("#10192e")));
@@ -46,28 +50,62 @@ public class DynamicColouringUtilities
         return EMPTY_SCORE_CARD;
     }
 
-    /** Sweeps from a brighter neighbouring hue to a deeper shade while keeping names readable. */
     public static Background scoreCardBackground(Color playerColour)
     {
-        LinearGradient face = playerGradient(playerColour, 1);
-        Color highlight = face.getStops().getFirst().getColor();
-        Color base = face.getStops().getLast().getColor();
-        return scoreCard(gradient(highlight.interpolate(EDGE_LIGHT, 0.32), base), face);
+        Color edge = playerColour.interpolate(EDGE_LIGHT, 0.32);
+        var fills = new ArrayList<BackgroundFill>(5);
+        fills.add(new BackgroundFill(gradient(edge, edge.deriveColor(0, 1, 0.42, 1)),
+            SCORE_CARD_RADIUS, Insets.EMPTY));
+        fills.addAll(List.of(playerLighting(playerColour, SCORE_CARD_FACE_RADIUS, SCORE_CARD_INSET)));
+        return new Background(fills, List.of());
     }
 
-    /** Carries the scoreboard's hue sweep across the full standings row. */
+    public static Background bracketCardBackground(Color playerColour)
+    {
+        return new Background(playerLighting(playerColour, BRACKET_CARD_RADIUS, Insets.EMPTY));
+    }
+
+    /** Lights an ordinary standings row from its left edge in the player's colour. */
     public static Background standingsBackground(Color playerColour)
     {
-        return new Background(new BackgroundFill(playerGradient(playerColour, 0.89), CornerRadii.EMPTY, Insets.EMPTY));
+        return new Background(playerLighting(playerColour, CornerRadii.EMPTY, Insets.EMPTY));
     }
 
-    private static LinearGradient playerGradient(Color playerColour, double intensity)
+    private static BackgroundFill[] playerLighting(Color playerColour, CornerRadii radius, Insets insets)
     {
-        Color highlight = shade(playerColour, 14, 0.92, 0.78 * intensity, WHITE_TEXT_LUMINANCE_LIMIT * intensity);
-        Color middle = shade(playerColour, 0, 1.05, 0.65 * intensity, 0.145 * intensity);
-        Color base = shade(playerColour, -18, 1.08, 0.49 * intensity, 0.095 * intensity);
-        return new LinearGradient(0, 0, 1, 0.85, true, CycleMethod.NO_CYCLE,
-            new Stop(0, highlight), new Stop(0.46, middle), new Stop(1, base));
+        Color rail = playerColour.interpolate(EDGE_LIGHT, 0.36);
+        Color light = limitLuminance(playerColour.deriveColor(0, 0.94, 1.26, 1), 0.28);
+        Color shadow = Color.web("#211d38").interpolate(playerColour, 0.14);
+        var halo = new RadialGradient(0, 0, 0.025, 0.52, 0.95, true, CycleMethod.NO_CYCLE,
+            new Stop(0, light.deriveColor(0, 1, 1, 0.86)),
+            new Stop(0.42, light.deriveColor(0, 1, 1, 0.57)),
+            new Stop(0.81, light.deriveColor(0, 1, 1, 0.22)), new Stop(1, Color.TRANSPARENT));
+        return litFills(rail, light, shadow, halo, radius, insets);
+    }
+
+    static Background standingsBackground(Color edge, Color light, Color shadow, double lightOrigin)
+    {
+        var halo = new RadialGradient(0, 0, lightOrigin, 0.52, 0.54, true, CycleMethod.NO_CYCLE,
+            new Stop(0, light.deriveColor(0, 1, 1, 0.60)),
+            new Stop(0.47, light.deriveColor(0, 1, 1, 0.24)), new Stop(1, Color.TRANSPARENT));
+        return new Background(litFills(edge, light, shadow, halo, CornerRadii.EMPTY, Insets.EMPTY));
+    }
+
+    private static BackgroundFill[] litFills(Color edge, Color light, Color shadow, RadialGradient halo,
+        CornerRadii radius, Insets insets)
+    {
+        var surface = new LinearGradient(0, 0, 1, 1, true, CycleMethod.NO_CYCLE,
+            new Stop(0, shadow), new Stop(0.61, Color.web("#1a1830")), new Stop(1, Color.web("#141b32")));
+        var reflections = new LinearGradient(0, 1, 0.81, 0, true, CycleMethod.NO_CYCLE,
+            new Stop(0.10, Color.TRANSPARENT), new Stop(0.17, edge.deriveColor(0, 1, 1, 0.11)),
+            new Stop(0.21, Color.TRANSPARENT), new Stop(0.26, Color.TRANSPARENT),
+            new Stop(0.265, edge.deriveColor(0, 1, 1, 0.14)), new Stop(0.28, Color.TRANSPARENT));
+        var rail = new LinearGradient(0, 0, 4, 0, false, CycleMethod.NO_CYCLE,
+            new Stop(0, light), new Stop(0.46, edge), new Stop(0.7, light), new Stop(1, Color.TRANSPARENT));
+        return new BackgroundFill[]{
+            new BackgroundFill(surface, radius, insets), new BackgroundFill(halo, radius, insets),
+            new BackgroundFill(reflections, radius, insets), new BackgroundFill(rail, radius, insets)
+        };
     }
 
     private static Background scoreCard(Paint edge, Paint face)
@@ -80,12 +118,6 @@ public class DynamicColouringUtilities
     {
         return new LinearGradient(0, 0, 0, 1, true, CycleMethod.NO_CYCLE,
             new Stop(0, highlight), new Stop(1, base));
-    }
-
-    private static Color shade(Color colour, double hueOffset, double saturationScale, double brightness, double maxLuminance)
-    {
-        return limitLuminance(Color.hsb(colour.getHue() + hueOffset,
-            Math.min(1, colour.getSaturation() * saturationScale), brightness), maxLuminance);
     }
 
     private static Color limitLuminance(Color colour, double maxLuminance)
