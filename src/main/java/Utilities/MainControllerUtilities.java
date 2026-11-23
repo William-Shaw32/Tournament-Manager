@@ -50,7 +50,7 @@ public class MainControllerUtilities
         DynamicColouringUtilities.standingsBackground(Color.web("#52606b"));
     private static final Background[] PODIUM_BACKGROUNDS = {
         null,
-        createMedalBackground("#ffd66f", "#bd682d", "#30213d"),
+        createMedalBackground("#ffe173", "#bca03d", "#30213d"),
         createMedalBackground("#bceeff", "#4987b8", "#252741"),
         createMedalBackground("#ffb785", "#b5634e", "#392138")
     };

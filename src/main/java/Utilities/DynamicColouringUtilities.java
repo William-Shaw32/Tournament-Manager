@@ -76,19 +76,23 @@ public class DynamicColouringUtilities
         Color rail = playerColour.interpolate(EDGE_LIGHT, 0.36);
         Color light = limitLuminance(playerColour.deriveColor(0, 0.94, 1.26, 1), 0.28);
         Color shadow = Color.web("#211d38").interpolate(playerColour, 0.14);
-        var halo = new RadialGradient(0, 0, 0.025, 0.52, 0.95, true, CycleMethod.NO_CYCLE,
-            new Stop(0, light.deriveColor(0, 1, 1, 0.86)),
-            new Stop(0.42, light.deriveColor(0, 1, 1, 0.57)),
-            new Stop(0.81, light.deriveColor(0, 1, 1, 0.22)), new Stop(1, Color.TRANSPARENT));
-        return litFills(rail, light, shadow, halo, radius, insets);
+        return litFills(rail, light, shadow, rowGlow(light, 0.025), radius, insets);
     }
 
     static Background standingsBackground(Color edge, Color light, Color shadow, double lightOrigin)
     {
-        var halo = new RadialGradient(0, 0, lightOrigin, 0.52, 0.54, true, CycleMethod.NO_CYCLE,
-            new Stop(0, light.deriveColor(0, 1, 1, 0.60)),
-            new Stop(0.47, light.deriveColor(0, 1, 1, 0.24)), new Stop(1, Color.TRANSPARENT));
+        Color medalLight = limitLuminance(light.deriveColor(0, 1, 1.17, 1), 0.28);
+        var halo = rowGlow(medalLight, lightOrigin);
         return new Background(litFills(edge, light, shadow, halo, CornerRadii.EMPTY, Insets.EMPTY));
+    }
+
+    private static RadialGradient rowGlow(Color light, double origin)
+    {
+        // The light reaches the same point near the far edge, wherever it originates.
+        return new RadialGradient(0, 0, origin, 0.52, 0.975 - origin, true, CycleMethod.NO_CYCLE,
+            new Stop(0, light.deriveColor(0, 1, 1, 0.86)),
+            new Stop(0.42, light.deriveColor(0, 1, 1, 0.57)),
+            new Stop(0.81, light.deriveColor(0, 1, 1, 0.22)), new Stop(1, Color.TRANSPARENT));
     }
 
     private static BackgroundFill[] litFills(Color edge, Color light, Color shadow, RadialGradient halo,
