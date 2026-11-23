@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Optional;
 import java.util.Queue;
 import java.util.Map;
@@ -128,6 +129,7 @@ public class MainController
     private OpeningIntro openingIntro;
     private PlayoffIntro playoffIntro;
     private FinalIntro finalIntro;
+    private PodiumIntro podiumIntro;
     private Player playerA;
     private Player playerB;
     private Stage bracketStage;
@@ -441,7 +443,7 @@ public class MainController
     @FXML
     private void startEndTournament(ActionEvent e)
     {
-        if(editingBracket || openingIntro != null || playoffIntro != null)
+        if(editingBracket || isIntroPlaying())
             return;
         if(tournamentIsActive.get() == false)
             startTournament();
@@ -680,7 +682,7 @@ public class MainController
     @FXML
     private void endGame(ActionEvent e)
     {  
-        if(currentGame == null || editingBracket || openingIntro != null || playoffIntro != null || finalIntro != null)
+        if(currentGame == null || editingBracket || isIntroPlaying())
             return;
         if(awaitingPlayoffs())
         {
@@ -754,6 +756,7 @@ public class MainController
         {
             clearScoreboard();
             updateTournamentControls();
+            showPodiumIntro();
             return;
         }
         loadCurrentGame();
@@ -1000,6 +1003,42 @@ public class MainController
         popup.setScene(scene);
         popup.setOnHidden(event -> intro.dismiss());
         finalIntro = intro;
+        mainHBox.setDisable(true);
+        popup.show();
+        intro.play();
+    }
+
+    private boolean isIntroPlaying()
+    {
+        return openingIntro != null || playoffIntro != null || finalIntro != null || podiumIntro != null;
+    }
+
+    /** Reveals the podium once the schedule and official placements are complete. */
+    private void showPodiumIntro()
+    {
+        if(schedule.getNumGamesRemaining() != 0)
+            return;
+        var podium = players.stream()
+            .filter(player -> player.getPlacement() >= 1 && player.getPlacement() <= 3)
+            .sorted(Comparator.comparingInt(Player::getPlacement))
+            .toList();
+        if(podium.size() < 2 || podium.getFirst().getPlacement() != 1 || podium.get(1).getPlacement() != 2)
+            return;
+
+        Window owner = root.getScene().getWindow();
+        Stage popup = createIntroPopup(owner, "Podium Ceremony", 16.0 / 9, 1130, 0.87);
+        var names = podium.stream().map(Player::getName).toList();
+        PodiumIntro intro = new PodiumIntro(names, () -> {
+            podiumIntro = null;
+            popup.hide();
+            mainHBox.setDisable(false);
+            if(owner.isShowing()) startEndTournamentButton.requestFocus();
+        });
+        Scene scene = new Scene(intro, popup.getWidth(), popup.getHeight(), Color.web("#050511"));
+        scene.getStylesheets().setAll(root.getStylesheets());
+        popup.setScene(scene);
+        popup.setOnHidden(event -> intro.dismiss());
+        podiumIntro = intro;
         mainHBox.setDisable(true);
         popup.show();
         intro.play();

@@ -12,6 +12,7 @@ import javafx.scene.Node;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.CycleMethod;
 import javafx.scene.paint.LinearGradient;
+import javafx.scene.paint.RadialGradient;
 import javafx.scene.paint.Stop;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.StackPane;
@@ -56,9 +57,9 @@ public class MainControllerUtilities
         new Background(new BackgroundFill(Color.web("#52606b"), CornerRadii.EMPTY, Insets.EMPTY));
     private static final Background[] PODIUM_BACKGROUNDS = {
         null,
-        createMedalBackground("#ce9b36", "#e5b951", "#f0d17b", "#d5a43d"),
-        createMedalBackground("#829ab0", "#a5bbcc", "#c1d1dd", "#91a8bc"),
-        createMedalBackground("#b57150", "#d19269", "#e2af85", "#bf805b")
+        createMedalBackground("#ffd66f", "#bd682d", "#30213d"),
+        createMedalBackground("#bceeff", "#4987b8", "#252741"),
+        createMedalBackground("#ffb785", "#b5634e", "#392138")
     };
 
     /** Shared title and light streaks for the read-only tournament views. */
@@ -673,18 +674,27 @@ public class MainControllerUtilities
         ); 
     }
 
-    /**
-     * This function creates a playful medal background with a broad, soft diagonal shine
-     * @param colours The four tones used across the row
-     * @return A reusable gold, silver, or bronze background
-     */
-    private static Background createMedalBackground(String... colours)
+    /** A dark metallic surface with light concentrated around the trophy and the leading edge. */
+    private static Background createMedalBackground(String highlight, String reflectedLight, String shadow)
     {
-        double[] offsets = {0, 0.35, 0.65, 1};
-        Stop[] stops = new Stop[offsets.length];
-        for(int i = 0; i < offsets.length; i++)
-            stops[i] = new Stop(offsets[i], Color.web(colours[i]));
-        LinearGradient metal = new LinearGradient(0, 0, 1, 1, true, CycleMethod.NO_CYCLE, stops);
-        return new Background(new BackgroundFill(metal, CornerRadii.EMPTY, Insets.EMPTY));
+        Color metal = Color.web(highlight);
+        Color light = Color.web(reflectedLight);
+        var surface = new LinearGradient(0, 0, 1, 1, true, CycleMethod.NO_CYCLE,
+            new Stop(0, Color.web(shadow)), new Stop(0.61, Color.web("#1a1830")),
+            new Stop(1, Color.web("#141b32")));
+        var halo = new RadialGradient(0, 0, 0.13, 0.52, 0.54, true, CycleMethod.NO_CYCLE,
+            new Stop(0, light.deriveColor(0, 1, 1, 0.60)),
+            new Stop(0.47, light.deriveColor(0, 1, 1, 0.24)), new Stop(1, Color.TRANSPARENT));
+        var reflections = new LinearGradient(0, 1, 0.81, 0, true, CycleMethod.NO_CYCLE,
+            new Stop(0.10, Color.TRANSPARENT), new Stop(0.17, metal.deriveColor(0, 1, 1, 0.11)),
+            new Stop(0.21, Color.TRANSPARENT), new Stop(0.26, Color.TRANSPARENT),
+            new Stop(0.265, metal.deriveColor(0, 1, 1, 0.14)), new Stop(0.28, Color.TRANSPARENT));
+        var rail = new LinearGradient(0, 0, 4, 0, false, CycleMethod.NO_CYCLE,
+            new Stop(0, light), new Stop(0.46, metal), new Stop(0.7, light), new Stop(1, Color.TRANSPARENT));
+        return new Background(
+            new BackgroundFill(surface, CornerRadii.EMPTY, Insets.EMPTY),
+            new BackgroundFill(halo, CornerRadii.EMPTY, Insets.EMPTY),
+            new BackgroundFill(reflections, CornerRadii.EMPTY, Insets.EMPTY),
+            new BackgroundFill(rail, CornerRadii.EMPTY, Insets.EMPTY));
     }
 }

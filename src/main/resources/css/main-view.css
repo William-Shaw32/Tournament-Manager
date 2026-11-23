@@ -498,12 +498,18 @@
     /* -fx-effect: dropshadow(gaussian, black, 3, 1.0, 0, 0); */
 }
 
-/* Podium rows keep the app's bold white lettering and simple table borders */
+/* Podium lettering stays legible across the metallic reflections. */
 .table-view .table-row-cell:podium .table-cell .text
 {
-    -fx-fill: white;
-    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.5), 4, 0.3, 2, 2);
+    -fx-fill: #fbf7ff;
+    -fx-effect: dropshadow(gaussian, rgba(9,8,26,0.72), 4, 0.26, 0, 2);
     -fx-opacity: 1;
+}
+
+.table-view .table-row-cell:podium .table-cell.stats-column .text
+{
+    -fx-fill: #dfebff;
+    -fx-effect: null;
 }
 
 .table-view:stats-frozen .table-row-cell:podium .table-cell.stats-column .text
@@ -790,6 +796,10 @@
 
 .tournament-main .table-view .table-cell {
     -fx-border-color: transparent rgba(10,17,31,0.25) rgba(130,165,209,0.22) transparent;
+}
+
+.tournament-main #playersTableView .table-row-cell:podium:not(:selected) .table-cell {
+    -fx-border-color: transparent transparent rgba(154,161,215,0.28) transparent;
 }
 
 .tournament-main .table-cell .text-field {
