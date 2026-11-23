@@ -34,7 +34,7 @@ import javafx.scene.text.FontWeight;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextAlignment;
 
-/** The shared placement-game scene, drawn in a fixed 16:9 frame that scales to the window. */
+/** Hosts the placement-game scene and returns control to the scoreboard after Continue. */
 final class FinalIntro extends StackPane
 {
     enum Match
@@ -105,9 +105,11 @@ final class FinalIntro extends StackPane
     private final Match match;
     private final TitleLayer titleLayer;
     private final Image matchupLayer;
+    private final ChampionshipEntrance championshipEntrance;
     private final Runnable onFinished;
     private Clip soundtrack;
     private double elapsed;
+    private boolean started;
     private boolean finished;
     private final AnimationTimer animation = new AnimationTimer() {
         private long start;
@@ -119,12 +121,7 @@ final class FinalIntro extends StackPane
             elapsed = (now - start) / 1_000_000_000.0;
             canvas.setOpacity(0.64 + 0.36 * ease(0, 0.17, elapsed));
             drawFrame(elapsed);
-            if(elapsed >= SETTLE && !continueButton.isVisible())
-            {
-                continueButton.setVisible(true);
-                continueButton.setDefaultButton(true);
-                continueButton.requestFocus();
-            }
+            if(elapsed >= SETTLE) showContinue();
         }
     };
 
@@ -132,39 +129,72 @@ final class FinalIntro extends StackPane
     {
         this.match = match;
         this.onFinished = onFinished;
-        titleLayer = match.titleLayer();
-        String matchup = playerA + "  vs  " + playerB;
-        matchupLayer = rasterizeMatchup(playerA, playerB, match.accent);
         setId("finalIntro");
         getStyleClass().add("final-intro");
         pseudoClassStateChanged(PseudoClass.getPseudoClass("third-place"), match == Match.THIRD_PLACE);
         setMinSize(0, 0);
-        canvas.setManaged(false);
-        canvas.setMouseTransparent(true);
-        canvas.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
-        canvas.setAccessibleText(match.title() + ". " + matchup);
+        if(match == Match.CHAMPIONSHIP)
+        {
+            championshipEntrance = new ChampionshipEntrance(playerA, playerB, this::showContinue);
+            titleLayer = null;
+            matchupLayer = null;
+            getChildren().add(championshipEntrance);
+        }
+        else
+        {
+            championshipEntrance = null;
+            titleLayer = match.titleLayer();
+            matchupLayer = rasterizeMatchup(playerA, playerB, match.accent);
+            canvas.setManaged(false);
+            canvas.setMouseTransparent(true);
+            canvas.setAccessibleRole(AccessibleRole.IMAGE_VIEW);
+            canvas.setAccessibleText(match.title() + ". " + playerA + "  vs  " + playerB);
+            getChildren().add(canvas);
+        }
         continueButton.setId("continueFinalIntro");
         continueButton.getStyleClass().add("final-intro-continue");
         continueButton.setVisible(false);
+        continueButton.setDisable(true);
         continueButton.setOnAction(event -> dismiss());
         StackPane.setAlignment(continueButton, Pos.BOTTOM_RIGHT);
         StackPane.setMargin(continueButton, new Insets(16));
-        getChildren().addAll(canvas, continueButton);
+        getChildren().add(continueButton);
     }
 
     void play()
     {
+        if(started || finished) return;
+        started = true;
+        if(championshipEntrance != null)
+        {
+            championshipEntrance.play();
+            return;
+        }
         canvas.setOpacity(0.64);
         animation.start();
         Thread.startVirtualThread(this::loadSound);
+    }
+
+    private void showContinue()
+    {
+        if(finished || continueButton.isVisible()) return;
+        continueButton.setDisable(false);
+        continueButton.setVisible(true);
+        continueButton.setDefaultButton(true);
+        continueButton.requestFocus();
     }
 
     void dismiss()
     {
         if(finished) return;
         finished = true;
-        animation.stop();
-        releaseSoundtrack();
+        if(championshipEntrance != null)
+            championshipEntrance.stop();
+        else
+        {
+            animation.stop();
+            releaseSoundtrack();
+        }
         onFinished.run();
     }
 
@@ -180,6 +210,11 @@ final class FinalIntro extends StackPane
     @Override
     protected void layoutChildren()
     {
+        if(championshipEntrance != null)
+        {
+            super.layoutChildren();
+            return;
+        }
         Insets frame = getInsets();
         canvas.relocate(frame.getLeft(), frame.getTop());
         canvas.setWidth(Math.max(0, getWidth() - frame.getLeft() - frame.getRight()));

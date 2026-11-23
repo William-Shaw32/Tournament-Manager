@@ -74,7 +74,7 @@ import utilities.MainControllerUtilities;
  * It handles input, output, binding, and configuration for the UI
  * @author William Shaw
  */
-public class MainController 
+public class MainController     
 {
     private static final boolean THIRD_PLACE_INTRO_ENABLED = false;
 
@@ -850,6 +850,11 @@ public class MainController
         }
         currentGameIndex.set(0);
         currentGame = schedule.getGame(0);
+        if(bracketOnly && currentGame == schedule.getChampionshipGame() && schedule.getNumGamesRemaining() == 1)
+        {
+            beginPlayoffs();
+            return;
+        }
         // The first knockout game uses seeded slots, including when other players received byes.
         // Resolve just this matchup for the ceremony. Assign the bracket when the ceremony ends.
         Player firstPlayer = bracketOnly ? seedOrder.get(currentGame.getSlotA().getSeed() - 1) : currentGame.getPlayerA();
@@ -1278,7 +1283,7 @@ public class MainController
         endGameButton.setText(switch(pendingPlacement)
         {
             case THIRD_PLACE -> "3RD PLACE";
-            case CHAMPIONSHIP -> "FINAL";
+            case CHAMPIONSHIP -> "Start Final";
             case null -> waitingForPlayoffs ? "Start Playoffs" : "End Game";
         });
         endGameButton.pseudoClassStateChanged(PseudoClass.getPseudoClass("awaiting-playoffs"), waitingForPlayoffs);

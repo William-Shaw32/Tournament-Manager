@@ -47,6 +47,13 @@ final class OpeningAthlete
     void draw(GraphicsContext art, double x, double floor, double facing, double stridePhase,
         double walk, double salute, double bow)
     {
+        draw(art, x, floor, facing, stridePhase, walk, salute, bow, 0, 0);
+    }
+
+    /** The paddle-hand wave uses a 0–1 lift and a phase in radians. */
+    void draw(GraphicsContext art, double x, double floor, double facing, double stridePhase,
+        double walk, double salute, double bow, double wave, double wavePhase)
+    {
         art.save();
         art.translate(x, floor);
         art.scale(facing, 1);
@@ -60,11 +67,16 @@ final class OpeningAthlete
         drawLeg(art, 9, hip, 13 - stride * walk * 30, Math.max(0, -lift) * walk * 18, bow, true);
 
         art.translate(0, hip);
-        art.rotate(5 * walk + 52 * bow);
+        art.rotate(5 * walk + 52 * bow - 3 * wave);
         drawFarArm(art, stride * walk, salute, bow);
         drawTorso(art);
+        art.save();
+        art.translate(0, -82);
+        art.rotate(-7 * wave);
+        art.translate(0, 82);
         drawHelmet(art);
-        drawPaddleArm(art, stride * walk, salute, bow);
+        art.restore();
+        drawPaddleArm(art, stride * walk, salute, bow, wave, wavePhase);
         art.restore();
     }
 
@@ -115,7 +127,7 @@ final class OpeningAthlete
     {
         double elbowX = -41 - 14 * stride + 12 * salute;
         double handX = -30 - 21 * stride + 8 * salute + 24 * bow;
-        drawSleeve(art, -22, -62, elbowX, -34, handX, -12, farFabric, suit);
+        drawSleeve(art, -22, -62, elbowX, -34, handX, -12, farFabric, suit, 0);
         rounded(art, handX - 8, -19, 16, 15, 9, dark);
     }
 
@@ -195,17 +207,37 @@ final class OpeningAthlete
         art.strokeLine(-20, -84, 19, -82);
     }
 
-    private void drawPaddleArm(GraphicsContext art, double stride, double salute, double bow)
+    private void drawPaddleArm(GraphicsContext art, double stride, double salute, double bow, double wave, double phase)
     {
+        double shoulderX = 5;
+        double shoulderY = -60;
         double elbowX = 10 + 18 * stride + 35 * salute + 8 * bow;
         double elbowY = -34 - 19 * salute + 8 * bow;
         double handX = 31 + 27 * stride + 47 * salute + 6 * bow;
         double handY = -13 - 41 * salute + 5 * bow;
-        drawSleeve(art, 5, -60, elbowX, elbowY, handX, handY, fabric, trim);
+        double paddleAngle = 60 - 66 * salute + 5 * bow - 12 * stride;
+        if(wave > 0)
+        {
+            double upperLength = Math.hypot(elbowX - shoulderX, elbowY - shoulderY);
+            double forearmLength = Math.hypot(handX - elbowX, handY - elbowY);
+            double upperAngle = Math.atan2(elbowY - shoulderY, elbowX - shoulderX);
+            double forearmAngle = Math.atan2(handY - elbowY, handX - elbowX);
+            double rock = Math.sin(phase) * wave;
+
+            // Raise the elbow from the front shoulder, then rock the forearm and wrist.
+            upperAngle = mix(upperAngle, Math.toRadians(23), wave);
+            forearmAngle = mix(forearmAngle, Math.toRadians(-55 + 8 * rock), wave);
+            elbowX = shoulderX + upperLength * Math.cos(upperAngle);
+            elbowY = shoulderY + upperLength * Math.sin(upperAngle);
+            handX = elbowX + forearmLength * Math.cos(forearmAngle);
+            handY = elbowY + forearmLength * Math.sin(forearmAngle);
+            paddleAngle = mix(paddleAngle, -58 + 15 * rock, wave);
+        }
+        drawSleeve(art, shoulderX, shoulderY, elbowX, elbowY, handX, handY, fabric, trim, wave);
 
         art.save();
         art.translate(handX, handY);
-        art.rotate(60 - 66 * salute + 5 * bow - 12 * stride);
+        art.rotate(paddleAngle);
         rounded(art, -6, -4, 27, 8, 4, CHROME);
         art.beginPath();
         art.moveTo(13, -5);
@@ -227,11 +259,21 @@ final class OpeningAthlete
     }
 
     private static void drawSleeve(GraphicsContext art, double shoulderX, double shoulderY, double elbowX,
-        double elbowY, double handX, double handY, Paint cloth, Color cuff)
+        double elbowY, double handX, double handY, Paint cloth, Color cuff, double elbowDefinition)
     {
         art.beginPath();
         art.moveTo(shoulderX, shoulderY);
-        art.quadraticCurveTo(elbowX, elbowY, handX, handY);
+        if(elbowDefinition > 0)
+        {
+            double upperX = (shoulderX + elbowX) / 2;
+            double upperY = (shoulderY + elbowY) / 2;
+            double forearmX = (elbowX + handX) / 2;
+            double forearmY = (elbowY + handY) / 2;
+            art.quadraticCurveTo(upperX, upperY, mix((upperX + forearmX) / 2, elbowX, elbowDefinition),
+                mix((upperY + forearmY) / 2, elbowY, elbowDefinition));
+            art.quadraticCurveTo(forearmX, forearmY, handX, handY);
+        }
+        else art.quadraticCurveTo(elbowX, elbowY, handX, handY);
         art.setStroke(INK);
         art.setLineWidth(23);
         art.stroke();
@@ -247,6 +289,11 @@ final class OpeningAthlete
         art.rotate(Math.toDegrees(Math.atan2(dy, dx)));
         rounded(art, -4, -10, 9, 20, 4, cuff);
         art.restore();
+    }
+
+    private static double mix(double from, double to, double amount)
+    {
+        return from + (to - from) * amount;
     }
 
     private static void rounded(GraphicsContext art, double x, double y, double width, double height,

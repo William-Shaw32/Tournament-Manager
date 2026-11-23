@@ -26,6 +26,26 @@
     -opening-text: #ffe6f6;
 }
 
+.championship-entrance .championship-name {
+    -fx-background-color: rgba(9, 11, 32, 0.92);
+    -fx-background-radius: 10px;
+    -fx-border-color: -championship-name-accent;
+    -fx-border-radius: 10px;
+    -fx-padding: 6px 18px 7px;
+    -fx-font-family: "Segoe UI Black";
+    -fx-font-size: 27px;
+    -fx-text-fill: #fdf8ef;
+    -fx-text-overrun: ellipsis;
+}
+
+.championship-name-left {
+    -championship-name-accent: #9fe8f6;
+}
+
+.championship-name-right {
+    -championship-name-accent: #ffe0ac;
+}
+
 .final-intro {
     -fx-background-color: #050511;
     -fx-border-color: #66517f;

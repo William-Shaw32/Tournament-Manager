@@ -56,9 +56,14 @@ public class AddPlayerUiTest
 
     private static void onFxThread(Runnable action) throws Exception
     {
+        onFxThread(20, action);
+    }
+
+    private static void onFxThread(long timeoutSeconds, Runnable action) throws Exception
+    {
         FutureTask<Void> task = new FutureTask<>(action, null);
         Platform.runLater(task);
-        task.get(20, TimeUnit.SECONDS);
+        task.get(timeoutSeconds, TimeUnit.SECONDS);
     }
 
     private static void letAnimationRun(double seconds)
@@ -534,7 +539,7 @@ public class AddPlayerUiTest
     @Test public void integratedBracketOnlyWithByesBronzeAndFrozenStats()
         throws Exception
     {
-        onFxThread(() ->
+        onFxThread(40, () ->
         {
             Stage stage = new Stage();
             MainController controller = null;
@@ -587,7 +592,7 @@ public class AddPlayerUiTest
                         assertTrue(otherScore.isDisabled());
                         assertEquals(Integer.valueOf(0), score.getValue());
                         assertEquals(Integer.valueOf(0), otherScore.getValue());
-                        assertEquals("FINAL", endGame.getText());
+                        assertEquals("Start Final", endGame.getText());
                         assertFalse(endGame.isDisabled());
 
                         endGame.fire();
@@ -612,7 +617,13 @@ public class AddPlayerUiTest
                         root.layout();
                         letAnimationRun(5.1);
                         assertTrue(intro.isShowing());
+                        assertFalse(continueButton.isVisible());
+                        assertTrue(continueButton.isDisabled());
+                        assertTrue(score.isDisabled());
+                        for(int step = 0; step < 40 && !continueButton.isVisible(); step++)
+                            letAnimationRun(0.5);
                         assertTrue(continueButton.isVisible());
+                        assertFalse(continueButton.isDisabled());
                         assertTrue(score.isDisabled());
                         continueButton.fire();
                         root.applyCss();
@@ -688,6 +699,47 @@ public class AddPlayerUiTest
                 }
                 stage.close();
             }
+        });
+    }
+
+    @Test public void singleGameBracketShowsPlayoffIntroThenStartFinal() throws Exception
+    {
+        onFxThread(() ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                for(int i = 0; i < 4; i++) button(controller, "addPlayerButton").fire();
+                spinner(controller, "gamesEachSpinner").getValueFactory().setValue(0);
+                spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(2);
+                button(controller, "generateScheduleButton").fire();
+                Schedule schedule = field(controller, "schedule");
+                Game championship = schedule.getChampionshipGame();
+                assertNotNull(championship);
+                assertEquals(1, schedule.getNumGamesRemaining());
+
+                answerNextDialog(ButtonBar.ButtonData.NO); // Preserve seed order.
+                button(controller, "startEndTournamentButton").fire();
+                assertNull(showingIntro(stage, "openingIntro"));
+                assertNull(showingIntro(stage, "finalIntro"));
+                skipAndContinuePlayoffIntro(stage, controller);
+                assertNull(showingIntro(stage, "finalIntro"));
+                assertSame(championship, field(controller, "currentGame"));
+
+                Button startFinal = button(controller, "endGameButton");
+                assertEquals("Start Final", startFinal.getText());
+                assertFalse(startFinal.isDisabled());
+                assertTrue(spinner(controller, "player1Spinner").isDisabled());
+                startFinal.fire();
+                Stage finalIntro = showingIntro(stage, "finalIntro");
+                assertNotNull(finalIntro);
+                assertEquals("Final", finalIntro.getTitle());
+                assertFalse(championship.getPlayed());
+                assertEquals(1, schedule.getNumGamesRemaining());
+                assertTrue(startFinal.isDisabled());
+            }
+            finally { stage.close(); }
         });
     }
 
@@ -1213,7 +1265,7 @@ public class AddPlayerUiTest
                 assertTrue(button(controller, "addPlayerButton").isDisabled());
                 assertTrue(button(controller, "removePlayerButton").isDisabled());
                 assertTrue(button(controller, "generateScheduleButton").isDisabled());
-                assertEquals("FINAL", button(controller, "endGameButton").getText());
+                assertEquals("Start Final", button(controller, "endGameButton").getText());
                 assertFalse(button(controller, "endGameButton").isDisabled());
                 assertTrue(spinner(controller, "player1Spinner").isDisabled());
                 assertTrue(spinner(controller, "player2Spinner").isDisabled());
