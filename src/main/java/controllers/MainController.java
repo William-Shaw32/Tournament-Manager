@@ -124,6 +124,7 @@ public class MainController
     private Schedule schedule = new Schedule();
     private Player selectedPlayer; 
     private PlayerRowAnimation playerRowAnimation;
+    private ScheduleReveal scheduleReveal;
     private Queue<Color> cachedColours = new ArrayDeque<>();
     private Game currentGame;
     private final Set<Game> startedPlacementGames = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -234,10 +235,9 @@ public class MainController
         );
         // Configures the dynamic behaviour of the schedule list view
         MainControllerUtilities.configureScheduleListView(scheduleListView, root, editScheduleToggle);
-        rightVBox.heightProperty().addListener((obs, o, n) -> 
-            MainControllerUtilities.resizeSchedule(scheduleListView, rightVBox, rightTopVBox, roundsPagination, paginationVSpacer));
-        rightTopVBox.heightProperty().addListener((obs, o, n) -> 
-            MainControllerUtilities.resizeSchedule(scheduleListView, rightVBox, rightTopVBox, roundsPagination, paginationVSpacer));
+        scheduleReveal = new ScheduleReveal(scheduleListView, this::updateScheduleActions);
+        rightVBox.heightProperty().addListener((obs, o, n) -> resizeSchedule());
+        rightTopVBox.heightProperty().addListener((obs, o, n) -> resizeSchedule());
         // Makes the schedule list view draggable
         DragDropUtilities.configureDragDrop(scheduleListView, MainControllerUtilities::createScheduleMatchup,
         game -> MainControllerUtilities.getPlacementGameAccent(game.isThirdPlace() ? 3 : game == schedule.getChampionshipGame() ? 1 : 0),
@@ -381,6 +381,8 @@ public class MainController
             editBracket();
             return;
         }
+        if(scheduleReveal.isPlaying() && !scheduleReveal.isClearing()) return;
+        scheduleReveal.stop();
         if(players.size() < 2)
             return;
         int numGamesEach = gamesEachSpinner.getValue();
@@ -397,6 +399,7 @@ public class MainController
         currentGameIndex.set(0);
         refreshSchedule();
         roundsPagination.setCurrentPageIndex(0);
+        if(rightCenterVBox.isVisible()) scheduleReveal.play();
         ButtonSounds.playScheduleGenerated(generateScheduleButton);
     }  
 
@@ -409,6 +412,7 @@ public class MainController
     {
         if(hideScheduleToggle.isSelected())
         {
+            scheduleReveal.stop();
             rightCenterVBox.setVisible(false);
             roundsStackPane.setVisible(false);
         }
@@ -561,6 +565,7 @@ public class MainController
         playersTableView.getSelectionModel().select(newcomer);
         playerRowAnimation.added(newcomer);
         ButtonSounds.playPlayerAdded(addPlayerButton);
+        revealRebuiltSchedule();
     }
 
     /**
@@ -657,6 +662,7 @@ public class MainController
         refreshSchedule();
         if(currentGame != null) loadCurrentGame();
         ButtonSounds.playPlayerRemoved(removePlayerButton);
+        revealRebuiltSchedule();
     }
 
     /**
@@ -726,6 +732,7 @@ public class MainController
             return;
         }
 
+        scheduleReveal.stop();
         // Decrements the counter
         numGamesRemaining--;
         numGamesRemainingLabel.setText(Integer.toString(numGamesRemaining));
@@ -783,14 +790,20 @@ public class MainController
     {
         if(schedule.isEmpty())
             return;
+        scheduleReveal.stop();
         int roundIndex = roundsPagination.getCurrentPageIndex();
         if(roundIndex >= schedule.getNumRounds())
             return;
         roundTitleLabel.setText(schedule.getRoundName(roundIndex));
         displayedRoundStart.set(schedule.getRoundStartIndex(roundIndex));
         scheduleListView.getItems().setAll(schedule.getGamesInRound(roundIndex));
-        MainControllerUtilities.resizeSchedule(
-            scheduleListView, rightVBox, rightTopVBox, roundsPagination, paginationVSpacer);
+        resizeSchedule();
+    }
+
+    private void resizeSchedule()
+    {
+        scheduleReveal.resizeTo(MainControllerUtilities.getPreferredScheduleHeight(
+            scheduleListView, rightVBox, rightTopVBox, roundsPagination, paginationVSpacer));
     }
 
      /**
@@ -800,7 +813,7 @@ public class MainController
      */
     private void reorderGame(int oldIndex, int newIndex)
     {
-        if(editingBracket || openingIntro != null || playoffIntro != null)
+        if(schedule.isEmpty() || editingBracket || openingIntro != null || playoffIntro != null)
             return;
         schedule.changeGameIndex(oldIndex, newIndex);
         displayRound();
@@ -844,6 +857,7 @@ public class MainController
         }
         startedPlacementGames.clear();
         playerRowAnimation.clear();
+        scheduleReveal.stop();
         tournamentIsActive.set(true);
         standingsBaseline.clear();
         for(Player player : players) standingsBaseline.put(player, player.statistics());
@@ -917,13 +931,10 @@ public class MainController
         editingBracket = false;
         clearScoreboard();
         startEndTournamentButton.setText("Start Tournament");
-        currentGameIndex.set(0);
-        schedule = new Schedule();
-        currentGame = null;
         updatingPlayers = true;
         playersAdvancingSpinner.getValueFactory().setValue(0);
         updatingPlayers = false;
-        refreshSchedule();
+        clearSchedule();
     }
 
     /**
@@ -1187,6 +1198,7 @@ public class MainController
     {
         if(tournamentIsActive.get())
             return;
+        if(!schedule.isEmpty() && rightCenterVBox.isVisible()) scheduleReveal.playClear();
         schedule = new Schedule();
         currentGame = null;
         currentGameIndex.set(0);
@@ -1229,6 +1241,7 @@ public class MainController
     {
         if(schedule.playoffsStarted())
             return;
+        scheduleReveal.stop();
         if(!editingBracket)
         {
             editingBracket = true;
@@ -1237,15 +1250,21 @@ public class MainController
             return;
         }
         boolean regenerated = lengthRegenerationPending;
+        int advancing = playersAdvancingSpinner.getValue();
+        boolean thirdPlace = advancing >= 4 && thirdPlaceGameCheckBox.isSelected();
+        boolean bracketChanged = advancing != schedule.getPlayoffPlayerCount()
+            || thirdPlace != (schedule.getThirdPlaceGame() != null);
         Schedule confirmed = regenerated
             ? ScheduleRebuilder.rebuild(players, schedule, gamesEachSpinner.getValue()) : schedule;
-        confirmed.setPlayoffs(playersAdvancingSpinner.getValue(), thirdPlaceGameCheckBox.isSelected());
+        int nextGameIndex = regenerated ? confirmed.nextUnplayedIndex(0) : currentGameIndex.get();
+        if(regenerated || bracketChanged) showRoundRobinBeforeEdit(confirmed, nextGameIndex);
+        confirmed.setPlayoffs(advancing, thirdPlace);
         schedule = confirmed;
         editingBracket = false;
         lengthRegenerationPending = false;
         if(regenerated)
         {
-            currentGameIndex.set(schedule.nextUnplayedIndex(0));
+            currentGameIndex.set(nextGameIndex);
             currentGame = schedule.getGame(currentGameIndex.get());
             clearScoreboard();
         }
@@ -1263,7 +1282,33 @@ public class MainController
         }
         updateTournamentControls();
         if(regenerated)
+        {
             ButtonSounds.playScheduleGenerated(generateScheduleButton);
+            revealRebuiltSchedule();
+        }
+    }
+
+    private void showRoundRobinBeforeEdit(Schedule confirmed, int upcomingIndex)
+    {
+        int lastExistingRound = schedule.getRoundRobinRounds().size() - 1;
+        Game upcoming = confirmed.getGame(upcomingIndex);
+        int round = upcoming != null && !upcoming.isPlayoff()
+            ? confirmed.getRoundIndex(upcomingIndex) : confirmed.getRoundRobinRounds().size() - 1;
+        // Leave the playoff page before replacing its contents or changing the page count.
+        // If a rebuild adds a new round robin, loadCurrentGame will select it after refresh.
+        if(lastExistingRound >= 0 && round >= 0)
+            roundsPagination.setCurrentPageIndex(Math.min(round, lastExistingRound));
+    }
+
+    /** Reveals the pending part of the round that will resume after a rebuild. */
+    private void revealRebuiltSchedule()
+    {
+        if(currentGame == null || currentGame.isPlayoff() || schedule.playoffsStarted()
+            || !rightCenterVBox.isVisible()) return;
+        int gameIndex = currentGameIndex.get();
+        int round = schedule.getRoundIndex(gameIndex);
+        roundsPagination.setCurrentPageIndex(round);
+        scheduleReveal.playRemaining(gameIndex - schedule.getRoundStartIndex(round));
     }
 
     /**
@@ -1311,14 +1356,21 @@ public class MainController
         refreshBracketView();
         dragDropEnabled.set(!editScheduleToggle.isDisabled() && editScheduleToggle.isSelected());
         playersTableView.setEditable(!editingBracket && !showingCeremony);
-        if(active)
+        updateScheduleActions();
+    }
+
+    private void updateScheduleActions()
+    {
+        boolean revealing = scheduleReveal.isPlaying();
+        roundsPagination.setDisable(schedule.isEmpty() || revealing);
+        if(tournamentIsActive.get())
         {
             generateScheduleButton.setText(editingBracket ? "Confirm Edit" : "Edit");
             generateScheduleButton.setDisable(schedule.playoffsStarted());
             return;
         }
         generateScheduleButton.setText(schedule.isEmpty() ? "Generate" : "Regenerate");
-        generateScheduleButton.setDisable(players.size() < 2 ||
+        generateScheduleButton.setDisable((revealing && !scheduleReveal.isClearing()) || players.size() < 2 ||
             (gamesEachSpinner.getValue() == 0 && playersAdvancingSpinner.getValue() == 0));
     }
 
@@ -1330,7 +1382,6 @@ public class MainController
         int page = roundsPagination.getCurrentPageIndex();
         numGamesRemaining = schedule.getNumGamesRemaining();
         numGamesRemainingLabel.setText(Integer.toString(numGamesRemaining));
-        roundsPagination.setDisable(schedule.isEmpty());
         roundsPagination.setPageCount(Math.max(1, schedule.getNumRounds()));
         roundsPagination.setCurrentPageIndex(Math.min(page, Math.max(0, schedule.getNumRounds() - 1)));
         if(!tournamentIsActive.get())
@@ -1339,8 +1390,12 @@ public class MainController
         if(schedule.isEmpty())
         {
             roundTitleLabel.setText("");
-            scheduleListView.getItems().clear();
-            scheduleListView.setPrefHeight(scheduleListView.getMinHeight());
+            // The model is empty. Keep the outgoing rows laid out until their sweep has finished.
+            if(!scheduleReveal.isClearing())
+            {
+                scheduleListView.getItems().clear();
+                resizeSchedule();
+            }
             return;
         }
         displayRound();

@@ -1,9 +1,4 @@
 /* This is the css file for the main-view fxml file */
-@font-face {
-    font-family: "Barlow Semi Condensed";
-    src: url("../fonts/BarlowSemiCondensed-SemiBold.ttf");
-}
-
 .opening-intro {
     -fx-background-color: #08091d;
     -fx-border-color: #665184;
@@ -890,7 +885,7 @@
 
 .tournament-main #scheduleListView .schedule-matchup .label,
 .tournament-main #scheduleListView .list-cell .text {
-    -fx-font-family: "Barlow Semi Condensed SemiBold";
+    -fx-font-family: "Segoe UI Black";
     -fx-font-size: 16px;
 }
 
@@ -943,4 +938,10 @@
 .tournament-main .list-view .scroll-bar .thumb {
     -fx-background-color: #425f83;
     -fx-background-radius: 6px;
+}
+
+/* Keep VirtualFlow's layout stable while its scrollbar is visually hidden. */
+.tournament-main #scheduleListView:hide-scrollbars .scroll-bar,
+.tournament-main #scheduleListView:hide-scrollbars .corner {
+    -fx-opacity: 0;
 }

@@ -68,6 +68,7 @@
     -fx-font-size: 17px;
 }
 
+.history-root .table-cell.history-player,
 .history-root .table-cell.status-played,
 .history-root .table-cell.status-discounted,
 .history-root .table-cell.status-upcoming {

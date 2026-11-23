@@ -58,10 +58,11 @@ public final class GameHistoryView extends VBox
             }
         });
         TableColumn<Game, String> a = column("Player A", 230, game -> playerName(game, true));
-        a.getStyleClass().add("history-player-a");
+        a.getStyleClass().addAll("history-player", "history-player-a");
         TableColumn<Game, String> score = column("Score", 110, GameHistoryView::score);
         score.getStyleClass().add("history-score");
         TableColumn<Game, String> b = column("Player B", 230, game -> playerName(game, false));
+        b.getStyleClass().add("history-player");
         TableColumn<Game, String> status = column("Status", 160, GameHistoryView::status);
         status.setCellFactory(ignored -> new TableCell<>()
         {

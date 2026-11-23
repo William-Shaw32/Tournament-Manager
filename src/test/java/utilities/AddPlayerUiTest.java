@@ -15,18 +15,23 @@ import data_classes.Schedule;
 import data_classes.ScheduleFeasibility;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
+import javafx.collections.ListChangeListener;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ButtonBar;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListView;
+import javafx.scene.control.Pagination;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.TableView;
 import javafx.scene.control.ListCell;
+import javafx.scene.control.skin.VirtualFlow;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import javafx.stage.Modality;
@@ -356,6 +361,142 @@ public class AddPlayerUiTest
                 assertEquals("Edit", button(controller, "generateScheduleButton").getText());
                 assertFalse(spinner(controller, "player1Spinner").isDisabled());
                 assertEquals(1, result.getWinner().getWins());
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    @Test public void livePlayoffEditsReturnToTheCurrentOrLastRoundRobin() throws Exception
+    {
+        onFxThread(() ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                for(int i = 0; i < 4; i++) button(controller, "addPlayerButton").fire();
+                spinner(controller, "gamesEachSpinner").getValueFactory().setValue(6);
+                Spinner<Integer> advancing = spinner(controller, "playersAdvancingSpinner");
+                advancing.getValueFactory().setValue(4);
+                Button edit = button(controller, "generateScheduleButton");
+                edit.fire();
+                startTournament(stage, controller);
+                Spinner<Integer> score = spinner(controller, "player1Spinner");
+                for(int i = 0; i < 7; i++)
+                {
+                    score.getValueFactory().setValue(11);
+                    button(controller, "endGameButton").fire();
+                }
+
+                Pagination pages = field(controller, "roundsPagination");
+                ListView<Game> list = field(controller, "scheduleListView");
+                Schedule schedule = field(controller, "schedule");
+                Game current = field(controller, "currentGame");
+                score.getValueFactory().setValue(3);
+                pages.setCurrentPageIndex(pages.getPageCount() - 1);
+                assertTrue(list.getItems().getFirst().isPlayoff());
+
+                edit.fire();
+                advancing.getValueFactory().setValue(2);
+                ArrayList<Game> displayedOnConfirm = new ArrayList<>();
+                ListChangeListener<Game> trackDisplayedRound = change -> displayedOnConfirm.addAll(list.getItems());
+                list.getItems().addListener(trackDisplayedRound);
+                try { edit.fire(); }
+                finally { list.getItems().removeListener(trackDisplayedRound); }
+                assertFalse(displayedOnConfirm.stream().anyMatch(Game::isPlayoff));
+                assertEquals(1, pages.getCurrentPageIndex());
+                assertEquals(schedule.getGamesInRound(1), list.getItems());
+                assertEquals(2, schedule.getPlayoffPlayerCount());
+                assertSame(current, field(controller, "currentGame"));
+                assertEquals(Integer.valueOf(3), score.getValue());
+                assertFalse(pages.isDisabled());
+
+                finishPreliminaryGames(controller);
+                pages.setCurrentPageIndex(pages.getPageCount() - 1);
+                edit.fire();
+                advancing.getValueFactory().setValue(4);
+                CheckBox thirdPlace = field(controller, "thirdPlaceGameCheckBox");
+                thirdPlace.setSelected(true);
+                edit.fire();
+                assertEquals(1, pages.getCurrentPageIndex());
+                assertNotNull(schedule.getThirdPlaceGame());
+                assertEquals("Start Playoffs", button(controller, "endGameButton").getText());
+
+                pages.setCurrentPageIndex(pages.getPageCount() - 1);
+                assertTrue(list.getItems().contains(schedule.getThirdPlaceGame()));
+                Game finalGame = schedule.getChampionshipGame();
+                edit.fire();
+                thirdPlace.setSelected(false);
+                edit.fire();
+                assertEquals(1, pages.getCurrentPageIndex());
+                assertEquals(schedule.getGamesInRound(1), list.getItems());
+                assertTrue(list.getItems().stream().allMatch(Game::getPlayed));
+                assertFalse(pages.isDisabled());
+                pages.setCurrentPageIndex(pages.getPageCount() - 1);
+                assertEquals(1, list.getItems().size());
+                assertSame(finalGame, list.getItems().getFirst());
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    @Test public void liveRebuildRevealsOnlyUnfinishedGamesInTheCurrentRound() throws Exception
+    {
+        onFxThread(() ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                stage.setHeight(720);
+                for(int i = 0; i < 6; i++) button(controller, "addPlayerButton").fire();
+                spinner(controller, "gamesEachSpinner").getValueFactory().setValue(15);
+                button(controller, "generateScheduleButton").fire();
+                startTournament(stage, controller);
+                for(int game = 0; game < 28; game++)
+                {
+                    spinner(controller, "player1Spinner").getValueFactory().setValue(11);
+                    button(controller, "endGameButton").fire();
+                }
+                Schedule previous = field(controller, "schedule");
+                Game lastResult = previous.getGame(27);
+                Pagination pages = field(controller, "roundsPagination");
+                pages.setCurrentPageIndex(2);
+
+                adjustGamesEach(controller, "same");
+                Schedule rebuilt = field(controller, "schedule");
+                assertNotSame(previous, rebuilt);
+                assertSame(lastResult, rebuilt.getGame(27));
+                assertSame(rebuilt.getGame(28), field(controller, "currentGame"));
+                assertEquals(1, pages.getCurrentPageIndex());
+                assertTrue(pages.isDisabled());
+
+                ListView<Game> list = field(controller, "scheduleListView");
+                FutureTask<Void> verifyVisibleRows = new FutureTask<>(() ->
+                {
+                    var flow = (VirtualFlow<?>)list.lookup(".virtual-flow");
+                    var completed = (ListCell<?>)flow.getVisibleCell(12);
+                    var firstPending = (ListCell<?>)flow.getVisibleCell(13);
+                    var lastPending = (ListCell<?>)flow.getVisibleCell(14);
+                    assertNotNull(completed);
+                    assertNotNull(firstPending);
+                    assertNotNull(lastPending);
+                    assertSame(lastResult, completed.getItem());
+                    assertEquals(0.40, completed.getOpacity(), 0.0);
+                    assertEquals(1.0, completed.getGraphic().getOpacity(), 0.0);
+                    assertEquals(0.0, firstPending.getGraphic().getOpacity(), 0.0);
+                    assertEquals(0.0, lastPending.getGraphic().getOpacity(), 0.0);
+                    return null;
+                });
+                stage.getScene().addPostLayoutPulseListener(verifyVisibleRows);
+                try
+                {
+                    letAnimationRun(0.1);
+                    assertTrue("The rebuilt round was laid out", verifyVisibleRows.isDone());
+                    verifyVisibleRows.get();
+                }
+                catch(Exception exception) { throw new AssertionError(exception); }
+                finally { stage.getScene().removePostLayoutPulseListener(verifyVisibleRows); }
             }
             finally { stage.close(); }
         });

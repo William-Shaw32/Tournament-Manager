@@ -384,17 +384,17 @@ public class MainControllerUtilities
     }
 
     /**
-     * This function is a wrapper function to resize the schedule list view when a new shedule is made or the window size is changed
+     * Computes the schedule height for the current round and window, with a six-game minimum.
      * @param scheduleListView The schedule list view
      * @param rightVBox The right vertical box
      * @param rightTopVBox The top vertical box in the right vertical box
      * @param roundsPagination The rounds pagination
      * @param paginationVSpacer The spacer between the list view and the rounds pagination
+     * @return The preferred height of the schedule list
      */
-    public static void resizeSchedule(ListView<Game> scheduleListView, VBox rightVBox, VBox rightTopVBox, Pagination roundsPagination, Region paginationVSpacer)
+    public static double getPreferredScheduleHeight(ListView<Game> scheduleListView, VBox rightVBox, VBox rightTopVBox,
+        Pagination roundsPagination, Region paginationVSpacer)
     {
-        if(scheduleListView.getItems().isEmpty())
-            return;
         double availableHeight =
         rightVBox.getHeight()
         - rightTopVBox.getHeight()
@@ -402,25 +402,9 @@ public class MainControllerUtilities
         - roundsPagination.getHeight()
         - rightVBox.getSpacing() * 2
         - 4;
-        resizeListViewToContent(scheduleListView, availableHeight);
+        double contentHeight = scheduleListView.getFixedCellSize() * scheduleListView.getItems().size() + 4;
+        return Math.max(scheduleListView.getMinHeight(), Math.min(contentHeight, availableHeight));
     }
-
-    /**
-     * This function sets the height of the schedule list view based on the content in the schedule list view
-     * It keeps short rounds at least as tall as the default empty schedule
-     * @param scheduleListView The schedule list view
-     * @param availableHeight The available height to expand into
-     */
-    public static void resizeListViewToContent(ListView<Game> scheduleListView, double availableHeight) 
-    {
-        int itemCount = scheduleListView.getItems().size();
-        double buffer = 4;
-        double contentHeight = scheduleListView.getFixedCellSize() * itemCount + buffer;
-        // Keeps short rounds at the configured minimum resting size
-        double defaultHeight = scheduleListView.getMinHeight();
-        double cappedHeight = Math.max(defaultHeight, Math.min(contentHeight, availableHeight));
-        scheduleListView.setPrefHeight(cappedHeight);
-    } 
 
     /**
      * This function is a wrapper function to resize the players table when a new shedule is made or the window size is changed
