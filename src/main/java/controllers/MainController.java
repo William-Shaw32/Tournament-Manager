@@ -6,6 +6,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.Optional;
 import java.util.Queue;
 import java.util.Map;
@@ -75,8 +76,11 @@ import utilities.ScheduleDrag;
  * It handles input, output, binding, and configuration for the UI
  * @author William Shaw
  */
-public class MainController     
+public class MainController
 {
+    // A brief look at the finished trophy before a cutscene takes over.
+    private static final double AWARD_LANDING_MILLIS = 160;
+
     // UI objects
     @FXML private StackPane root;
     @FXML private HBox mainHBox;
@@ -126,6 +130,7 @@ public class MainController
     private ScheduleReveal scheduleReveal;
     private ScheduleDrag scheduleDrag;
     private ScoreboardTransition scoreboardTransition;
+    private StandingAward standingAward;
     private Queue<Color> cachedColours = new ArrayDeque<>();
     private Game currentGame;
     private final Set<Game> startedPlacementGames = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -247,11 +252,12 @@ public class MainController
         currentGameIndex, displayedRoundStart,
         () -> scheduleReveal.slideTo(MainControllerUtilities.getPreferredScheduleHeight(
             scheduleListView, rightVBox, rightTopVBox, roundsPagination, paginationVSpacer)));
-        MainControllerUtilities.configurePlayersTable(playersTableView, removePlayerButton);
+        MainControllerUtilities.configurePlayersTable(playersTableView, removePlayerButton, player -> standingAward.isHeld(player));
         playerRowAnimation = new PlayerRowAnimation(root, playersTableView);
         scoreboardTransition = new ScoreboardTransition(root, player1ScoreLabel, player1Spinner,
             player2ScoreLabel, player2Spinner, endGameButton);
-        MainControllerUtilities.configureNameColumn(nameColumn);
+        standingAward = new StandingAward(root, playersTableView, nameColumn);
+        MainControllerUtilities.configureNameColumn(nameColumn, player -> standingAward.isHeld(player));
         // Configures the dynamic behaviour of the players table view
         rightVBox.heightProperty().addListener((obs, o, n) ->
             MainControllerUtilities.resizePlayersTable(playersTableView, rightVBox, rightTopVBox));
@@ -459,6 +465,7 @@ public class MainController
         scoreboardTransition.finish();
         if(editingBracket || isIntroPlaying())
             return;
+        standingAward.finish();
         if(tournamentIsActive.get() == false)
             startTournament();
         else if(tournamentIsActive.get() == true)
@@ -742,6 +749,13 @@ public class MainController
         scheduleReveal.stop();
         var finishedGame = scoreboardTransition.capture(playerA.getColour(), playerB.getColour(),
             player1Score > player2Score);
+        Map<Player, Integer> earlierPlacements = new IdentityHashMap<>();
+        Map<Player, Boolean> earlierEliminated = new IdentityHashMap<>();
+        for(Player player : players)
+        {
+            earlierPlacements.put(player, player.getPlacement());
+            earlierEliminated.put(player, player.isEliminated());
+        }
         // Decrements the counter
         numGamesRemaining--;
         numGamesRemainingLabel.setText(Integer.toString(numGamesRemaining));
@@ -765,6 +779,8 @@ public class MainController
             playersTableView.refresh();
         }
         updatePlacements();
+        // The frozen playoff table is not in finishing order, so those changes happen together.
+        standingAward.hold(standingChanges(earlierPlacements, earlierEliminated, !currentGame.isPlayoff()));
         scheduleListView.refresh();
 
         int completedRound = currentGame.isPlayoff() ? schedule.getRoundIndex(currentGameIndex.get()) : -1;
@@ -773,14 +789,22 @@ public class MainController
         if(completedRound >= 0 && currentGame != null && currentGame.isPlayoff()
             && completedRound != schedule.getRoundIndex(currentGameIndex.get()))
         {
-            scoreboardTransition.play(finishedGame, null, null, () -> showPlayoffIntro(completedRound));
+            double cutsceneAt = playAwardsBeforeCutscene();
+            scoreboardTransition.play(finishedGame, null, null, () -> {
+                standingAward.finish();
+                showPlayoffIntro(completedRound);
+            }, cutsceneAt);
             return;
         }
         if(currentGame == null)
         {
             clearScoreboard();
             updateTournamentControls();
-            scoreboardTransition.play(finishedGame, null, null, this::showPodiumIntro);
+            double cutsceneAt = playAwardsBeforeCutscene();
+            scoreboardTransition.play(finishedGame, null, null, () -> {
+                standingAward.finish();
+                showPodiumIntro();
+            }, cutsceneAt);
             return;
         }
         loadCurrentGame();
@@ -788,6 +812,7 @@ public class MainController
         boolean gameLoaded = scoreboardHasGame();
         scoreboardTransition.play(finishedGame, gameLoaded ? playerA.getColour() : null,
             gameLoaded ? playerB.getColour() : null, null);
+        standingAward.reveal(ScoreboardTransition.FLARE_MILLIS);
     }
 
 
@@ -1070,6 +1095,38 @@ public class MainController
         intro.play();
     }
 
+    /**
+     * Starts any new awards alongside the scoreboard unload
+     * @return The time a following cutscene should wait for, or 0 when there is no award
+     */
+    private double playAwardsBeforeCutscene()
+    {
+        if(!standingAward.isPlaying()) return 0;
+        standingAward.reveal(ScoreboardTransition.FLARE_MILLIS);
+        return ScoreboardTransition.FLARE_MILLIS + standingAward.durationMillis() + AWARD_LANDING_MILLIS;
+    }
+
+    /**
+     * Finds the rows whose standing just changed
+     * @param inSequence True to start each row after the one below it, climbing the table
+     * @return Each changed player and when their row should start
+     */
+    private Map<Player, Double> standingChanges(Map<Player, Integer> earlierPlacements,
+        Map<Player, Boolean> earlierEliminated, boolean inSequence)
+    {
+        Map<Player, Double> changes = new LinkedHashMap<>();
+        int step = 0;
+        for(int i = players.size() - 1; i >= 0; i--)
+        {
+            Player player = players.get(i);
+            boolean awarded = player.getPlacement() > 0 && player.getPlacement() != earlierPlacements.get(player);
+            boolean eliminated = player.getPlacement() == 0 && player.isEliminated() && !earlierEliminated.get(player);
+            if(awarded || eliminated)
+                changes.put(player, inSequence ? step++ * StandingAward.SEQUENCE_STEP_MILLIS : 0.0);
+        }
+        return changes;
+    }
+
     /** Plays the load animation for a game that was placed on the scoreboard behind a cutscene. */
     private void revealLoadedGame()
     {
@@ -1166,7 +1223,15 @@ public class MainController
 
     private void beginPlayoffs()
     {
+        standingAward.finish();
         ArrayList<Player> qualifiers = new ArrayList<>(gamesEachSpinner.getValue() == 0 ? seedOrder : players);
+        Map<Player, Integer> earlierPlacements = new IdentityHashMap<>();
+        Map<Player, Boolean> earlierEliminated = new IdentityHashMap<>();
+        for(Player player : qualifiers)
+        {
+            earlierPlacements.put(player, player.getPlacement());
+            earlierEliminated.put(player, player.isEliminated());
+        }
         schedule.startPlayoffs(qualifiers);
         for(int i = 0; i < qualifiers.size(); i++)
             qualifiers.get(i).setEliminated(i >= schedule.getPlayoffPlayerCount());
@@ -1175,7 +1240,20 @@ public class MainController
         playersTableView.getItems().setAll(players);
         playersTableView.refresh();
         playersAdvancingSpinner.setDisable(true);
-        showPlayoffIntro(-1);
+        Map<Player, Double> eliminated = standingChanges(earlierPlacements, earlierEliminated, true);
+        if(eliminated.isEmpty())
+        {
+            showPlayoffIntro(-1);
+            return;
+        }
+        // Non-qualifiers drain from the bottom of the table before the playoffs open.
+        standingAward.hold(eliminated);
+        double cutsceneAt = standingAward.durationMillis() + AWARD_LANDING_MILLIS;
+        standingAward.reveal(0);
+        scoreboardTransition.waitThen(cutsceneAt, () -> {
+            standingAward.finish();
+            showPlayoffIntro(-1);
+        });
     }
 
     /** Shows the completed round, or the opening seeds when no round has been played. */
@@ -1479,6 +1557,7 @@ public class MainController
      */
     private void updatePlacements()
     {
+        standingAward.finish();
         for(Player player : players)
             player.setPlacement(0);
         if(schedule.hasPlayoffs())

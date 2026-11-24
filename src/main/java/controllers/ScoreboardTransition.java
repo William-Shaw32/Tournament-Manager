@@ -35,7 +35,7 @@ import utilities.DynamicColouringUtilities;
  */
 final class ScoreboardTransition
 {
-    private static final double FLARE_MILLIS = 380;
+    static final double FLARE_MILLIS = 380;
     private static final double FLARE_MARGIN = 52;
     private static final int FLARE_SPARKS = 22;
     private static final Color SPARK_CYAN = Color.web("#61edff");
@@ -74,6 +74,8 @@ final class ScoreboardTransition
     private boolean playing;
     private boolean loadsGame;
     private boolean loadOnly;
+    private boolean waitOnly;
+    private double holdUntil;
     private long startedAt;
     private Runnable handoff;
 
@@ -96,7 +98,10 @@ final class ScoreboardTransition
 
     boolean isPlaying() { return playing; }
 
-    private boolean isUnloading() { return playing && !loadOnly && elapsed() < unloadedAt(); }
+    private boolean isUnloading()
+    {
+        return playing && !loadOnly && elapsed() < (loadsGame ? unloadedAt() : endsAt());
+    }
 
     private double elapsed() { return (System.nanoTime() - startedAt) / 1_000_000.0; }
 
@@ -104,7 +109,8 @@ final class ScoreboardTransition
 
     private double endsAt()
     {
-        return loadsGame ? unloadedAt() + BETWEEN_GAMES_MILLIS + LOAD_MILLIS : unloadedAt();
+        if(waitOnly) return holdUntil;
+        return loadsGame ? unloadedAt() + BETWEEN_GAMES_MILLIS + LOAD_MILLIS : Math.max(unloadedAt(), holdUntil);
     }
 
     /** Copies a game that is leaving the scoreboard because it was reordered, with no winner to celebrate. */
@@ -136,6 +142,16 @@ final class ScoreboardTransition
      */
     void play(FinishedGame finished, Color nextFirst, Color nextSecond, Runnable afterUnload)
     {
+        play(finished, nextFirst, nextSecond, afterUnload, 0);
+    }
+
+    /**
+     * Plays the change between games, keeping the empty scoreboard up until another animation is done
+     * @param holdUntilMillis The earliest time after the start that a waiting cutscene may open
+     */
+    void play(FinishedGame finished, Color nextFirst, Color nextSecond, Runnable afterUnload, double holdUntilMillis)
+    {
+        holdUntil = holdUntilMillis;
         if(finished == null)
         {
             if(afterUnload != null) afterUnload.run();
@@ -166,6 +182,7 @@ final class ScoreboardTransition
         Scene scene = root.getScene();
         if(scene == null || scene.getWindow() == null || !scene.getWindow().isShowing()) return;
         loadOnly = true;
+        holdUntil = 0;
         loadsGame = true;
         first.prepare(null, null, null, firstColour, false, false);
         second.prepare(null, null, null, secondColour, false, false);
@@ -179,11 +196,32 @@ final class ScoreboardTransition
         animation.start();
     }
 
+    /** Holds the main screen without drawing anything, then opens a cutscene. */
+    void waitThen(double millis, Runnable next)
+    {
+        finish();
+        Scene scene = root.getScene();
+        if(scene == null || scene.getWindow() == null || !scene.getWindow().isShowing())
+        {
+            next.run();
+            return;
+        }
+        waitOnly = true;
+        loadOnly = false;
+        loadsGame = false;
+        holdUntil = millis;
+        handoff = next;
+        playing = true;
+        startedAt = System.nanoTime();
+        animation.start();
+    }
+
     /** Ends the transition now and opens any cutscene that was waiting for it. */
     void finish()
     {
         if(!playing) return;
         playing = false;
+        waitOnly = false;
         animation.stop();
         first.reset();
         second.reset();
@@ -203,7 +241,7 @@ final class ScoreboardTransition
             finish();
             return;
         }
-        paint(time);
+        if(!waitOnly) paint(time);
     }
 
     private void paint(double time)
@@ -480,7 +518,8 @@ final class ScoreboardTransition
             double unloadEnd = unloadStart + UNLOAD_MILLIS;
             double scoreDim = lost ? 1 - 0.48 * ease(Math.clamp(time / (FLARE_MILLIS * 0.2), 0, 1)) : 1;
             score.setOpacity(scoreDim * (1 - ease(Math.clamp((time - unloadEnd + SCORE_FADE_MILLIS) / SCORE_FADE_MILLIS, 0, 1))));
-            spinner.getEditor().setOpacity(ease(Math.clamp((time - unloadedAt()) / SCORE_FADE_MILLIS, 0, 1)));
+            // With no game loading, the field stays hidden until the scoreboard has been cleared.
+            spinner.getEditor().setOpacity(loadsGame ? ease(Math.clamp((time - unloadedAt()) / SCORE_FADE_MILLIS, 0, 1)) : 0);
         }
     }
 }

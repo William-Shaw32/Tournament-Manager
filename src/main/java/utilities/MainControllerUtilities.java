@@ -2,6 +2,7 @@ package utilities;
 
 import data_classes.Game;
 import data_classes.Player;
+import java.util.function.Predicate;
 
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -462,8 +463,10 @@ public class MainControllerUtilities
      * Configures the dynamic colouring as well as the click-away commits feature
      * @param playersTableView The players table-view
      * @param removePlayerButton The remove player button
+     * @param awardHeld True for a player whose new placement is waiting for its animation
      */
-    public static void configurePlayersTable(TableView<Player> playersTableView, Button removePlayerButton)
+    public static void configurePlayersTable(TableView<Player> playersTableView, Button removePlayerButton,
+        Predicate<Player> awardHeld)
     {
         playersTableView.setRowFactory(tv -> new TableRow<Player>() {
             /**
@@ -475,7 +478,8 @@ public class MainControllerUtilities
             protected void updateItem(Player player, boolean empty)
             {
                 super.updateItem(player, empty);
-                boolean podium = !empty && player != null && player.getPlacement() > 0;
+                boolean held = !empty && player != null && awardHeld.test(player);
+                boolean podium = !empty && player != null && !held && player.getPlacement() > 0;
                 pseudoClassStateChanged(PODIUM_ROW, podium);
                 if (empty || player == null)
                 {
@@ -490,9 +494,10 @@ public class MainControllerUtilities
                 }
                 else
                 {
-                    setBackground(player.isEliminated()
+                    boolean faded = player.isEliminated() && !held;
+                    setBackground(faded
                         ? ELIMINATED_BACKGROUND : DynamicColouringUtilities.standingsBackground(player.getColour()));
-                    setOpacity(player.isEliminated() ? 0.55 : 1.0);
+                    setOpacity(faded ? 0.55 : 1.0);
                 }
             }
         });
@@ -541,8 +546,9 @@ public class MainControllerUtilities
      * Configures the name column
      * Configures editing of a player's name
      * @param nameColumn The name column in the players table
+     * @param awardHeld True for a player whose trophy is waiting for its animation
      */
-    public static void configureNameColumn(TableColumn<Player, String> nameColumn) 
+    public static void configureNameColumn(TableColumn<Player, String> nameColumn, Predicate<Player> awardHeld)
     {
         nameColumn.setCellFactory(col ->
             new TextFieldTableCell<Player, String>(new DefaultStringConverter())
@@ -576,7 +582,7 @@ public class MainControllerUtilities
                     if(isEditing())
                         return;
                     Player player = getTableRow() == null ? null : getTableRow().getItem();
-                    int placement = isEmpty() || player == null ? 0 : player.getPlacement();
+                    int placement = isEmpty() || player == null || awardHeld.test(player) ? 0 : player.getPlacement();
                     if(placement == 0)
                     {
                         trophy = null;

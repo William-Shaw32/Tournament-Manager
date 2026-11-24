@@ -539,6 +539,154 @@ public class AddPlayerUiTest
         });
     }
 
+    private static Parent root(Stage stage) { return stage.getScene().getRoot(); }
+
+    private static boolean awardPlaying(MainController controller)
+    {
+        try
+        {
+            Object award = field(controller, "standingAward");
+            var playing = award.getClass().getDeclaredMethod("isPlaying");
+            playing.setAccessible(true);
+            return (boolean)playing.invoke(award);
+        }
+        catch(ReflectiveOperationException exception) { throw new AssertionError(exception); }
+    }
+
+    private static java.util.Map<Player, Double> standingDelays(MainController controller)
+    {
+        Object award = field(controller, "standingAward");
+        return new java.util.IdentityHashMap<>(AddPlayerUiTest.<java.util.Map<Player, Double>>field(award, "delays"));
+    }
+
+    @Test public void roundRobinFinishClimbsFromEliminationsIntoTrophies() throws Exception
+    {
+        onFxThread(35, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                dragSchedule(controller, 6, 5);
+                startTournament(stage, controller);
+                settleScoreboard();
+                Schedule schedule = field(controller, "schedule");
+                while(schedule.getNumGamesRemaining() > 0)
+                {
+                    spinner(controller, "player1Spinner").getValueFactory().setValue(11);
+                    button(controller, "endGameButton").fire();
+                    if(schedule.getNumGamesRemaining() > 0) settleScoreboard();
+                }
+                ArrayList<Player> standings = field(controller, "players");
+                var startTimes = standingDelays(controller);
+                assertEquals(6, startTimes.size());
+                for(int row = 0; row < 6; row++)
+                    assertEquals("Rows start 70ms apart from the bottom up", (5 - row) * 70.0, startTimes.get(standings.get(row)), 0.01);
+                assertEquals(3, standings.get(2).getPlacement());
+                assertEquals(1, standings.get(0).getPlacement());
+                assertEquals(0, standings.get(3).getPlacement());
+
+                letAnimationRun(1.0);
+                assertNull("The podium waits for the top of the climb", openIntro(stage, "podiumIntro"));
+                for(int wait = 0; wait < 80 && scoreboardPlaying(controller); wait++) letAnimationRun(0.05);
+                assertNotNull(openIntro(stage, "podiumIntro"));
+                assertFalse(awardPlaying(controller));
+                finishCeremony(stage, "podiumIntro");
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    @Test public void nonQualifiersDrainBottomUpBeforeThePlayoffsOpen() throws Exception
+    {
+        onFxThread(35, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                for(int i = 0; i < 5; i++) button(controller, "addPlayerButton").fire();
+                spinner(controller, "gamesEachSpinner").getValueFactory().setValue(4);
+                spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(2);
+                button(controller, "generateScheduleButton").fire();
+                letAnimationRun(0.2);
+                startTournament(stage, controller);
+                settleScoreboard();
+                Schedule schedule = field(controller, "schedule");
+                Button endGame = button(controller, "endGameButton");
+                while(!"Start Playoffs".equals(endGame.getText()))
+                {
+                    spinner(controller, "player1Spinner").getValueFactory().setValue(11);
+                    endGame.fire();
+                    settleScoreboard();
+                }
+                endGame.fire();
+                assertTrue(schedule.playoffsStarted());
+                ArrayList<Player> standings = field(controller, "players");
+                var startTimes = standingDelays(controller);
+                assertEquals(3, startTimes.size());
+                assertEquals(0, startTimes.get(standings.get(4)), 0.01);
+                assertEquals(70, startTimes.get(standings.get(3)), 0.01);
+                assertEquals(140, startTimes.get(standings.get(2)), 0.01);
+                assertTrue(standings.get(4).isEliminated());
+                assertNull("The playoffs wait for the colour to drain", openIntro(stage, "playoffIntro"));
+                for(int wait = 0; wait < 60 && scoreboardPlaying(controller); wait++) letAnimationRun(0.05);
+                Stage intro = openIntro(stage, "playoffIntro");
+                assertNotNull(intro);
+                assertFalse(awardPlaying(controller));
+                intro.close();
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    @Test public void standingsAwardPlaysBeforeThePodiumOpens() throws Exception
+    {
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                dragSchedule(controller, 3, 2);
+                startTournament(stage, controller);
+                settleScoreboard();
+                Schedule schedule = field(controller, "schedule");
+                TableView<Player> table = field(controller, "playersTableView");
+                ArrayList<Player> roster = field(controller, "players");
+                while(schedule.getNumGamesRemaining() > 0)
+                {
+                    spinner(controller, "player1Spinner").getValueFactory().setValue(11);
+                    button(controller, "endGameButton").fire();
+                    if(schedule.getNumGamesRemaining() > 0) settleScoreboard();
+                }
+                for(int place = 1; place <= 3; place++)
+                {
+                    final int expected = place;
+                    assertEquals("Placements are saved immediately", 1,
+                        roster.stream().filter(player -> player.getPlacement() == expected).count());
+                }
+                letAnimationRun(0.05);
+                assertTrue("Trophies wait for their animation", table.lookupAll(".placement-trophy").isEmpty());
+                assertTrue(awardPlaying(controller));
+                assertNull("The podium waits for the award", openIntro(stage, "podiumIntro"));
+
+                letAnimationRun(0.75);
+                assertNull("The podium is still waiting as the trophies land", openIntro(stage, "podiumIntro"));
+                for(int wait = 0; wait < 60 && scoreboardPlaying(controller); wait++) letAnimationRun(0.05);
+                assertFalse(scoreboardPlaying(controller));
+                assertFalse("The award has finished", awardPlaying(controller));
+                assertNotNull("The podium opens after the award", openIntro(stage, "podiumIntro"));
+                root(stage).applyCss();
+                root(stage).layout();
+                assertEquals(3, table.lookupAll(".placement-trophy").stream()
+                    .filter(node -> node.getScene() != null && node.isVisible()).count());
+                finishCeremony(stage, "podiumIntro");
+            }
+            finally { stage.close(); }
+        });
+    }
+
     @Test public void finalGameUnloadsBeforeThePodiumOpens() throws Exception
     {
         onFxThread(30, () ->
@@ -1191,6 +1339,13 @@ public class AddPlayerUiTest
                     score.getValueFactory().setValue(11);
                     endGame.fire();
                     assertEquals(Integer.valueOf(11), current.getScoreA());
+                    if(current == schedule.getChampionshipGame())
+                    {
+                        var startTimes = standingDelays(controller);
+                        assertEquals("1st and 2nd are awarded by the final", 2, startTimes.size());
+                        for(double delay : startTimes.values())
+                            assertEquals("Finalists receive their trophies together", 0, delay, 0.01);
+                    }
 
                     if(game == 1 || game == 3 || game == 4)
                     {
