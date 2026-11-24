@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Optional;
 import java.util.Queue;
 import java.util.Map;
@@ -131,6 +132,7 @@ public class MainController
     private ScheduleDrag scheduleDrag;
     private ScoreboardTransition scoreboardTransition;
     private StandingAward standingAward;
+    private StandingsReorder standingsReorder;
     private Queue<Color> cachedColours = new ArrayDeque<>();
     private Game currentGame;
     private final Set<Game> startedPlacementGames = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -257,6 +259,7 @@ public class MainController
         scoreboardTransition = new ScoreboardTransition(root, player1ScoreLabel, player1Spinner,
             player2ScoreLabel, player2Spinner, endGameButton);
         standingAward = new StandingAward(root, playersTableView, nameColumn);
+        standingsReorder = new StandingsReorder(root, playersTableView);
         MainControllerUtilities.configureNameColumn(nameColumn, player -> standingAward.isHeld(player));
         // Configures the dynamic behaviour of the players table view
         rightVBox.heightProperty().addListener((obs, o, n) ->
@@ -761,13 +764,19 @@ public class MainController
         numGamesRemainingLabel.setText(Integer.toString(numGamesRemaining));
 
         // Freezes qualifying stats and the table order once elimination games begin
+        double reorderEnds = 0;
         if(!currentGame.isPlayoff())
         {
+            List<Player> earlierOrder = new ArrayList<>(playersTableView.getItems());
             playerA.updateStats(player1Score, player2Score);
             playerB.updateStats(player2Score, player1Score);
             players.sort(null);
             playersTableView.getItems().setAll(players);
             playersTableView.refresh();
+            Player winner = player1Score > player2Score ? playerA : playerB;
+            Player loser = winner == playerA ? playerB : playerA;
+            // Moves begin as the scoreboard unloads, after the winner's flare.
+            reorderEnds = standingsReorder.play(earlierOrder, players, loser, winner, ScoreboardTransition.FLARE_MILLIS);
         }
         currentGame.finish(player1Score, player2Score);
         ButtonSounds.playGameEnded(endGameButton);
@@ -789,7 +798,7 @@ public class MainController
         if(completedRound >= 0 && currentGame != null && currentGame.isPlayoff()
             && completedRound != schedule.getRoundIndex(currentGameIndex.get()))
         {
-            double cutsceneAt = playAwardsBeforeCutscene();
+            double cutsceneAt = playAwardsBeforeCutscene(ScoreboardTransition.FLARE_MILLIS);
             scoreboardTransition.play(finishedGame, null, null, () -> {
                 standingAward.finish();
                 showPlayoffIntro(completedRound);
@@ -800,8 +809,11 @@ public class MainController
         {
             clearScoreboard();
             updateTournamentControls();
-            double cutsceneAt = playAwardsBeforeCutscene();
+            // The final order settles first, then the standings climb from the bottom of the table.
+            double cutsceneAt = Math.max(playAwardsBeforeCutscene(Math.max(ScoreboardTransition.FLARE_MILLIS, reorderEnds)),
+                reorderEnds > 0 ? reorderEnds + AWARD_LANDING_MILLIS : 0);
             scoreboardTransition.play(finishedGame, null, null, () -> {
+                standingsReorder.finish();
                 standingAward.finish();
                 showPodiumIntro();
             }, cutsceneAt);
@@ -1096,14 +1108,15 @@ public class MainController
     }
 
     /**
-     * Starts any new awards alongside the scoreboard unload
-     * @return The time a following cutscene should wait for, or 0 when there is no award
+     * Starts any new standings changes before a cutscene
+     * @param startAt When the changes begin, measured from now
+     * @return The time a following cutscene should wait for, or 0 when there is no change
      */
-    private double playAwardsBeforeCutscene()
+    private double playAwardsBeforeCutscene(double startAt)
     {
         if(!standingAward.isPlaying()) return 0;
-        standingAward.reveal(ScoreboardTransition.FLARE_MILLIS);
-        return ScoreboardTransition.FLARE_MILLIS + standingAward.durationMillis() + AWARD_LANDING_MILLIS;
+        standingAward.reveal(startAt);
+        return startAt + standingAward.durationMillis() + AWARD_LANDING_MILLIS;
     }
 
     /**

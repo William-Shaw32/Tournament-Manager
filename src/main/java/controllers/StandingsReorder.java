@@ -1,0 +1,265 @@
+package controllers;
+
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import data_classes.Player;
+import javafx.animation.AnimationTimer;
+import javafx.application.Platform;
+import javafx.collections.ListChangeListener;
+import javafx.geometry.Bounds;
+import javafx.scene.Group;
+import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.SnapshotParameters;
+import javafx.scene.control.TableRow;
+import javafx.scene.control.TableView;
+import javafx.scene.control.skin.VirtualFlow;
+import javafx.scene.effect.BlurType;
+import javafx.scene.effect.DropShadow;
+import javafx.scene.image.ImageView;
+import javafx.scene.layout.StackPane;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Rectangle;
+import javafx.scene.transform.Transform;
+
+/**
+ * Moves players to their new places in the standings after a game. The table is already in its new order,
+ * so the rows are drawn from their old places: the moving row lifts out, and the space it leaves shrinks
+ * as the space at its new place opens, keeping the table the same height.
+ */
+final class StandingsReorder
+{
+    private static final double MOVE_MILLIS = 350;
+    private static final double BETWEEN_MOVES_MILLIS = 40;
+    private static final double LIFT_SCALE = 0.025;
+
+    /** One player's trip from one table order to the next. */
+    private record Move(Player player, List<Player> from, List<Player> to) {}
+
+    private final StackPane root;
+    private final TableView<Player> table;
+    private final Group overlay = new Group();
+    private final Rectangle overlayClip = new Rectangle();
+    private final List<Move> moves = new ArrayList<>();
+    private final Map<Player, ImageView> floaters = new IdentityHashMap<>();
+    private final Map<Player, Double> floaterOffsets = new IdentityHashMap<>();
+    private final List<TableRow<?>> touched = new ArrayList<>();
+    private final Runnable layoutPass = this::applyRows;
+    private final AnimationTimer animation = new AnimationTimer()
+    {
+        @Override public void handle(long now)
+        {
+            if(elapsed() >= endsAt()) finish();
+        }
+    };
+    private List<Player> finalOrder = List.of();
+    private Scene pulseScene;
+    private long startedAt;
+    private double delay;
+    private boolean captured;
+    private boolean playing;
+
+    StandingsReorder(StackPane root, TableView<Player> table)
+    {
+        this.root = root;
+        this.table = table;
+        overlay.setManaged(false);
+        overlay.setAutoSizeChildren(false);
+        overlay.setMouseTransparent(true);
+        overlay.setClip(overlayClip);
+        root.getChildren().add(overlay);
+        // Any other change to the roster or its order ends the move at its final state.
+        table.getItems().addListener((ListChangeListener<Player>)change -> finish());
+    }
+
+    boolean isPlaying() { return playing; }
+
+    /**
+     * Moves the loser and then the winner from their old places to their new ones
+     * @param before The table order before the game
+     * @param after The table order now on the table
+     * @param delayMillis How long to wait before the first move
+     * @return When the last move settles, measured from now, or 0 when no one moves
+     */
+    double play(List<Player> before, List<Player> after, Player loser, Player winner, double delayMillis)
+    {
+        finish();
+        Scene scene = root.getScene();
+        if(scene == null || scene.getWindow() == null || !scene.getWindow().isShowing()) return 0;
+        List<Player> current = new ArrayList<>(before);
+        for(Player mover : List.of(loser, winner))
+        {
+            int from = current.indexOf(mover);
+            if(from < 0) return 0;
+            List<Player> next = new ArrayList<>(current);
+            next.remove(mover);
+            int to = 0;
+            for(Player other : next)
+                if(after.indexOf(other) < after.indexOf(mover)) to++;
+            next.add(to, mover);
+            if(to != from) moves.add(new Move(mover, current, next));
+            current = next;
+        }
+        // Only the two players who just played can change places.
+        if(moves.isEmpty() || !current.equals(after))
+        {
+            moves.clear();
+            return 0;
+        }
+        finalOrder = new ArrayList<>(after);
+        delay = delayMillis;
+        captured = false;
+        playing = true;
+        startedAt = System.nanoTime();
+        pulseScene = scene;
+        // Draw the old order before the new order is ever shown.
+        pulseScene.addPostLayoutPulseListener(layoutPass);
+        animation.start();
+        Platform.requestNextPulse();
+        return endsAt();
+    }
+
+    /** Puts every row in its final place right away. */
+    void finish()
+    {
+        if(!playing) return;
+        playing = false;
+        animation.stop();
+        if(pulseScene != null) pulseScene.removePostLayoutPulseListener(layoutPass);
+        pulseScene = null;
+        for(Node node : table.lookupAll(".table-row-cell")) touched.add((TableRow<?>)node);
+        for(TableRow<?> row : touched)
+        {
+            row.setTranslateY(0);
+            row.setClip(null);
+        }
+        touched.clear();
+        overlay.getChildren().clear();
+        floaters.clear();
+        floaterOffsets.clear();
+        moves.clear();
+    }
+
+    private double elapsed() { return (System.nanoTime() - startedAt) / 1_000_000.0; }
+
+    private double startOf(int move) { return delay + move * (MOVE_MILLIS + BETWEEN_MOVES_MILLIS); }
+
+    private double endsAt() { return startOf(moves.size() - 1) + MOVE_MILLIS; }
+
+    private static double ease(double progress) { return progress * progress * (3 - 2 * progress); }
+
+    /** Where a player is drawn, measured in rows from the top of the table. */
+    private double place(Player player, double time)
+    {
+        for(int index = 0; index < moves.size(); index++)
+        {
+            Move move = moves.get(index);
+            double progress = (time - startOf(index)) / MOVE_MILLIS;
+            if(progress <= 0) return move.from().indexOf(player);
+            if(progress < 1)
+            {
+                double travel = ease(progress);
+                double from = move.from().indexOf(player);
+                return from + (move.to().indexOf(player) - from) * travel;
+            }
+        }
+        return finalOrder.indexOf(player);
+    }
+
+    private int activeMove(double time)
+    {
+        for(int index = 0; index < moves.size(); index++)
+        {
+            double progress = (time - startOf(index)) / MOVE_MILLIS;
+            if(progress > 0 && progress < 1) return index;
+        }
+        return -1;
+    }
+
+    private void applyRows()
+    {
+        if(!playing || !(table.lookup(".virtual-flow") instanceof VirtualFlow<?> flow)) return;
+        double time = elapsed();
+        if(!captured) captureMovers();
+        int active = activeMove(time);
+        Player lifted = active < 0 ? null : moves.get(active).player();
+        double rowHeight = table.getFixedCellSize();
+        for(Node node : table.lookupAll(".table-row-cell"))
+        {
+            if(!(node instanceof TableRow<?> row)) continue;
+            if(!touched.contains(row)) touched.add(row);
+            if(row.isEmpty() || !(row.getItem() instanceof Player player) || !finalOrder.contains(player))
+            {
+                row.setTranslateY(0);
+                row.setClip(null);
+                continue;
+            }
+            row.setTranslateY((place(player, time) - finalOrder.indexOf(player)) * rowHeight);
+            // The lifted player's real row stays hidden while its picture travels above the table.
+            if(player == lifted && floaters.containsKey(player)) row.setClip(new Rectangle(0, 0, 0, 0));
+            else row.setClip(null);
+        }
+        paintFloaters(flow, time, active, rowHeight);
+        Platform.requestNextPulse();
+    }
+
+    private void captureMovers()
+    {
+        captured = true;
+        if(!(table.lookup(".virtual-flow") instanceof VirtualFlow<?> flow)) return;
+        Node viewport = flow.lookup(".clipped-container");
+        if(viewport == null) return;
+        double scale = root.getScene().getWindow().getOutputScaleX();
+        for(Move move : moves)
+        {
+            if(!(flow.getVisibleCell(finalOrder.indexOf(move.player())) instanceof TableRow<?> row)
+                || row.getItem() != move.player()) continue;
+            SnapshotParameters parameters = new SnapshotParameters();
+            parameters.setFill(Color.TRANSPARENT);
+            parameters.setTransform(Transform.scale(scale, scale));
+            ImageView floater = new ImageView(row.snapshot(parameters, null));
+            floater.setFitWidth(row.getWidth());
+            floater.setFitHeight(row.getHeight());
+            floater.setEffect(new DropShadow(BlurType.GAUSSIAN, Color.rgb(3, 5, 18, 0.65), 0, 0.15, 0, 0));
+            floater.setVisible(false);
+            floaters.put(move.player(), floater);
+            floaterOffsets.put(move.player(), row.localToScene(row.getLayoutBounds()).getMinX()
+                - viewport.localToScene(viewport.getLayoutBounds()).getMinX());
+            overlay.getChildren().add(floater);
+        }
+        overlay.toFront();
+    }
+
+    private void paintFloaters(VirtualFlow<?> flow, double time, int active, double rowHeight)
+    {
+        Node viewport = flow.lookup(".clipped-container");
+        if(viewport == null) return;
+        Bounds visible = root.sceneToLocal(viewport.localToScene(viewport.getLayoutBounds()));
+        overlayClip.setX(visible.getMinX());
+        overlayClip.setY(visible.getMinY());
+        overlayClip.setWidth(visible.getWidth());
+        overlayClip.setHeight(visible.getHeight());
+        var first = flow.getFirstVisibleCell();
+        double scroll = first == null ? 0 : first.getIndex() * rowHeight - first.getLayoutY();
+        for(int index = 0; index < moves.size(); index++)
+        {
+            Player player = moves.get(index).player();
+            ImageView floater = floaters.get(player);
+            if(floater == null) continue;
+            floater.setVisible(index == active);
+            if(index != active) continue;
+            double progress = (time - startOf(index)) / MOVE_MILLIS;
+            // Rise at the start of the trip and settle at the end.
+            double lift = progress < 0.2 ? ease(progress / 0.2) : progress > 0.8 ? ease((1 - progress) / 0.2) : 1;
+            floater.setLayoutX(visible.getMinX() + floaterOffsets.get(player));
+            floater.setLayoutY(visible.getMinY() + place(player, time) * rowHeight - scroll);
+            floater.setScaleX(1 + LIFT_SCALE * lift);
+            floater.setScaleY(1 + LIFT_SCALE * lift);
+            DropShadow shadow = (DropShadow)floater.getEffect();
+            shadow.setRadius(16 * lift);
+            shadow.setOffsetY(5 * lift);
+        }
+    }
+}

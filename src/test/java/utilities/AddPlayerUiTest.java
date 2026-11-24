@@ -559,6 +559,68 @@ public class AddPlayerUiTest
         return new java.util.IdentityHashMap<>(AddPlayerUiTest.<java.util.Map<Player, Double>>field(award, "delays"));
     }
 
+    private static boolean reorderPlaying(MainController controller)
+    {
+        try
+        {
+            Object reorder = field(controller, "standingsReorder");
+            var playing = reorder.getClass().getDeclaredMethod("isPlaying");
+            playing.setAccessible(true);
+            return (boolean)playing.invoke(reorder);
+        }
+        catch(ReflectiveOperationException exception) { throw new AssertionError(exception); }
+    }
+
+    @Test public void playersSlideToTheirNewStandingsWithoutChangingTheTableHeight() throws Exception
+    {
+        onFxThread(40, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                dragSchedule(controller, 5, 4);
+                startTournament(stage, controller);
+                settleScoreboard();
+                TableView<Player> table = field(controller, "playersTableView");
+                ArrayList<Player> standings = field(controller, "players");
+                Schedule schedule = field(controller, "schedule");
+                boolean sawMove = false;
+                while(!sawMove && schedule.getNumGamesRemaining() > 1)
+                {
+                    var before = new ArrayList<>(table.getItems());
+                    double height = table.getHeight();
+                    // The second player wins so the winner usually starts lower in the table.
+                    spinner(controller, "player2Spinner").getValueFactory().setValue(11);
+                    button(controller, "endGameButton").fire();
+                    assertEquals("The table holds its final order at once", standings, table.getItems());
+                    if(before.equals(table.getItems()))
+                    {
+                        assertFalse("Nothing moves when the order holds", reorderPlaying(controller));
+                        settleScoreboard();
+                        continue;
+                    }
+                    sawMove = true;
+                    assertTrue(reorderPlaying(controller));
+                    letAnimationRun(0.5);
+                    assertTrue("Rows are drawn away from their final places mid-move",
+                        table.lookupAll(".table-row-cell").stream().anyMatch(row -> Math.abs(row.getTranslateY()) > 1));
+                    assertEquals("The table keeps its height", height, table.getHeight(), 0.5);
+                    for(int wait = 0; wait < 40 && reorderPlaying(controller); wait++) letAnimationRun(0.05);
+                    assertFalse(reorderPlaying(controller));
+                    for(var row : table.lookupAll(".table-row-cell"))
+                    {
+                        assertEquals(0, row.getTranslateY(), 0.01);
+                        assertNull(row.getClip());
+                    }
+                    assertNull(stage.getScene().getRoot().lookup(".table-row-cell .floating"));
+                }
+                assertTrue("A game should change the standings", sawMove);
+            }
+            finally { stage.close(); }
+        });
+    }
+
     @Test public void roundRobinFinishClimbsFromEliminationsIntoTrophies() throws Exception
     {
         onFxThread(35, () ->
