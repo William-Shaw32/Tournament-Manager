@@ -125,6 +125,7 @@ public class MainController
     private PlayerRowAnimation playerRowAnimation;
     private ScheduleReveal scheduleReveal;
     private ScheduleDrag scheduleDrag;
+    private ScoreboardTransition scoreboardTransition;
     private Queue<Color> cachedColours = new ArrayDeque<>();
     private Game currentGame;
     private final Set<Game> startedPlacementGames = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -248,6 +249,8 @@ public class MainController
             scheduleListView, rightVBox, rightTopVBox, roundsPagination, paginationVSpacer)));
         MainControllerUtilities.configurePlayersTable(playersTableView, removePlayerButton);
         playerRowAnimation = new PlayerRowAnimation(root, playersTableView);
+        scoreboardTransition = new ScoreboardTransition(root, player1ScoreLabel, player1Spinner,
+            player2ScoreLabel, player2Spinner, endGameButton);
         MainControllerUtilities.configureNameColumn(nameColumn);
         // Configures the dynamic behaviour of the players table view
         rightVBox.heightProperty().addListener((obs, o, n) ->
@@ -453,6 +456,7 @@ public class MainController
     @FXML
     private void startEndTournament(ActionEvent e)
     {
+        scoreboardTransition.finish();
         if(editingBracket || isIntroPlaying())
             return;
         if(tournamentIsActive.get() == false)
@@ -699,7 +703,8 @@ public class MainController
      */ 
     @FXML
     private void endGame(ActionEvent e)
-    {  
+    {
+        scoreboardTransition.finish();
         if(currentGame == null || editingBracket || isIntroPlaying())
             return;
         if(awaitingPlayoffs())
@@ -710,7 +715,6 @@ public class MainController
         if(finalIntroPending())
         {
             startedPlacementGames.add(currentGame);
-            loadCurrentGame();
             playFinalIntro();
             return;
         }
@@ -736,6 +740,8 @@ public class MainController
         }
 
         scheduleReveal.stop();
+        var finishedGame = scoreboardTransition.capture(playerA.getColour(), playerB.getColour(),
+            player1Score > player2Score);
         // Decrements the counter
         numGamesRemaining--;
         numGamesRemainingLabel.setText(Integer.toString(numGamesRemaining));
@@ -767,17 +773,21 @@ public class MainController
         if(completedRound >= 0 && currentGame != null && currentGame.isPlayoff()
             && completedRound != schedule.getRoundIndex(currentGameIndex.get()))
         {
-            showPlayoffIntro(completedRound);
+            scoreboardTransition.play(finishedGame, null, null, () -> showPlayoffIntro(completedRound));
             return;
         }
         if(currentGame == null)
         {
             clearScoreboard();
             updateTournamentControls();
-            showPodiumIntro();
+            scoreboardTransition.play(finishedGame, null, null, this::showPodiumIntro);
             return;
         }
         loadCurrentGame();
+        // Games waiting on a Start action leave the scoreboard empty, so nothing loads yet.
+        boolean gameLoaded = scoreboardHasGame();
+        scoreboardTransition.play(finishedGame, gameLoaded ? playerA.getColour() : null,
+            gameLoaded ? playerB.getColour() : null, null);
     }
 
 
@@ -829,8 +839,22 @@ public class MainController
         Game nextGame = schedule.getGame(currentGameIndex.get());
         if(nextGame == currentGame)
             return;
+        scoreboardTransition.finish();
+        boolean hadGame = scoreboardHasGame();
+        var replacedGame = hadGame ? scoreboardTransition.capture(playerA.getColour(), playerB.getColour()) : null;
         currentGame = nextGame;
         loadCurrentGame();
+        boolean hasGame = scoreboardHasGame();
+        if(hadGame)
+            scoreboardTransition.play(replacedGame, hasGame ? playerA.getColour() : null,
+                hasGame ? playerB.getColour() : null, null);
+        else
+            revealLoadedGame();
+    }
+
+    private boolean scoreboardHasGame()
+    {
+        return playerA != null && playerB != null && !player1ScoreLabel.getText().isEmpty();
     }
 
     /**
@@ -1004,6 +1028,7 @@ public class MainController
             if(owner.isShowing())
             {
                 loadCurrentGame();
+                revealLoadedGame();
                 if(playoffIntro == null && !player1Spinner.isDisabled()) player1Spinner.requestFocus();
             }
         });
@@ -1023,11 +1048,16 @@ public class MainController
     {
         Window owner = root.getScene().getWindow();
         Stage popup = createIntroPopup(owner, "Final", 16.0 / 9, 960, 0.72);
-        FinalIntro intro = new FinalIntro(playerA.getName(), playerB.getName(), () -> {
+        FinalIntro intro = new FinalIntro(currentGame.getPlayerA().getName(), currentGame.getPlayerB().getName(), () -> {
             finalIntro = null;
             mainHBox.setDisable(false);
             popup.hide();
-            if(owner.isShowing()) player1Spinner.requestFocus();
+            if(owner.isShowing())
+            {
+                loadCurrentGame();
+                revealLoadedGame();
+                player1Spinner.requestFocus();
+            }
         });
         Scene scene = new Scene(intro, popup.getWidth(), popup.getHeight(), Color.web("#050511"));
         scene.getStylesheets().setAll(root.getStylesheets());
@@ -1035,8 +1065,17 @@ public class MainController
         popup.setOnHidden(event -> intro.dismiss());
         finalIntro = intro;
         mainHBox.setDisable(true);
+        updateTournamentControls();
         popup.show();
         intro.play();
+    }
+
+    /** Plays the load animation for a game that was placed on the scoreboard behind a cutscene. */
+    private void revealLoadedGame()
+    {
+        if(isIntroPlaying() || !scoreboardHasGame())
+            return;
+        scoreboardTransition.playLoad(playerA.getColour(), playerB.getColour());
     }
 
     private boolean isIntroPlaying()
@@ -1151,6 +1190,7 @@ public class MainController
             mainHBox.setDisable(false);
             if(owner.isShowing())
             {
+                revealLoadedGame();
                 if(player1Spinner.isDisabled()) endGameButton.requestFocus();
                 else player1Spinner.requestFocus();
             }
@@ -1326,7 +1366,7 @@ public class MainController
         playersTableView.pseudoClassStateChanged(PseudoClass.getPseudoClass("stats-frozen"), schedule.playoffsStarted());
         boolean waitingForPlayoffs = awaitingPlayoffs();
         boolean finalPending = finalIntroPending();
-        boolean showingCeremony = openingIntro != null || playoffIntro != null;
+        boolean showingCeremony = openingIntro != null || playoffIntro != null || finalIntro != null;
         boolean waiting = waitingForPlayoffs || finalPending || showingCeremony;
         boolean playing = active && currentGame != null && currentGame.isReady() && !editingBracket && !waiting;
         gamesEachSpinner.setDisable(players.size() < 2 || (active && (!editingBracket || playerEntryClosed())));

@@ -100,7 +100,8 @@ public class AddPlayerUiTest
             Parent root = loader.load();
             stage.setScene(new Scene(root, 1400, 900));
             stage.show();
-            return loader.getController();
+            activeController = loader.getController();
+            return activeController;
         }
         catch(Exception exception) { throw new AssertionError(exception); }
     }
@@ -108,7 +109,41 @@ public class AddPlayerUiTest
     private static Button button(MainController controller, String name) { return field(controller, name); }
     private static Spinner<Integer> spinner(MainController controller, String name) { return field(controller, name); }
 
+    private static MainController activeController;
+
+    /** Skips the short scoreboard transition so a waiting cutscene opens right away. */
+    private static void settleScoreboard()
+    {
+        if(activeController == null) return;
+        try
+        {
+            Object transition = field(activeController, "scoreboardTransition");
+            var finish = transition.getClass().getDeclaredMethod("finish");
+            finish.setAccessible(true);
+            finish.invoke(transition);
+        }
+        catch(ReflectiveOperationException exception) { throw new AssertionError(exception); }
+    }
+
+    private static boolean scoreboardPlaying(MainController controller)
+    {
+        try
+        {
+            Object transition = field(controller, "scoreboardTransition");
+            var playing = transition.getClass().getDeclaredMethod("isPlaying");
+            playing.setAccessible(true);
+            return (boolean)playing.invoke(transition);
+        }
+        catch(ReflectiveOperationException exception) { throw new AssertionError(exception); }
+    }
+
     private static Stage showingIntro(Stage owner, String rootId)
+    {
+        settleScoreboard();
+        return openIntro(owner, rootId);
+    }
+
+    private static Stage openIntro(Stage owner, String rootId)
     {
         return Window.getWindows().stream()
             .filter(Stage.class::isInstance)
@@ -136,7 +171,7 @@ public class AddPlayerUiTest
             finish.invoke(ceremony);
         }
         catch(ReflectiveOperationException exception) { throw new AssertionError(exception); }
-        assertNull(showingIntro(owner, rootId));
+        assertNull(openIntro(owner, rootId));
     }
 
     private static void startTournament(Stage owner, MainController controller)
@@ -392,6 +427,145 @@ public class AddPlayerUiTest
                 assertNull(stage.getScene().getRoot().lookup(".schedule-drag-row"));
             }
             finally { pressedCell = null; stage.close(); }
+        });
+    }
+
+    @Test public void endingAGameUnloadsItThenLoadsTheNextOverTheUpdatedScoreboard() throws Exception
+    {
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                dragSchedule(controller, 4, 3);
+                startTournament(stage, controller);
+                letAnimationRun(0.1);
+                Schedule schedule = field(controller, "schedule");
+                Game finished = schedule.getGame(0);
+                Game next = schedule.getGame(1);
+                Spinner<Integer> firstScore = spinner(controller, "player1Spinner");
+                firstScore.getValueFactory().setValue(11);
+                button(controller, "endGameButton").fire();
+
+                assertTrue("The result is saved immediately", finished.getPlayed());
+                assertTrue(scoreboardPlaying(controller));
+                Label firstCard = field(controller, "player1ScoreLabel");
+                assertEquals("The real scoreboard is already on the next game", next.getPlayerA().getName(), firstCard.getText());
+                assertEquals(Integer.valueOf(0), firstScore.getValue());
+                assertEquals("The old score covers the reset field", 0, firstScore.getEditor().getOpacity(), 0.01);
+
+                javafx.event.Event.fireEvent(firstScore, new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED,
+                    "", "", javafx.scene.input.KeyCode.UP, false, false, false, false));
+                assertEquals("Scores cannot change during the unload", Integer.valueOf(0), firstScore.getValue());
+
+                for(int wait = 0; wait < 40 && scoreboardPlaying(controller); wait++) letAnimationRun(0.05);
+                assertFalse(scoreboardPlaying(controller));
+                assertEquals(1, firstScore.getEditor().getOpacity(), 0.01);
+                assertFalse(firstScore.isDisabled());
+                assertSame(next, field(controller, "currentGame"));
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    @Test public void gameLoadsInAfterTheOpeningCutsceneCloses() throws Exception
+    {
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                dragSchedule(controller, 4, 3);
+                button(controller, "startEndTournamentButton").fire();
+                Label firstCard = field(controller, "player1ScoreLabel");
+                Spinner<Integer> firstScore = spinner(controller, "player1Spinner");
+                assertEquals("The scoreboard stays empty during the cutscene", "", firstCard.getText());
+                assertFalse(scoreboardPlaying(controller));
+
+                finishOpeningIntro(stage);
+                assertFalse("The game is on the real scoreboard", firstCard.getText().isEmpty());
+                assertTrue("The load animation starts when the cutscene closes", scoreboardPlaying(controller));
+                assertFalse("Scores are usable as the game loads", firstScore.isDisabled());
+                javafx.event.Event.fireEvent(firstScore, new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED,
+                    "", "", javafx.scene.input.KeyCode.UP, false, false, false, false));
+                assertEquals(Integer.valueOf(1), firstScore.getValue());
+                for(int wait = 0; wait < 40 && scoreboardPlaying(controller); wait++) letAnimationRun(0.05);
+                assertFalse(scoreboardPlaying(controller));
+                assertEquals(1, firstScore.getEditor().getOpacity(), 0.01);
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    @Test public void reorderingTheCurrentGamePlaysTheScoreboardSwap() throws Exception
+    {
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                ListView<Game> list = dragSchedule(controller, 4, 3);
+                startTournament(stage, controller);
+                settleScoreboard();
+                ((ToggleButton)field(controller, "editScheduleToggle")).fire();
+                letAnimationRun(0.1);
+                Schedule schedule = field(controller, "schedule");
+                Game moved = list.getItems().get(3);
+                Label firstCard = field(controller, "player1ScoreLabel");
+                Spinner<Integer> firstScore = spinner(controller, "player1Spinner");
+
+                grab(list, 3);
+                var top = rowCenter(list, 0);
+                holdOver(list, top.getX(), top.getY());
+                assertFalse("Nothing swaps until the drop", scoreboardPlaying(controller));
+                mouse(list, javafx.scene.input.MouseEvent.MOUSE_RELEASED, top.getX(), top.getY());
+                pressedCell = null;
+
+                assertSame(moved, schedule.getGame(0));
+                assertSame(moved, field(controller, "currentGame"));
+                assertEquals(moved.getPlayerA().getName(), firstCard.getText());
+                assertTrue("The swap uses the scoreboard transition", scoreboardPlaying(controller));
+                assertEquals(0, firstScore.getEditor().getOpacity(), 0.01);
+                for(int wait = 0; wait < 40 && scoreboardPlaying(controller); wait++) letAnimationRun(0.05);
+                assertFalse(scoreboardPlaying(controller));
+                assertEquals(1, firstScore.getEditor().getOpacity(), 0.01);
+                letAnimationRun(0.25);
+                assertNull(stage.getScene().getRoot().lookup(".schedule-drag-row"));
+            }
+            finally { pressedCell = null; stage.close(); }
+        });
+    }
+
+    @Test public void finalGameUnloadsBeforeThePodiumOpens() throws Exception
+    {
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                dragSchedule(controller, 3, 2);
+                startTournament(stage, controller);
+                letAnimationRun(0.1);
+                Schedule schedule = field(controller, "schedule");
+                while(schedule.getNumGamesRemaining() > 1)
+                {
+                    spinner(controller, "player1Spinner").getValueFactory().setValue(11);
+                    button(controller, "endGameButton").fire();
+                    settleScoreboard();
+                }
+                spinner(controller, "player1Spinner").getValueFactory().setValue(11);
+                button(controller, "endGameButton").fire();
+                assertTrue(scoreboardPlaying(controller));
+                assertNull("The podium waits for the old game to leave", openIntro(stage, "podiumIntro"));
+                for(int wait = 0; wait < 40 && scoreboardPlaying(controller); wait++) letAnimationRun(0.05);
+                assertNotNull(openIntro(stage, "podiumIntro"));
+                finishCeremony(stage, "podiumIntro");
+            }
+            finally { stage.close(); }
         });
     }
 
