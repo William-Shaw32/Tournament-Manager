@@ -6,12 +6,12 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Queue;
-import java.util.Map;
-import java.util.IdentityHashMap;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -29,14 +29,13 @@ import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.css.PseudoClass;
 import javafx.event.ActionEvent;
-
 // Javafx imports
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.control.Alert;  
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
@@ -51,25 +50,26 @@ import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Tooltip;
 import javafx.scene.image.ImageView;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
-import javafx.scene.input.MouseEvent;
-import javafx.scene.input.KeyEvent;
-import javafx.scene.input.ScrollEvent;
 import javafx.stage.Modality;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 import javafx.stage.Window;
-import utilities.DragDropUtilities;
 import utilities.AddPlayerDialog;
 import utilities.ButtonSounds;
+import utilities.DragDropUtilities;
 import utilities.DynamicColouringUtilities;
 import utilities.MainControllerUtilities;
 import utilities.ScheduleDrag;
+import utilities.SpinnerMotion;
 
 /**
  * This is the main controller class for the main-view fxml file
@@ -192,6 +192,8 @@ public class MainController
         MainControllerUtilities.configurePlayersAdvancingSpinner(playersAdvancingSpinner);
         // Configures the behaviour of the ganes each spinner
         MainControllerUtilities.configureGamesEachSpinner(gamesEachSpinner);
+        for(Spinner<Integer> spinner : List.of(player1Spinner, player2Spinner, gamesEachSpinner, playersAdvancingSpinner))
+            SpinnerMotion.install(spinner);
         gamesEachSpinner.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
             if(tournamentIsActive.get())
             {

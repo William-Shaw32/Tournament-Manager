@@ -571,6 +571,56 @@ public class AddPlayerUiTest
         catch(ReflectiveOperationException exception) { throw new AssertionError(exception); }
     }
 
+    private static long ghosts(Spinner<Integer> spinner)
+    {
+        return spinner.getParent().getChildrenUnmodifiable().stream()
+            .filter(node -> node instanceof Text && !node.isManaged()).count();
+    }
+
+    @Test public void spinnerNumbersCrossfadeInTheDirectionTheyChange() throws Exception
+    {
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                dragSchedule(controller, 4, 3);
+                startTournament(stage, controller);
+                settleScoreboard();
+                letAnimationRun(0.3);
+                Spinner<Integer> score = spinner(controller, "player1Spinner");
+                Text shown = (Text)score.getEditor().lookup(".text");
+
+                score.increment();
+                assertEquals("The value changes immediately", Integer.valueOf(1), score.getValue());
+                assertEquals("1", score.getEditor().getText());
+                assertEquals("The old number drifts out", 1, ghosts(score));
+                assertTrue("A rising number arrives from below", shown.getTranslateY() > 0);
+                assertTrue(shown.getOpacity() < 1);
+
+                score.increment();
+                score.increment();
+                assertEquals("Quick taps replace the change in flight", 1, ghosts(score));
+                assertEquals(Integer.valueOf(3), score.getValue());
+                score.decrement();
+                assertTrue("A falling number arrives from above", shown.getTranslateY() < 0);
+
+                letAnimationRun(0.3);
+                assertEquals(0, ghosts(score));
+                assertEquals(0, shown.getTranslateY(), 0.01);
+                assertEquals(1, shown.getOpacity(), 0.01);
+
+                score.increment();
+                score.increment();
+                button(controller, "endGameButton").fire();
+                assertEquals("Ending a game leaves no stray numbers", 0, ghosts(score));
+                assertEquals(0, shown.getTranslateY(), 0.01);
+            }
+            finally { stage.close(); }
+        });
+    }
+
     @Test public void playersSlideToTheirNewStandingsWithoutChangingTheTableHeight() throws Exception
     {
         onFxThread(40, () ->

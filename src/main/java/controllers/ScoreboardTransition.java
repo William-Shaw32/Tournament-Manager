@@ -28,6 +28,7 @@ import javafx.scene.paint.Stop;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.transform.Transform;
 import utilities.DynamicColouringUtilities;
+import utilities.SpinnerMotion;
 
 /**
  * Plays the change between games over the scoreboard: winner flare, old game out, new game in.
@@ -129,6 +130,9 @@ final class ScoreboardTransition
     {
         Scene scene = root.getScene();
         if(scene == null || scene.getWindow() == null || !scene.getWindow().isShowing()) return null;
+        // A score still crossfading is captured as it finally reads.
+        SpinnerMotion.settle(first.spinner);
+        SpinnerMotion.settle(second.spinner);
         return new FinishedGame(snapshot(first.card), snapshot(first.spinner.getEditor()), firstColour,
             snapshot(second.card), snapshot(second.spinner.getEditor()), secondColour, firstWon, secondWon);
     }
@@ -310,6 +314,7 @@ final class ScoreboardTransition
             old.setImage(cardImage);
             score.setImage(scoreImage);
             empty.setImage(emptyCard());
+            SpinnerMotion.settle(spinner);
             spinner.getEditor().setOpacity(0);
         }
 
