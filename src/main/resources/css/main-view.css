@@ -385,18 +385,6 @@
     -fx-fill: -fx-text-inner-color;
 }
 
-.list-cell:drop-above 
-{
-    -fx-border-color: #d4af37 transparent transparent transparent;
-    -fx-border-width: 2 0 0 0;
-}
-
-.list-cell:drop-below 
-{
-    -fx-border-color: transparent transparent #d4af37 transparent;
-    -fx-border-width: 0 0 2 0;
-}
-
 
 
 /* ========================================= */
@@ -907,6 +895,62 @@
 .tournament-main #scheduleListView:edit-mode {
     -fx-border-color: #d9bc75;
     -fx-effect: null;
+}
+
+/* Rows make room for the held game without hover or selection marks. */
+.tournament-main #scheduleListView:reordering .list-cell:filled:hover,
+.tournament-main #scheduleListView:reordering .list-cell:filled:selected {
+    -fx-background-color: transparent;
+}
+
+/* The held game carries the schedule's surface and lettering outside the list. */
+.schedule-drag-row {
+    -fx-background-color: linear-gradient(to bottom, #272b55, #1d2342);
+    -fx-background-radius: 3px;
+}
+
+.schedule-drag-row .schedule-matchup {
+    -fx-padding: 0 12px;
+}
+
+.schedule-drag-row .label {
+    -fx-font-family: "Segoe UI Black";
+    -fx-font-size: 16px;
+    -fx-text-fill: #dbeafe;
+}
+
+.schedule-drag-row .schedule-versus {
+    -fx-font-size: 11px;
+    -fx-text-fill: #afbee6;
+}
+
+/* A small transmission beside the locked game. */
+.schedule-lock-notice {
+    -fx-padding: 6px 13px 6px 11px;
+    -fx-background-color: linear-gradient(to right, #342a68, #1c2a52 72%, #17233f);
+    -fx-background-radius: 14px;
+    -fx-border-color: linear-gradient(to right, #ffe173, #8b97f6 42%, #5a59c5);
+    -fx-border-radius: 14px;
+    -fx-effect: dropshadow(gaussian, rgba(116,138,243,0.58), 13, 0.2, 0, 2);
+}
+
+.schedule-lock-spark {
+    -fx-min-width: 7px;
+    -fx-pref-width: 7px;
+    -fx-max-width: 7px;
+    -fx-min-height: 7px;
+    -fx-pref-height: 7px;
+    -fx-max-height: 7px;
+    -fx-background-color: radial-gradient(center 50% 50%, radius 60%, #fff6a2, #f5af32);
+    -fx-background-radius: 4px;
+    -fx-effect: dropshadow(gaussian, #f5af32, 6, 0.45, 0, 0);
+}
+
+.schedule-lock-text {
+    -fx-font-family: "Segoe UI Semibold";
+    -fx-font-size: 13px;
+    -fx-font-style: italic;
+    -fx-text-fill: #e2f5ff;
 }
 
 .gold-pagination .pagination-control .control-box .number-button,

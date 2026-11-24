@@ -249,6 +249,234 @@ public class AddPlayerUiTest
         });
     }
 
+    private static ListView<Game> dragSchedule(MainController controller, int players, int gamesEach)
+    {
+        for(int i = 0; i < players; i++) button(controller, "addPlayerButton").fire();
+        spinner(controller, "gamesEachSpinner").getValueFactory().setValue(gamesEach);
+        button(controller, "generateScheduleButton").fire();
+        Object reveal = field(controller, "scheduleReveal");
+        try
+        {
+            var playing = reveal.getClass().getDeclaredMethod("isPlaying");
+            playing.setAccessible(true);
+            for(int wait = 0; wait < 120 && (boolean)playing.invoke(reveal); wait++) letAnimationRun(0.05);
+            assertFalse("The reveal should finish before dragging", (boolean)playing.invoke(reveal));
+        }
+        catch(ReflectiveOperationException exception) { throw new AssertionError(exception); }
+        letAnimationRun(0.05);
+        return field(controller, "scheduleListView");
+    }
+
+    private static javafx.geometry.Point2D rowCenter(ListView<Game> list, int row)
+    {
+        var viewport = list.lookup(".clipped-container");
+        var bounds = viewport.localToScene(viewport.getLayoutBounds());
+        return new javafx.geometry.Point2D(bounds.getCenterX(), bounds.getMinY() + (row + 0.5) * list.getFixedCellSize());
+    }
+
+    private static void mouse(ListView<Game> list, javafx.event.EventType<javafx.scene.input.MouseEvent> type,
+        double x, double y)
+    {
+        var target = list.lookup(".clipped-container");
+        javafx.event.Event.fireEvent(pressedCell == null ? target : pressedCell,
+            new javafx.scene.input.MouseEvent(type, x, y, x, y, javafx.scene.input.MouseButton.PRIMARY, 1,
+                false, false, false, false, type != javafx.scene.input.MouseEvent.MOUSE_RELEASED,
+                false, false, false, false, false, null));
+    }
+
+    private static javafx.scene.Node pressedCell;
+
+    private static void grab(ListView<Game> list, int row)
+    {
+        var flow = (VirtualFlow<?>)list.lookup(".virtual-flow");
+        pressedCell = flow.getVisibleCell(row);
+        var center = rowCenter(list, row);
+        mouse(list, javafx.scene.input.MouseEvent.MOUSE_PRESSED, center.getX(), center.getY());
+        mouse(list, javafx.scene.input.MouseEvent.MOUSE_DRAGGED, center.getX(), center.getY() + 5);
+    }
+
+    private static void holdOver(ListView<Game> list, double x, double y)
+    {
+        mouse(list, javafx.scene.input.MouseEvent.MOUSE_DRAGGED, x, y);
+        letAnimationRun(0.28);
+    }
+
+    private static void release(ListView<Game> list, double x, double y)
+    {
+        mouse(list, javafx.scene.input.MouseEvent.MOUSE_RELEASED, x, y);
+        pressedCell = null;
+        letAnimationRun(0.3);
+    }
+
+    @Test public void heldGameOpensRealSlotsAndHeightFollowsThemUntilDropped() throws Exception
+    {
+        onFxThread(40, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                ListView<Game> list = dragSchedule(controller, 5, 4);
+                ((ToggleButton)field(controller, "editScheduleToggle")).fire();
+                Schedule schedule = field(controller, "schedule");
+                var original = new ArrayList<>(list.getItems());
+                assertEquals(10, original.size());
+                double fullHeight = list.getHeight();
+                Game moved = original.get(1);
+
+                grab(list, 1);
+                assertNotNull("The real row is replaced by a lifted game", stage.getScene().getRoot().lookup(".schedule-drag-row"));
+                var target = rowCenter(list, 4);
+                holdOver(list, target.getX(), target.getY());
+                assertSame("The other rows open a slot", moved, list.getItems().get(4));
+                assertEquals("The schedule waits for the drop", original, schedule.getGamesInRound(0));
+                assertEquals(fullHeight, list.getHeight(), 1);
+
+                var outside = list.localToScene(list.getLayoutBounds());
+                holdOver(list, outside.getMinX() - 400, target.getY());
+                assertEquals(9, list.getItems().size());
+                assertFalse(list.getItems().contains(moved));
+                assertEquals("Closing the slot removes a row of height", fullHeight - list.getFixedCellSize(), list.getHeight(), 1);
+
+                var back = rowCenter(list, 6);
+                holdOver(list, back.getX(), back.getY());
+                assertSame(moved, list.getItems().get(6));
+                assertEquals(fullHeight, list.getHeight(), 1);
+
+                release(list, back.getX(), back.getY());
+                assertNull(stage.getScene().getRoot().lookup(".schedule-drag-row"));
+                assertSame(moved, schedule.getGame(6));
+                assertEquals(schedule.getGamesInRound(0), list.getItems());
+                for(var node : list.lookupAll(".list-cell")) assertEquals(0, node.getTranslateY(), 0.01);
+            }
+            finally { pressedCell = null; stage.close(); }
+        });
+    }
+
+    @Test public void releasingOutsideOrEscapeRestoresOrderAndShortRoundsKeepSixSlots() throws Exception
+    {
+        onFxThread(40, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                ListView<Game> list = dragSchedule(controller, 4, 3);
+                ((ToggleButton)field(controller, "editScheduleToggle")).fire();
+                Schedule schedule = field(controller, "schedule");
+                var original = new ArrayList<>(list.getItems());
+                assertEquals(6, original.size());
+                double minimum = list.getMinHeight();
+                assertEquals(minimum, list.getHeight(), 1);
+
+                grab(list, 2);
+                var outside = list.localToScene(list.getLayoutBounds());
+                double awayX = outside.getMinX() - 400;
+                holdOver(list, awayX, outside.getCenterY());
+                assertEquals(5, list.getItems().size());
+                assertEquals("The schedule never drops below six slots", minimum, list.getHeight(), 1);
+                release(list, awayX, outside.getCenterY());
+                assertEquals(original, list.getItems());
+                assertEquals(original, schedule.getGamesInRound(0));
+
+                grab(list, 0);
+                var target = rowCenter(list, 5);
+                holdOver(list, target.getX(), target.getY());
+                assertSame(original.get(0), list.getItems().get(5));
+                javafx.event.Event.fireEvent(list, new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED,
+                    "", "", javafx.scene.input.KeyCode.ESCAPE, false, false, false, false));
+                pressedCell = null;
+                letAnimationRun(0.3);
+                assertEquals(original, list.getItems());
+                assertEquals(original, schedule.getGamesInRound(0));
+                assertNull(stage.getScene().getRoot().lookup(".schedule-drag-row"));
+            }
+            finally { pressedCell = null; stage.close(); }
+        });
+    }
+
+    @Test public void longRoundAutoScrollsAndDropsIntoTheScrolledSlot() throws Exception
+    {
+        onFxThread(40, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                ListView<Game> list = dragSchedule(controller, 9, 8);
+                ((ToggleButton)field(controller, "editScheduleToggle")).fire();
+                Schedule schedule = field(controller, "schedule");
+                assertEquals(36, list.getItems().size());
+                double cappedHeight = list.getHeight();
+                assertTrue("The round must overflow", cappedHeight < 36 * list.getFixedCellSize());
+                var flow = (VirtualFlow<?>)list.lookup(".virtual-flow");
+                int visibleRows = flow.getLastVisibleCell().getIndex() + 1;
+                Game moved = list.getItems().get(1);
+
+                grab(list, 1);
+                var viewport = list.lookup(".clipped-container");
+                var visible = viewport.localToScene(viewport.getLayoutBounds());
+                mouse(list, javafx.scene.input.MouseEvent.MOUSE_DRAGGED, visible.getCenterX(), visible.getMaxY() - 3);
+                letAnimationRun(1.0);
+                int slot = list.getItems().indexOf(moved);
+                assertTrue("Holding at the edge should scroll to later slots", slot >= visibleRows);
+                assertTrue(flow.getFirstVisibleCell().getIndex() > 0);
+                assertEquals(cappedHeight, list.getHeight(), 1);
+
+                release(list, visible.getCenterX(), visible.getMaxY() - 3);
+                int dropped = schedule.getGamesInRound(0).indexOf(moved);
+                assertTrue(dropped >= slot);
+                assertEquals(schedule.getGamesInRound(0), list.getItems());
+                assertEquals(36, list.getItems().size());
+            }
+            finally { pressedCell = null; stage.close(); }
+        });
+    }
+
+    @Test public void activeScoreLocksCurrentGameWithTimedNoticeInsteadOfAlert() throws Exception
+    {
+        onFxThread(40, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                ListView<Game> list = dragSchedule(controller, 4, 3);
+                startTournament(stage, controller);
+                letAnimationRun(0.1);
+                ((ToggleButton)field(controller, "editScheduleToggle")).fire();
+                Schedule schedule = field(controller, "schedule");
+                Game current = schedule.getGame(0);
+                spinner(controller, "player1Spinner").getValueFactory().setValue(3);
+                int windows = Window.getWindows().size();
+
+                grab(list, 0);
+                var top = rowCenter(list, 0);
+                release(list, top.getX(), top.getY());
+                assertNull("The current game cannot be lifted", stage.getScene().getRoot().lookup(".schedule-drag-row"));
+                assertEquals("No alert window opens", windows, Window.getWindows().size());
+                var message = (Label)stage.getScene().getRoot().lookup(".schedule-lock-text");
+                assertNotNull(message);
+                assertTrue(message.getText().contains("score"));
+                letAnimationRun(2.2);
+                assertNull("The notice closes itself", stage.getScene().getRoot().lookup(".schedule-lock-text"));
+
+                Game moved = list.getItems().get(3);
+                grab(list, 3);
+                holdOver(list, top.getX(), top.getY());
+                assertSame("No slot opens above the current game", current, list.getItems().get(0));
+                assertSame(moved, list.getItems().get(1));
+                assertNotNull(stage.getScene().getRoot().lookup(".schedule-lock-text"));
+                release(list, top.getX(), top.getY());
+                assertSame(current, schedule.getGame(0));
+                assertSame(moved, schedule.getGame(1));
+                assertSame(current, field(controller, "currentGame"));
+                assertEquals(Integer.valueOf(3), spinner(controller, "player1Spinner").getValue());
+            }
+            finally { pressedCell = null; stage.close(); }
+        });
+    }
+
     @Test public void scoreToWinBlocksEarlyFinishAndAllowsExactOrHigherScores() throws Exception
     {
         onFxThread(() ->

@@ -35,6 +35,7 @@ import javafx.util.Duration;
 final class ScheduleReveal
 {
     private static final double ROW_MILLIS = 310;
+    private static final double SLOT_MILLIS = 150;
     private static final double ROW_STAGGER_MILLIS = 50;
     private static final double CLEAR_HEIGHT_DELAY_MILLIS = 150;
     private static final double MAX_GROWTH_FRAME_MILLIS = 50;
@@ -118,7 +119,18 @@ final class ScheduleReveal
         resizeHeight(height, false);
     }
 
+    /** Follows a slot opening or closing at the same pace as the rows moving around it. */
+    void slideTo(double height)
+    {
+        resizeHeight(height, true, SLOT_MILLIS);
+    }
+
     private void resizeHeight(double height, boolean easeGrowth)
+    {
+        resizeHeight(height, easeGrowth, ROW_MILLIS);
+    }
+
+    private void resizeHeight(double height, boolean easeGrowth, double millis)
     {
         if(clearing || (height == targetHeight
             && (heightChange.getStatus() == Animation.Status.RUNNING || list.getPrefHeight() == height))) return;
@@ -133,7 +145,7 @@ final class ScheduleReveal
         }
         // A redraw can change the preferred size more than once before a new layout is visible.
         list.setPrefHeight(shownHeight);
-        heightChange.getKeyFrames().setAll(new KeyFrame(Duration.millis(ROW_MILLIS),
+        heightChange.getKeyFrames().setAll(new KeyFrame(Duration.millis(millis),
             new KeyValue(list.prefHeightProperty(), height, Interpolator.EASE_BOTH)));
         heightChange.playFromStart();
     }

@@ -67,6 +67,7 @@ import utilities.AddPlayerDialog;
 import utilities.ButtonSounds;
 import utilities.DynamicColouringUtilities;
 import utilities.MainControllerUtilities;
+import utilities.ScheduleDrag;
 
 /**
  * This is the main controller class for the main-view fxml file
@@ -125,6 +126,7 @@ public class MainController
     private Player selectedPlayer; 
     private PlayerRowAnimation playerRowAnimation;
     private ScheduleReveal scheduleReveal;
+    private ScheduleDrag scheduleDrag;
     private Queue<Color> cachedColours = new ArrayDeque<>();
     private Game currentGame;
     private final Set<Game> startedPlacementGames = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -239,10 +241,13 @@ public class MainController
         rightVBox.heightProperty().addListener((obs, o, n) -> resizeSchedule());
         rightTopVBox.heightProperty().addListener((obs, o, n) -> resizeSchedule());
         // Makes the schedule list view draggable
-        DragDropUtilities.configureDragDrop(scheduleListView, MainControllerUtilities::createScheduleMatchup,
+        scheduleDrag = DragDropUtilities.configureDragDrop(scheduleListView, root, MainControllerUtilities::createScheduleMatchup,
         game -> MainControllerUtilities.getPlacementGameAccent(game.isThirdPlace() ? 3 : game == schedule.getChampionshipGame() ? 1 : 0),
-        this::reorderGame, dragDropEnabled,
-        player1Spinner, player2Spinner, roundsPagination, currentGameIndex, displayedRoundStart);
+        this::reorderGame, dragDropEnabled, scheduleReveal::isPlaying,
+        () -> player1Spinner.getValue() > 0 || player2Spinner.getValue() > 0,
+        currentGameIndex, displayedRoundStart,
+        () -> scheduleReveal.slideTo(MainControllerUtilities.getPreferredScheduleHeight(
+            scheduleListView, rightVBox, rightTopVBox, roundsPagination, paginationVSpacer)));
         MainControllerUtilities.configurePlayersTable(playersTableView, removePlayerButton);
         playerRowAnimation = new PlayerRowAnimation(root, playersTableView);
         MainControllerUtilities.configureNameColumn(nameColumn);
@@ -412,6 +417,7 @@ public class MainController
     {
         if(hideScheduleToggle.isSelected())
         {
+            scheduleDrag.interrupt();
             scheduleReveal.stop();
             rightCenterVBox.setVisible(false);
             roundsStackPane.setVisible(false);
@@ -790,6 +796,7 @@ public class MainController
     {
         if(schedule.isEmpty())
             return;
+        scheduleDrag.interrupt();
         scheduleReveal.stop();
         int roundIndex = roundsPagination.getCurrentPageIndex();
         if(roundIndex >= schedule.getNumRounds())
@@ -816,7 +823,9 @@ public class MainController
         if(schedule.isEmpty() || editingBracket || openingIntro != null || playoffIntro != null)
             return;
         schedule.changeGameIndex(oldIndex, newIndex);
-        displayRound();
+        // A dropped row is already in place, so redrawing would only disturb its settle.
+        if(!scheduleListView.getItems().equals(schedule.getGamesInRound(roundsPagination.getCurrentPageIndex())))
+            displayRound();
         if(historyView != null) historyView.refresh(schedule);
         if(!tournamentIsActive.get() || currentGame == null)
             return;
@@ -1198,6 +1207,7 @@ public class MainController
     {
         if(tournamentIsActive.get())
             return;
+        scheduleDrag.interrupt();
         if(!schedule.isEmpty() && rightCenterVBox.isVisible()) scheduleReveal.playClear();
         schedule = new Schedule();
         currentGame = null;
@@ -1379,6 +1389,7 @@ public class MainController
      */
     private void refreshSchedule()
     {
+        scheduleDrag.interrupt();
         int page = roundsPagination.getCurrentPageIndex();
         numGamesRemaining = schedule.getNumGamesRemaining();
         numGamesRemainingLabel.setText(Integer.toString(numGamesRemaining));

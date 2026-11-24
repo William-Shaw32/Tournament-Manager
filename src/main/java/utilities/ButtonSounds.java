@@ -10,6 +10,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.Clip;
+import javax.sound.sampled.FloatControl;
 import javax.sound.sampled.LineUnavailableException;
 import javax.sound.sampled.UnsupportedAudioFileException;
 import javafx.beans.value.ObservableBooleanValue;
@@ -47,13 +48,22 @@ public final class ButtonSounds
         GAME_ENDED("/audio/game-ended.wav"),
         PLAYOFF_CARD_FALL("/audio/playoff-card-fall.wav"),
         PLAYOFF_CARD_LAND("/audio/playoff-card-land.wav"),
-        WARNING_ALERT("/audio/warning-alert.wav");
+        WARNING_ALERT("/audio/warning-alert.wav"),
+        SCHEDULE_PICKUP("/audio/button-press.wav", -14f),
+        SCHEDULE_DROP("/audio/button-press-down.wav", -8f);
 
         private final String resource;
+        private final float gainDecibels;
 
         Sound(String resource)
         {
+            this(resource, 0f);
+        }
+
+        Sound(String resource, float gainDecibels)
+        {
             this.resource = resource;
+            this.gainDecibels = gainDecibels;
         }
     }
 
@@ -147,6 +157,16 @@ public final class ButtonSounds
     public static void playPlayoffCardLand(Node source)
     {
         Event.fireEvent(source, new SoundRequest(Sound.PLAYOFF_CARD_LAND));
+    }
+
+    public static void playSchedulePickup(Node source)
+    {
+        Event.fireEvent(source, new SoundRequest(Sound.SCHEDULE_PICKUP));
+    }
+
+    public static void playScheduleDrop(Node source)
+    {
+        Event.fireEvent(source, new SoundRequest(Sound.SCHEDULE_DROP));
     }
 
     public void install()
@@ -279,6 +299,11 @@ public final class ButtonSounds
         {
             clip = AudioSystem.getClip();
             clip.open(sample);
+            if(sound.gainDecibels != 0 && clip.isControlSupported(FloatControl.Type.MASTER_GAIN))
+            {
+                FloatControl gain = (FloatControl)clip.getControl(FloatControl.Type.MASTER_GAIN);
+                gain.setValue(Math.clamp(sound.gainDecibels, gain.getMinimum(), gain.getMaximum()));
+            }
             clips.computeIfAbsent(sound, key -> new ArrayList<>(2)).add(clip);
         }
         catch(IOException | LineUnavailableException | UnsupportedAudioFileException | IllegalArgumentException exception)
