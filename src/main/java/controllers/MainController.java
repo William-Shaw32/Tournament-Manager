@@ -69,6 +69,7 @@ import utilities.DragDropUtilities;
 import utilities.DynamicColouringUtilities;
 import utilities.MainControllerUtilities;
 import utilities.ScheduleDrag;
+import utilities.TextMotion;
 import utilities.SpinnerMotion;
 
 /**
@@ -133,6 +134,10 @@ public class MainController
     private ScoreboardTransition scoreboardTransition;
     private StandingAward standingAward;
     private StandingsReorder standingsReorder;
+    private TextMotion textMotion;
+    private int shownRound = -1;
+    private ScheduleSlide scheduleSlide;
+    private Schedule shownSchedule;
     private Queue<Color> cachedColours = new ArrayDeque<>();
     private Game currentGame;
     private final Set<Game> startedPlacementGames = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -246,12 +251,13 @@ public class MainController
         // Configures the dynamic behaviour of the schedule list view
         MainControllerUtilities.configureScheduleListView(scheduleListView, root, editScheduleToggle);
         scheduleReveal = new ScheduleReveal(scheduleListView, this::updateScheduleActions);
+        scheduleSlide = new ScheduleSlide(root, scheduleListView);
         rightVBox.heightProperty().addListener((obs, o, n) -> resizeSchedule());
         rightTopVBox.heightProperty().addListener((obs, o, n) -> resizeSchedule());
         // Makes the schedule list view draggable
         scheduleDrag = DragDropUtilities.configureDragDrop(scheduleListView, root, MainControllerUtilities::createScheduleMatchup,
         game -> MainControllerUtilities.getPlacementGameAccent(game.isThirdPlace() ? 3 : game == schedule.getChampionshipGame() ? 1 : 0),
-        this::reorderGame, dragDropEnabled, scheduleReveal::isPlaying,
+        this::reorderGame, dragDropEnabled, () -> scheduleReveal.isPlaying() || scheduleSlide.isPlaying(),
         () -> player1Spinner.getValue() > 0 || player2Spinner.getValue() > 0,
         currentGameIndex, displayedRoundStart,
         () -> scheduleReveal.slideTo(MainControllerUtilities.getPreferredScheduleHeight(
@@ -270,6 +276,19 @@ public class MainController
             MainControllerUtilities.resizePlayersTable(playersTableView, rightVBox, rightTopVBox));
         // Configures the players table columns (Particularily the refresh maping)
         MainControllerUtilities.configureAllTableColumns(nameColumn, winsColumn, playedColumn, ratioColumn);
+        textMotion = new TextMotion(root);
+        textMotion.install(winsColumn);
+        textMotion.install(playedColumn);
+        textMotion.installFade(ratioColumn);
+        textMotion.install(numGamesRemainingLabel);
+        for(Button action : List.of(endGameButton, generateScheduleButton, startEndTournamentButton))
+            textMotion.installFade(action);
+        textMotion.installFade(scoreboardRoundLabel);
+        // The playoff heading fades in when it first appears above the scoreboard.
+        scoreboardRoundLabel.textProperty().addListener((property, before, after) -> {
+            if((before == null || before.isEmpty()) && after != null && !after.isEmpty())
+                textMotion.fadeIn(scoreboardRoundBanner);
+        });
         // Lister to cache the selected player whenever a row of the table view is selected
         playersTableView.getSelectionModel().selectedItemProperty().addListener(
             (obs, oldP, newP) -> {
@@ -431,6 +450,7 @@ public class MainController
         {
             scheduleDrag.interrupt();
             scheduleReveal.stop();
+            scheduleSlide.stop();
             rightCenterVBox.setVisible(false);
             roundsStackPane.setVisible(false);
         }
@@ -694,18 +714,23 @@ public class MainController
     private void onNameEditCommit(TableColumn.CellEditEvent<Player, String> e) 
     {
         Player player = e.getRowValue();
+        String oldName = player.getName();
         player.setName(e.getNewValue());
         playersTableView.refresh();
         refreshBracketView();
         if(schedule == null || schedule.isEmpty())
             return;
         displayRound();
+        // The table keeps its own editing look, while the schedule and scoreboard crossfade to the new name.
+        textMotion.fadeText(scheduleListView, oldName, player.getName());
         if(!tournamentIsActive.get() || currentGame == null || !currentGame.isReady())
             return;
         if(player == playerA)
             player1ScoreLabel.setText(player.getName());
         else if(player == playerB)
             player2ScoreLabel.setText(player.getName());
+        if(player == playerA || player == playerB)
+            textMotion.fadeText(player == playerA ? player1ScoreLabel : player2ScoreLabel, oldName, player.getName());
     }
 
 
@@ -844,13 +869,23 @@ public class MainController
             return;
         scheduleDrag.interrupt();
         scheduleReveal.stop();
+        scheduleSlide.stop();
         int roundIndex = roundsPagination.getCurrentPageIndex();
         if(roundIndex >= schedule.getNumRounds())
             return;
+        // Moving between rounds of the same schedule slides the games. A new schedule has its own reveal.
+        int roundStep = schedule == shownSchedule ? Integer.compare(roundIndex, shownRound) : 0;
+        var leavingRound = roundStep == 0 ? null : scheduleSlide.capture();
+        String previousTitle = roundTitleLabel.getText();
         roundTitleLabel.setText(schedule.getRoundName(roundIndex));
+        // Paging forward slides the title in from the right, and paging back from the left.
+        textMotion.slide(roundTitleLabel, previousTitle, Integer.compare(roundIndex, shownRound));
+        shownRound = roundIndex;
         displayedRoundStart.set(schedule.getRoundStartIndex(roundIndex));
         scheduleListView.getItems().setAll(schedule.getGamesInRound(roundIndex));
         resizeSchedule();
+        scheduleSlide.play(leavingRound, roundStep);
+        shownSchedule = schedule;
     }
 
     private void resizeSchedule()

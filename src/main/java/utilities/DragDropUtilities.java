@@ -97,6 +97,8 @@ public class DragDropUtilities
             {
                 private final Region placementStripe = new Region();
                 private final StackPane rowGraphic = new StackPane();
+                private Game builtFor;
+                private String builtMatchup;
 
                 {
                     // Keeps the marker independent of selection, focus, and drag background styling
@@ -158,7 +160,13 @@ public class DragDropUtilities
                         placementStripe.setVisible(accent != null);
                         if(accent != null)
                             placementStripe.setBackground(new Background(new BackgroundFill(accent, CornerRadii.EMPTY, Insets.EMPTY)));
-                        rowGraphic.getChildren().setAll(renderer.build(item), placementStripe);
+                        // Keep the same labels while the matchup reads the same, so text changes can fade on them.
+                        if(item != builtFor || !item.toString().equals(builtMatchup))
+                        {
+                            rowGraphic.getChildren().setAll(renderer.build(item), placementStripe);
+                            builtFor = item;
+                            builtMatchup = item.toString();
+                        }
                         showRow();
                         // Dim played games
                         setOpacity(item.getPlayed() ? 0.40 : 1.0);

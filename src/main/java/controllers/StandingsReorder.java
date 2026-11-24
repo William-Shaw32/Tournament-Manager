@@ -58,7 +58,7 @@ final class StandingsReorder
     private Scene pulseScene;
     private long startedAt;
     private double delay;
-    private boolean captured;
+    private final List<Player> captureAttempted = new ArrayList<>();
     private boolean playing;
 
     StandingsReorder(StackPane root, TableView<Player> table)
@@ -110,7 +110,7 @@ final class StandingsReorder
         }
         finalOrder = new ArrayList<>(after);
         delay = delayMillis;
-        captured = false;
+        captureAttempted.clear();
         playing = true;
         startedAt = System.nanoTime();
         pulseScene = scene;
@@ -182,9 +182,14 @@ final class StandingsReorder
     {
         if(!playing || !(table.lookup(".virtual-flow") instanceof VirtualFlow<?> flow)) return;
         double time = elapsed();
-        if(!captured) captureMovers();
         int active = activeMove(time);
         Player lifted = active < 0 ? null : moves.get(active).player();
+        // Each row is pictured as its move begins, after its new numbers have finished spinning in.
+        if(lifted != null && !captureAttempted.contains(lifted))
+        {
+            captureAttempted.add(lifted);
+            captureMover(moves.get(active));
+        }
         double rowHeight = table.getFixedCellSize();
         for(Node node : table.lookupAll(".table-row-cell"))
         {
@@ -205,30 +210,26 @@ final class StandingsReorder
         Platform.requestNextPulse();
     }
 
-    private void captureMovers()
+    private void captureMover(Move move)
     {
-        captured = true;
         if(!(table.lookup(".virtual-flow") instanceof VirtualFlow<?> flow)) return;
         Node viewport = flow.lookup(".clipped-container");
         if(viewport == null) return;
         double scale = root.getScene().getWindow().getOutputScaleX();
-        for(Move move : moves)
-        {
-            if(!(flow.getVisibleCell(finalOrder.indexOf(move.player())) instanceof TableRow<?> row)
-                || row.getItem() != move.player()) continue;
-            SnapshotParameters parameters = new SnapshotParameters();
-            parameters.setFill(Color.TRANSPARENT);
-            parameters.setTransform(Transform.scale(scale, scale));
-            ImageView floater = new ImageView(row.snapshot(parameters, null));
-            floater.setFitWidth(row.getWidth());
-            floater.setFitHeight(row.getHeight());
-            floater.setEffect(new DropShadow(BlurType.GAUSSIAN, Color.rgb(3, 5, 18, 0.65), 0, 0.15, 0, 0));
-            floater.setVisible(false);
-            floaters.put(move.player(), floater);
-            floaterOffsets.put(move.player(), row.localToScene(row.getLayoutBounds()).getMinX()
-                - viewport.localToScene(viewport.getLayoutBounds()).getMinX());
-            overlay.getChildren().add(floater);
-        }
+        if(!(flow.getVisibleCell(finalOrder.indexOf(move.player())) instanceof TableRow<?> row)
+            || row.getItem() != move.player()) return;
+        SnapshotParameters parameters = new SnapshotParameters();
+        parameters.setFill(Color.TRANSPARENT);
+        parameters.setTransform(Transform.scale(scale, scale));
+        ImageView floater = new ImageView(row.snapshot(parameters, null));
+        floater.setFitWidth(row.getWidth());
+        floater.setFitHeight(row.getHeight());
+        floater.setEffect(new DropShadow(BlurType.GAUSSIAN, Color.rgb(3, 5, 18, 0.65), 0, 0.15, 0, 0));
+        floater.setVisible(false);
+        floaters.put(move.player(), floater);
+        floaterOffsets.put(move.player(), row.localToScene(row.getLayoutBounds()).getMinX()
+            - viewport.localToScene(viewport.getLayoutBounds()).getMinX());
+        overlay.getChildren().add(floater);
         overlay.toFront();
     }
 

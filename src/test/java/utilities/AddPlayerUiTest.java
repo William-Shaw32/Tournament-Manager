@@ -621,6 +621,183 @@ public class AddPlayerUiTest
         });
     }
 
+    @Test public void updatedStatsAndRemainingGamesSpinToTheirNewNumbers() throws Exception
+    {
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                dragSchedule(controller, 4, 3);
+                startTournament(stage, controller);
+                settleScoreboard();
+                letAnimationRun(0.2);
+                Object motion = field(controller, "textMotion");
+                java.util.Map<?, ?> spins = field(motion, "changes");
+                Label remaining = field(controller, "numGamesRemainingLabel");
+                String before = remaining.getText();
+
+                spinner(controller, "player1Spinner").getValueFactory().setValue(11);
+                button(controller, "endGameButton").fire();
+                assertEquals("The count changes immediately", Integer.toString(Integer.parseInt(before) - 1), remaining.getText());
+                letAnimationRun(0.05);
+                // The remaining count plus each player's games played and the winner's wins.
+                assertTrue("Numbers spin to their new values", spins.size() >= 3);
+                assertTrue(remaining.getChildrenUnmodifiable().stream()
+                    .anyMatch(node -> node instanceof Text text && text.getClip() != null));
+
+                letAnimationRun(0.3);
+                assertTrue("Every spin finishes", spins.isEmpty());
+                assertTrue(remaining.getChildrenUnmodifiable().stream()
+                    .noneMatch(node -> node instanceof Text text && text.getClip() instanceof javafx.scene.shape.Rectangle clip
+                        && clip.getWidth() == 0));
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    private static Text textOf(javafx.scene.control.Labeled labeled)
+    {
+        return (Text)labeled.getChildrenUnmodifiable().stream().filter(Text.class::isInstance).reduce((a, b) -> b).orElseThrow();
+    }
+
+    @Test public void roundTitleSlidesWithThePageAndButtonsCrossfadeTheirWording() throws Exception
+    {
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                Button generate = button(controller, "generateScheduleButton");
+                dragSchedule(controller, 5, 4);
+                letAnimationRun(0.05);
+                Object motion = field(controller, "textMotion");
+                java.util.Map<Text, ?> changes = field(motion, "changes");
+                assertEquals("Regenerate", generate.getText());
+                letAnimationRun(0.3);
+
+                spinner(controller, "gamesEachSpinner").getValueFactory().setValue(8);
+                button(controller, "generateScheduleButton").fire();
+                letAnimationRun(1.5);
+                Label title = field(controller, "roundTitleLabel");
+                Pagination pages = field(controller, "roundsPagination");
+                assertTrue(pages.getPageCount() > 1);
+                pages.setCurrentPageIndex(1);
+                assertEquals("The title changes immediately", "Round Robin 2", title.getText());
+                letAnimationRun(0.05);
+                assertTrue("The title slides", changes.containsKey(textOf(title)));
+                var change = changes.get(textOf(title));
+                Text outgoing = field(change, "outgoing");
+                letAnimationRun(0.06);
+                assertTrue("Paging forward moves the old title to the left", outgoing.getTranslateX() < 0);
+                letAnimationRun(0.3);
+                assertTrue(changes.isEmpty());
+
+                button(controller, "startEndTournamentButton").fire();
+                assertEquals("End Tournament", button(controller, "startEndTournamentButton").getText());
+                letAnimationRun(0.05);
+                assertTrue("Button wording crossfades", changes.containsKey(textOf(button(controller, "startEndTournamentButton"))));
+                finishOpeningIntro(stage);
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    @Test public void changingRoundsSlidesTheScheduleTheWayThePageMoved() throws Exception
+    {
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                ListView<Game> list = dragSchedule(controller, 4, 9);
+                Schedule schedule = field(controller, "schedule");
+                Object slide = field(controller, "scheduleSlide");
+                Pagination pages = field(controller, "roundsPagination");
+                assertFalse("A new schedule uses its own reveal", (boolean)invoke(slide, "isPlaying"));
+
+                pages.setCurrentPageIndex(1);
+                assertEquals("The new round is in the list at once", schedule.getGamesInRound(1), list.getItems());
+                assertTrue((boolean)invoke(slide, "isPlaying"));
+                letAnimationRun(0.08);
+                assertTrue("Moving forward brings the new games in from the right",
+                    list.lookupAll(".list-cell").stream().anyMatch(cell -> cell instanceof ListCell<?> row
+                        && row.getGraphic() != null && row.getGraphic().getTranslateX() > 1));
+                letAnimationRun(0.35);
+                assertFalse((boolean)invoke(slide, "isPlaying"));
+                for(var cell : list.lookupAll(".list-cell"))
+                    if(cell instanceof ListCell<?> row && row.getGraphic() != null)
+                    {
+                        assertEquals(0, row.getGraphic().getTranslateX(), 0.01);
+                        assertEquals(1, row.getGraphic().getOpacity(), 0.01);
+                    }
+
+                pages.setCurrentPageIndex(0);
+                letAnimationRun(0.08);
+                assertTrue("Moving back brings the games in from the left",
+                    list.lookupAll(".list-cell").stream().anyMatch(cell -> cell instanceof ListCell<?> row
+                        && row.getGraphic() != null && row.getGraphic().getTranslateX() < -1));
+                letAnimationRun(0.35);
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    private static Object invoke(Object target, String method)
+    {
+        try
+        {
+            var call = target.getClass().getDeclaredMethod(method);
+            call.setAccessible(true);
+            return call.invoke(target);
+        }
+        catch(ReflectiveOperationException exception) { throw new AssertionError(exception); }
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test public void renamedPlayerCrossfadesInTheScheduleAndScoreboard() throws Exception
+    {
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                dragSchedule(controller, 4, 3);
+                startTournament(stage, controller);
+                settleScoreboard();
+                letAnimationRun(0.2);
+                Object motion = field(controller, "textMotion");
+                java.util.Map<?, ?> changes = field(motion, "changes");
+                TableView<Player> table = field(controller, "playersTableView");
+                Player renamed = field(controller, "playerA");
+                var nameColumn = (javafx.scene.control.TableColumn<Player, String>)table.getColumns().getFirst();
+                var position = new javafx.scene.control.TablePosition<>(table, table.getItems().indexOf(renamed), nameColumn);
+                var commit = new javafx.scene.control.TableColumn.CellEditEvent<>(table, position,
+                    javafx.scene.control.TableColumn.editCommitEvent(), "Nova");
+                try
+                {
+                    var handler = MainController.class.getDeclaredMethod("onNameEditCommit", javafx.scene.control.TableColumn.CellEditEvent.class);
+                    handler.setAccessible(true);
+                    handler.invoke(controller, commit);
+                }
+                catch(ReflectiveOperationException exception) { throw new AssertionError(exception); }
+
+                assertEquals("Nova", renamed.getName());
+                assertEquals("Nova", ((Label)field(controller, "player1ScoreLabel")).getText());
+                letAnimationRun(0.05);
+                // The scoreboard card and every schedule entry with the player crossfade to the new name.
+                assertTrue(changes.size() >= 2);
+                letAnimationRun(0.3);
+                assertTrue(changes.isEmpty());
+            }
+            finally { stage.close(); }
+        });
+    }
+
     @Test public void playersSlideToTheirNewStandingsWithoutChangingTheTableHeight() throws Exception
     {
         onFxThread(40, () ->
