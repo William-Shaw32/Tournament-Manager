@@ -41,6 +41,7 @@ Requires JDK 25 or newer. Maven and JavaFX come through the wrapper.
 - Run `.\mvnw.cmd test` after logic changes. Run the UI tests after changes to
   flows they cover. Say plainly when a visual change has not been seen running.
 - Package and folder names must match exactly, including case.
+- Maven builds to `target/maven`. VS Code's Java tooling owns `target/classes`, so keep them separate.
 
 ## Sharing work between agents
 

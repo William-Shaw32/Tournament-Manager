@@ -1161,7 +1161,6 @@ public class AddPlayerUiTest
         });
     }
 
-    @SuppressWarnings("unchecked")
     @Test public void newcomerIsImmediatelySortedIntoStandings() throws Exception
     {
         onFxThread(() ->
@@ -1547,7 +1546,7 @@ public class AddPlayerUiTest
                 // Roster changes are separate from the schedule-edit draft.
                 button(controller, "generateScheduleButton").fire();
                 spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(2);
-                ((TableView<Player>)field(controller, "playersTableView")).getSelectionModel().selectFirst();
+                AddPlayerUiTest.<TableView<Player>>field(controller, "playersTableView").getSelectionModel().selectFirst();
                 assertTrue(button(controller, "addPlayerButton").isDisabled());
                 assertTrue(button(controller, "removePlayerButton").isDisabled());
                 button(controller, "addPlayerButton").fire();
@@ -1559,7 +1558,7 @@ public class AddPlayerUiTest
                 button(controller, "generateScheduleButton").fire();
                 assertEquals(2, ((Schedule)field(controller, "schedule")).getPlayoffPlayerCount());
                 assertFalse(button(controller, "addPlayerButton").isDisabled());
-                ((TableView<Player>)field(controller, "playersTableView")).getSelectionModel().selectFirst();
+                AddPlayerUiTest.<TableView<Player>>field(controller, "playersTableView").getSelectionModel().selectFirst();
                 assertFalse(button(controller, "removePlayerButton").isDisabled());
             }
             finally { stage.close(); }
@@ -1590,7 +1589,7 @@ public class AddPlayerUiTest
                 ArrayList<Player> roster = field(controller, "players");
                 assertTrue(roster.stream().anyMatch(player -> player.getPlacement() == 1));
                 assertTrue(button(controller, "addPlayerButton").isDisabled());
-                ((TableView<Player>)field(controller, "playersTableView")).getSelectionModel().selectFirst();
+                AddPlayerUiTest.<TableView<Player>>field(controller, "playersTableView").getSelectionModel().selectFirst();
                 assertTrue(button(controller, "removePlayerButton").isDisabled());
                 button(controller, "addPlayerButton").fire();
                 assertSame(completed, field(controller, "schedule"));
@@ -1628,7 +1627,7 @@ public class AddPlayerUiTest
                 assertEquals("", ((javafx.scene.control.Label)field(controller, "player1ScoreLabel")).getText());
                 assertEquals("", ((javafx.scene.control.Label)field(controller, "player2ScoreLabel")).getText());
                 assertFalse(button(controller, "addPlayerButton").isDisabled());
-                ((TableView<Player>)field(controller, "playersTableView")).getSelectionModel().selectFirst();
+                AddPlayerUiTest.<TableView<Player>>field(controller, "playersTableView").getSelectionModel().selectFirst();
                 assertFalse(button(controller, "removePlayerButton").isDisabled());
                 assertFalse(button(controller, "generateScheduleButton").isDisabled());
                 stage.getScene().getRoot().applyCss();

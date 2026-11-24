@@ -18,6 +18,8 @@
     <java.version>25</java.version>
     <javafx.version>25</javafx.version>
     <maven.compiler.release>${java.version}</maven.compiler.release>
+    <!-- Maven builds stay apart from VS Code's compiler so neither can overwrite the other's classes -->
+    <app.build.directory>${project.basedir}/target/maven</app.build.directory>
   </properties>
 
   <dependencies>
@@ -40,6 +42,7 @@
   </dependencies>
 
   <build>
+    <directory>${app.build.directory}</directory>
     <plugins>
       <!-- Maven Compiler Plugin -->
       <plugin>
@@ -77,6 +80,21 @@
         </plugin>
       </plugins>
   </build>
+
+  <profiles>
+    <!-- VS Code's Java tooling sets m2e.version and keeps using target/classes -->
+    <profile>
+      <id>vscode-java</id>
+      <activation>
+        <property>
+          <name>m2e.version</name>
+        </property>
+      </activation>
+      <properties>
+        <app.build.directory>${project.basedir}/target</app.build.directory>
+      </properties>
+    </profile>
+  </profiles>
 
   <reporting>
     <plugins>

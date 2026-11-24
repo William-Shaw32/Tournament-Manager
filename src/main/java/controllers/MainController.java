@@ -77,8 +77,6 @@ import utilities.ScheduleDrag;
  */
 public class MainController     
 {
-    private static final boolean THIRD_PLACE_INTRO_ENABLED = false;
-
     // UI objects
     @FXML private StackPane root;
     @FXML private HBox mainHBox;
@@ -709,12 +707,11 @@ public class MainController
             beginPlayoffs();
             return;
         }
-        FinalIntro.Match placement = pendingPlacementIntro();
-        if(placement != null)
+        if(finalIntroPending())
         {
             startedPlacementGames.add(currentGame);
             loadCurrentGame();
-            playFinalIntro(placement);
+            playFinalIntro();
             return;
         }
         // Checks player scores
@@ -969,7 +966,7 @@ public class MainController
         if(!currentGame.isReady())
             return;
         int roundIndex = schedule.getRoundIndex(currentGameIndex.get());
-        if(pendingPlacementIntro() != null)
+        if(finalIntroPending())
             clearScoreboard();
         else
             populateScoreboard(roundIndex);
@@ -1022,11 +1019,11 @@ public class MainController
         intro.play();
     }
 
-    private void playFinalIntro(FinalIntro.Match match)
+    private void playFinalIntro()
     {
         Window owner = root.getScene().getWindow();
-        Stage popup = createIntroPopup(owner, match.title(), 16.0 / 9, 960, 0.72);
-        FinalIntro intro = new FinalIntro(match, playerA.getName(), playerB.getName(), () -> {
+        Stage popup = createIntroPopup(owner, "Final", 16.0 / 9, 960, 0.72);
+        FinalIntro intro = new FinalIntro(playerA.getName(), playerB.getName(), () -> {
             finalIntro = null;
             mainHBox.setDisable(false);
             popup.hide();
@@ -1121,13 +1118,11 @@ public class MainController
             && currentGame != null && currentGame.isPlayoff() && gamesEachSpinner.getValue() > 0;
     }
 
-    private FinalIntro.Match pendingPlacementIntro()
+    private boolean finalIntroPending()
     {
-        if(!tournamentIsActive.get() || !schedule.playoffsStarted() || currentGame == null
-            || !currentGame.isReady() || startedPlacementGames.contains(currentGame))
-            return null;
-        if(THIRD_PLACE_INTRO_ENABLED && currentGame.isThirdPlace()) return FinalIntro.Match.THIRD_PLACE;
-        return currentGame == schedule.getChampionshipGame() ? FinalIntro.Match.CHAMPIONSHIP : null;
+        return tournamentIsActive.get() && schedule.playoffsStarted() && currentGame != null
+            && currentGame.isReady() && !startedPlacementGames.contains(currentGame)
+            && currentGame == schedule.getChampionshipGame();
     }
 
     private void beginPlayoffs()
@@ -1330,9 +1325,9 @@ public class MainController
         boolean active = tournamentIsActive.get();
         playersTableView.pseudoClassStateChanged(PseudoClass.getPseudoClass("stats-frozen"), schedule.playoffsStarted());
         boolean waitingForPlayoffs = awaitingPlayoffs();
-        FinalIntro.Match pendingPlacement = pendingPlacementIntro();
+        boolean finalPending = finalIntroPending();
         boolean showingCeremony = openingIntro != null || playoffIntro != null;
-        boolean waiting = waitingForPlayoffs || pendingPlacement != null || showingCeremony;
+        boolean waiting = waitingForPlayoffs || finalPending || showingCeremony;
         boolean playing = active && currentGame != null && currentGame.isReady() && !editingBracket && !waiting;
         gamesEachSpinner.setDisable(players.size() < 2 || (active && (!editingBracket || playerEntryClosed())));
         playersAdvancingSpinner.setDisable(players.size() < 2 || (active && !editingBracket));
@@ -1344,12 +1339,7 @@ public class MainController
         removePlayerButton.setDisable(playersTableView.getSelectionModel().getSelectedItem() == null
             || (active && (editingBracket || players.size() <= 2 || playerEntryClosed())));
         startEndTournamentButton.setDisable(editingBracket || (!active && schedule.isEmpty()));
-        endGameButton.setText(switch(pendingPlacement)
-        {
-            case THIRD_PLACE -> "3RD PLACE";
-            case CHAMPIONSHIP -> "Start Final";
-            case null -> waitingForPlayoffs ? "Start Playoffs" : "End Game";
-        });
+        endGameButton.setText(finalPending ? "Start Final" : waitingForPlayoffs ? "Start Playoffs" : "End Game");
         endGameButton.pseudoClassStateChanged(PseudoClass.getPseudoClass("awaiting-playoffs"), waitingForPlayoffs);
         endGameButton.setDisable(showingCeremony || (!playing && !(waiting && !editingBracket)));
         player1Spinner.setDisable(!playing);

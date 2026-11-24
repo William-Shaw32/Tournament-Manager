@@ -53,10 +53,6 @@
     -intro-button-accent: #ffe69a;
 }
 
-.final-intro:third-place {
-    -intro-button-accent: #dca6f5;
-}
-
 .final-intro .final-intro-continue {
     -fx-background-color: #101226;
     -fx-background-radius: 18px;
