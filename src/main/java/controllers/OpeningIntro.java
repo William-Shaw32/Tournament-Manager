@@ -168,7 +168,8 @@ final class OpeningIntro extends StackPane
         double walkOut = ease(WALK_OUT, WALK_OUT + 0.18, time) * (1 - ease(EXIT - 0.15, EXIT, time));
         double stride = Math.max(walkIn, walkOut);
         double facing = 1 - 2 * ease(TURN, WALK_OUT, time);
-        double salute = ease(0.58, 1.13, time) * (1 - ease(3.16, 3.48, time));
+        // Use the same lowered-paddle walk as the Final, then raise the paddles at the mark.
+        double salute = ease(MEET, MEET + 0.30, time) * (1 - ease(3.16, 3.48, time));
         double bow = ease(3.42, 3.94, time) * (1 - ease(4.16, 4.70, time));
         drawAthlete(art, left, leftName, x, facing, phase, stride, salute, bow);
         drawAthlete(art, right, rightName, WIDTH - x, -facing, phase + 0.5, stride, salute, bow);
