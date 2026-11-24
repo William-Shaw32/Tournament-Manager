@@ -4,10 +4,11 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.BooleanSupplier;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.Clip;
 import javax.sound.sampled.FloatControl;
@@ -21,7 +22,6 @@ import javafx.event.EventHandler;
 import javafx.event.EventType;
 import javafx.scene.Node;
 import javafx.scene.Scene;
-import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.Pagination;
 import javafx.scene.control.Spinner;
@@ -43,7 +43,7 @@ public final class ButtonSounds
         DOWN("/audio/button-press-down.wav"),
         PAGE_FORWARD("/audio/page-forward.wav"),
         PAGE_BACK("/audio/page-back.wav"),
-        VIEWER_OPEN("/audio/viewer-portal-open.wav"),
+        VIEWER_PORTAL("/audio/viewer-portal-open.wav"),
         SCHEDULE_COMPLETE("/audio/schedule-generated.wav"),
         GAME_ENDED("/audio/game-ended.wav"),
         PLAYOFF_CARD_FALL("/audio/playoff-card-fall.wav"),
@@ -78,10 +78,11 @@ public final class ButtonSounds
         }
     }
 
-    private final ExecutorService playback =
-        Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon().name("button-sound").factory());
+    private final ScheduledExecutorService playback =
+        Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().daemon().name("button-sound").factory());
     private final AtomicBoolean pressPending = new AtomicBoolean();
     private final EnumMap<Sound, List<Clip>> clips = new EnumMap<>(Sound.class);
+    private ScheduledFuture<?> pendingWarning;
 
     private final EventHandler<ActionEvent> buttonAction = event -> {
         if(event.getTarget() instanceof ButtonBase button && !button.isDisabled())
@@ -93,35 +94,25 @@ public final class ButtonSounds
     private final EventHandler<MouseEvent> spinnerPress = this::playSpinnerPress;
     private final EventHandler<KeyEvent> navigationKey = this::playNavigationKey;
     private final EventHandler<SoundRequest> soundRequested =
-        event -> playback.execute(() -> playClip(event.sound));
+        event -> playback.execute(() -> playRequestedSound(event.sound));
     private final ListChangeListener<Window> windowsChanged = change -> {
         while(change.next())
         {
             for(Window window : change.getRemoved()) detach(window.getScene());
-            for(Window window : change.getAddedSubList())
-            {
-                attach(window.getScene());
-                if(Boolean.TRUE.equals(window.getProperties().get(Sound.VIEWER_OPEN)))
-                    playback.execute(() -> playClip(Sound.VIEWER_OPEN));
-                if(window.getProperties().get(Sound.WARNING_ALERT) instanceof BooleanSupplier warning
-                    && warning.getAsBoolean())
-                    playback.execute(() -> playClip(Sound.WARNING_ALERT));
-            }
+            for(Window window : change.getAddedSubList()) attach(window.getScene());
         }
     };
 
-    public static void enableViewerOpenSound(Window window)
+    /** Plays the vortex cue when a viewer enters or leaves. */
+    public static void playViewerPortal(Node source)
     {
-        window.getProperties().put(Sound.VIEWER_OPEN, Boolean.TRUE);
+        Event.fireEvent(source, new SoundRequest(Sound.VIEWER_PORTAL));
     }
 
-    static void enableWarningAlertSound(Alert alert)
+    /** Requests the warning cue once the popup is visible and the portal audio has finished. */
+    public static void playWarningAlert(Node source)
     {
-        Window window = alert.getDialogPane().getScene().getWindow();
-        // Callers can replace the buttons with decision options before showing the alert.
-        BooleanSupplier warning = () -> alert.getAlertType() == Alert.AlertType.WARNING
-            && alert.getButtonTypes().size() == 1;
-        window.getProperties().put(Sound.WARNING_ALERT, warning);
+        Event.fireEvent(source, new SoundRequest(Sound.WARNING_ALERT));
     }
 
     public static void muteWhile(ButtonBase button, ObservableBooleanValue condition)
@@ -180,8 +171,11 @@ public final class ButtonSounds
     {
         Window.getWindows().removeListener(windowsChanged);
         for(Window window : Window.getWindows()) detach(window.getScene());
-        playback.execute(() -> clips.values().forEach(voices -> voices.forEach(Clip::close)));
-        playback.shutdown();
+        playback.execute(() -> {
+            cancelPendingWarning();
+            clips.values().forEach(voices -> voices.forEach(Clip::close));
+            playback.shutdown();
+        });
     }
 
     private void attach(Scene scene)
@@ -270,6 +264,51 @@ public final class ButtonSounds
             try { playClip(sound); }
             finally { pressPending.set(false); }
         });
+    }
+
+    /** Keeps warning and portal audio separate, including when a warning is dismissed quickly. */
+    private void playRequestedSound(Sound sound)
+    {
+        if(sound == Sound.WARNING_ALERT)
+        {
+            cancelPendingWarning();
+            playWarningAfterPortal();
+            return;
+        }
+        if(sound == Sound.VIEWER_PORTAL)
+        {
+            cancelPendingWarning();
+            for(Clip warning : clips.getOrDefault(Sound.WARNING_ALERT, List.of()))
+                if(warning.isRunning()) warning.stop();
+        }
+        playClip(sound);
+    }
+
+    /** Uses the clip position to check again after playback should have drained. */
+    private void playWarningAfterPortal()
+    {
+        List<Clip> portals = clips.get(Sound.VIEWER_PORTAL);
+        if(portals != null && !portals.isEmpty())
+        {
+            Clip portal = portals.getFirst();
+            if(portal.isRunning())
+            {
+                long remaining = portal.getMicrosecondLength() - portal.getMicrosecondPosition();
+                pendingWarning = playback.schedule(this::playWarningAfterPortal,
+                    Math.max(10_000, remaining), TimeUnit.MICROSECONDS);
+                return;
+            }
+        }
+        pendingWarning = null;
+        playClip(Sound.WARNING_ALERT);
+    }
+
+    /** Discards a warning cue that is still waiting for the opening portal. */
+    private void cancelPendingWarning()
+    {
+        if(pendingWarning == null) return;
+        pendingWarning.cancel(false);
+        pendingWarning = null;
     }
 
     private void playClip(Sound sound)

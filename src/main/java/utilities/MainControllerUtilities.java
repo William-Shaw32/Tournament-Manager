@@ -235,7 +235,6 @@ public class MainControllerUtilities
         alert.setHeaderText(header);
         alert.setContentText(content);
         DialogStyling.apply(alert);
-        ButtonSounds.enableWarningAlertSound(alert);
         return alert;
     }
 

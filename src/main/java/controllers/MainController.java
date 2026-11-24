@@ -338,7 +338,7 @@ public class MainController
             historyStage.setTitle("View Game Log");
             historyStage.getIcons().addAll(owner.getIcons());
             historyStage.setScene(new Scene(historyView));
-            ButtonSounds.enableViewerOpenSound(historyStage);
+            ViewerPortal.enableClosing(historyStage);
             historyStage.setMinWidth(660);
             Rectangle2D screen = Screen.getScreensForRectangle(owner.getX(), owner.getY(),
                 owner.getWidth(), owner.getHeight()).getFirst().getVisualBounds();
@@ -346,7 +346,7 @@ public class MainController
             historyStage.setHeight(Math.min(660, screen.getHeight() * 0.9));
         }
         historyView.refresh(schedule);
-        historyStage.show();
+        ViewerPortal.show(historyStage);
         historyView.applyCss();
         double windowFrameHeight = Math.max(0, historyStage.getHeight() - historyStage.getScene().getHeight());
         double minimumHeight = Math.ceil(historyView.minHeight(-1) + windowFrameHeight);
@@ -376,7 +376,7 @@ public class MainController
                 window.setTitle("View Playoff Bracket");
                 window.getIcons().addAll(owner.getIcons());
                 window.setScene(new Scene(bracketRoot));
-                ButtonSounds.enableViewerOpenSound(window);
+                ViewerPortal.enableClosing(window);
                 window.setMinWidth(560);
                 window.setMinHeight(400);
                 Rectangle2D screen = Screen.getScreensForRectangle(owner.getX(), owner.getY(),
@@ -392,13 +392,13 @@ public class MainController
             }
             catch(IOException exception)
             {
-                MainControllerUtilities.createBasicAlert(Alert.AlertType.ERROR, "Bracket View",
-                    "Unable to open bracket", exception.getMessage()).showAndWait();
+                ViewerPortal.showAndWait(MainControllerUtilities.createBasicAlert(Alert.AlertType.ERROR, "Bracket View",
+                    "Unable to open bracket", exception.getMessage()));
                 return;
             }
         }
         refreshBracketView();
-        bracketStage.show();
+        ViewerPortal.show(bracketStage);
         bracketStage.toFront();
         bracketStage.requestFocus();
     }
@@ -425,9 +425,9 @@ public class MainController
         if(numGamesEach % 2 == 1 && players.size() % 2 == 1)
         {
             clearSchedule();
-            MainControllerUtilities.createBasicAlert(
+            ViewerPortal.showAndWait(MainControllerUtilities.createBasicAlert(
                 Alert.AlertType.WARNING, "Warning", "Unable to generate schedule",
-                "If the number of players is odd, then each player must play an even number of games.").showAndWait();
+                "If the number of players is odd, then each player must play an even number of games."));
             return;
         }
         schedule = numGamesEach == 0 ? new Schedule() : new ScheduleBuilder(players, numGamesEach).build();
@@ -570,7 +570,7 @@ public class MainController
         AddPlayerDialog dialog = new AddPlayerDialog(options, gamesEachSpinner.getValue(), expanded.size(),
             playoffGames, completedGames);
         dialog.initOwner(root.getScene().getWindow());
-        Optional<Integer> selected = dialog.showAndWait();
+        Optional<Integer> selected = ViewerPortal.showAndWait(dialog);
         if(selected.isEmpty()) return;
 
         // Build first: cancellation or a construction failure cannot partially change the roster.
@@ -662,7 +662,7 @@ public class MainController
         AddPlayerDialog dialog = new AddPlayerDialog(options, gamesEachSpinner.getValue(), remaining.size(),
             playoffGames, preview.getCountedGamesPlayed(), true);
         dialog.initOwner(root.getScene().getWindow());
-        Optional<Integer> selected = dialog.showAndWait();
+        Optional<Integer> selected = ViewerPortal.showAndWait(dialog);
         if(selected.isEmpty()) return;
 
         Schedule rebuilt = ScheduleRebuilder.rebuild(remaining, preview, selected.get());
@@ -760,10 +760,10 @@ public class MainController
         int player2Score = player2Spinner.getValue();
         if(player1Score == player2Score)
         {
-            MainControllerUtilities.createBasicAlert(
+            ViewerPortal.showAndWait(MainControllerUtilities.createBasicAlert(
                 Alert.AlertType.WARNING, "Warning", 
                 "Score Tied", 
-                "Unable to end game while the score is tied").showAndWait();
+                "Unable to end game while the score is tied"));
             return; 
         }
         if(player1Score < scoreToWin && player2Score < scoreToWin)
@@ -772,7 +772,7 @@ public class MainController
                 "Cannot end game while both players are below the score to win");
             warning.getButtonTypes().setAll(new ButtonType("Close", ButtonBar.ButtonData.CANCEL_CLOSE));
             warning.initOwner(root.getScene().getWindow());
-            warning.showAndWait();
+            ViewerPortal.showAndWait(warning);
             return;
         }
 
@@ -943,7 +943,7 @@ public class MainController
         {
             Alert alert = MainControllerUtilities.createSeedShuffleAlert();
             alert.initOwner(root.getScene().getWindow());
-            Optional<ButtonType> result = alert.showAndWait();
+            Optional<ButtonType> result = ViewerPortal.showAndWait(alert);
             if(result.isEmpty() || result.get().getButtonData() == ButtonBar.ButtonData.CANCEL_CLOSE)
                 return;
             // Takes the displayed player order as the starting seed order for either choice
@@ -998,10 +998,10 @@ public class MainController
             return;
         if(numGamesRemaining > 0)
         {
-            Optional<ButtonType> result = MainControllerUtilities.createDecisionAlert(
+            Optional<ButtonType> result = ViewerPortal.showAndWait(MainControllerUtilities.createDecisionAlert(
                  Alert.AlertType.WARNING, "Warning", 
                 "There are still games remaining", 
-                "Are you sure you want to end the tournament?").showAndWait();
+                "Are you sure you want to end the tournament?"));
             if (!result.isPresent() || result.get().getButtonData() == ButtonBar.ButtonData.CANCEL_CLOSE)
                 return;
         }
@@ -1010,7 +1010,7 @@ public class MainController
                  Alert.AlertType.CONFIRMATION, "End Tournament", 
                 "Player Stats", 
                 "Would you like to clear the player stats?");
-        Optional<ButtonType> result = alert.showAndWait();
+        Optional<ButtonType> result = ViewerPortal.showAndWait(alert);
         if (!result.isPresent() || result.get().getButtonData() == ButtonBar.ButtonData.CANCEL_CLOSE)
             return;
         ButtonType chosen = result.get();
@@ -1388,7 +1388,7 @@ public class MainController
                 "Cannot adjust games each while there is an active game score");
             warning.getButtonTypes().setAll(new ButtonType("Close", ButtonBar.ButtonData.CANCEL_CLOSE));
             warning.initOwner(root.getScene().getWindow());
-            warning.showAndWait();
+            ViewerPortal.showAndWait(warning);
             return;
         }
         var options = new ScheduleFeasibility(players, schedule).nearestOptions(gamesEachSpinner.getValue());
@@ -1397,7 +1397,7 @@ public class MainController
         AddPlayerDialog dialog = new AddPlayerDialog(options, gamesEachSpinner.getValue(), players.size(),
             playoffGames, schedule.getCountedGamesPlayed(), "Adjust Games Each");
         dialog.initOwner(root.getScene().getWindow());
-        Optional<Integer> selected = dialog.showAndWait();
+        Optional<Integer> selected = ViewerPortal.showAndWait(dialog);
         if(selected.isEmpty()) return;
         updatingPlayers = true;
         try
@@ -1590,7 +1590,7 @@ public class MainController
             "Cannot add or remove player while there is an active game score");
         warning.getButtonTypes().setAll(new ButtonType("Close", ButtonBar.ButtonData.CANCEL_CLOSE));
         warning.initOwner(root.getScene().getWindow());
-        warning.showAndWait();
+        ViewerPortal.showAndWait(warning);
         return true;
     }
 
