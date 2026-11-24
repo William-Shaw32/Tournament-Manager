@@ -1,5 +1,11 @@
 # Withdrawal: at most one forfeit
 
+> **Historical note:** This investigation predates live player removal. The app
+> now supports withdrawal using a different policy: played games against the
+> departing player are discounted, with no forfeits. See
+> `BACKEND_SCHEDULING.md` for current behaviour. Statements below that withdrawal
+> is unimplemented, and the test counts, describe the time of this investigation.
+
 **Repeated-withdrawal finding:** The at-most-one-forfeit guarantee below does
 not extend to consecutive withdrawals. A valid first-round counterexample and
 exhaustive small-history checks are documented at the end. It must not be used

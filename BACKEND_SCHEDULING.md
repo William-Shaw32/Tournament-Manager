@@ -145,7 +145,6 @@ playoff settings. Other cases cover repeated additions and skipping completed
 games during advancement.
 
 Live JavaFX integration checks are opt-in because they require a graphical
-desktop: `.\mvnw.cmd -Dtournament.uiTests=true test`. The complete run currently
-passes 909 tests, including three JavaFX tests for disabled options, totals,
-Cancel, confirming additions, result preservation, pending bracket edits, and
-the playoff cutoff. The normal `.\mvnw.cmd test` run skips the live UI class.
+desktop: `.\mvnw.cmd "-Dtournament.uiTests=true" test`. They cover disabled options,
+totals, Cancel, confirming additions, result preservation, pending bracket edits,
+and the playoff cutoff. The normal `.\mvnw.cmd test` run skips the live UI class.
