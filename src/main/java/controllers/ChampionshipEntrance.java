@@ -1,7 +1,6 @@
 package controllers;
 
 import javafx.animation.AnimationTimer;
-import javafx.application.Platform;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.CacheHint;
 import javafx.scene.Group;
@@ -79,38 +78,15 @@ final class ChampionshipEntrance extends Pane
     private final ChampionshipAudio audio = new ChampionshipAudio();
     private double elapsed;
     private boolean requested;
-    private boolean started;
     private boolean ready;
     private boolean stopped;
 
     private final AnimationTimer animation = new AnimationTimer()
     {
-        private boolean firstPulse;
         private long previousPulse;
 
         @Override public void handle(long now)
         {
-            if(!started)
-            {
-                if(!firstPulse)
-                {
-                    firstPulse = true;
-                    return;
-                }
-                stop();
-                var scene = getScene();
-                if(scene != null)
-                {
-                    scene.snapshot(frame -> {
-                        Platform.runLater(() -> {
-                            if(!stopped) audio.startWhenReady(ChampionshipEntrance.this::startMotion);
-                        });
-                        return null;
-                    }, null);
-                }
-                return;
-            }
-
             double before = elapsed;
             if(previousPulse != 0)
                 elapsed += Math.min(0.075, (now - previousPulse) / 1_000_000_000.0);
@@ -153,11 +129,12 @@ final class ChampionshipEntrance extends Pane
         drawFrame(0);
     }
 
+    /** Starts the entrance once the sweep has cleared and the crowd tracks are loaded. */
     void play()
     {
         if(requested || stopped) return;
         requested = true;
-        animation.start();
+        audio.startWhenReady(this::startMotion);
     }
 
     private void startMotion()
@@ -165,9 +142,15 @@ final class ChampionshipEntrance extends Pane
         if(stopped) return;
         left.prepareName();
         right.prepareName();
-        started = true;
         audio.startCrowd();
         animation.start();
+    }
+
+    /** Keeps the closing image still and releases the mixer for the reverse cue. */
+    void pause()
+    {
+        animation.stop();
+        audio.pause();
     }
 
     void stop()

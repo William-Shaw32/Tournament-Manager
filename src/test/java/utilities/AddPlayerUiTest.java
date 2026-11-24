@@ -14,6 +14,7 @@ import data_classes.Player;
 import data_classes.Schedule;
 import data_classes.ScheduleFeasibility;
 import javafx.animation.PauseTransition;
+import javafx.application.ConditionalFeature;
 import javafx.application.Platform;
 import javafx.collections.ListChangeListener;
 import javafx.fxml.FXMLLoader;
@@ -172,6 +173,16 @@ public class AddPlayerUiTest
         }
         catch(ReflectiveOperationException exception) { throw new AssertionError(exception); }
         assertNull(openIntro(owner, rootId));
+    }
+
+    /** Exercises the user's Continue action and waits for the window to finish closing. */
+    private static void continueCeremony(Stage intro, Button continueButton)
+    {
+        continueButton.fire();
+        if(Platform.isSupported(ConditionalFeature.TRANSPARENT_WINDOW))
+            assertTrue("The cutscene remains open during its closing sweep", intro.isShowing());
+        for(int step = 0; step < 60 && intro.isShowing(); step++) letAnimationRun(0.05);
+        assertFalse(intro.isShowing());
     }
 
     private static void startTournament(Stage owner, MainController controller)
@@ -999,8 +1010,13 @@ public class AddPlayerUiTest
                 assertTrue(scoreboardPlaying(controller));
                 assertNull("The podium waits for the old game to leave", openIntro(stage, "podiumIntro"));
                 for(int wait = 0; wait < 40 && scoreboardPlaying(controller); wait++) letAnimationRun(0.05);
-                assertNotNull(openIntro(stage, "podiumIntro"));
-                finishCeremony(stage, "podiumIntro");
+                Stage podium = openIntro(stage, "podiumIntro");
+                assertNotNull(podium);
+                Button continueButton = (Button)podium.getScene().lookup("#continuePodiumIntro");
+                assertNotNull(continueButton);
+                for(int step = 0; step < 40 && !continueButton.isVisible(); step++) letAnimationRun(0.25);
+                assertTrue(continueButton.isVisible());
+                continueCeremony(podium, continueButton);
             }
             finally { stage.close(); }
         });
@@ -1611,7 +1627,7 @@ public class AddPlayerUiTest
                         assertTrue(continueButton.isVisible());
                         assertFalse(continueButton.isDisabled());
                         assertTrue(score.isDisabled());
-                        continueButton.fire();
+                        continueCeremony(intro, continueButton);
                         root.applyCss();
                         root.layout();
                         assertFalse(intro.isShowing());
@@ -1644,6 +1660,8 @@ public class AddPlayerUiTest
 
                     Stage recap = showingIntro(stage, "playoffIntro");
                     assertNotNull("Expected a recap after the last game in the round", recap);
+                    if(Platform.isSupported(ConditionalFeature.TRANSPARENT_WINDOW))
+                        assertEquals("The recap starts inside the portal", 0, recap.getOpacity(), 0.01);
                     assertNull(showingIntro(stage, "finalIntro"));
                     assertEquals("", firstLabel.getText());
                     assertEquals("", secondLabel.getText());
@@ -1661,7 +1679,7 @@ public class AddPlayerUiTest
                         assertEquals(match.getPlayerA().getName(), bracketSlot(recap, match, 0).getText());
                         assertEquals(match.getPlayerB().getName(), bracketSlot(recap, match, 1).getText());
                     }
-                    continuePlayoffIntro(stage, recap);
+                    continueCeremony(recap, (Button)recap.getScene().lookup("#continuePlayoffIntro"));
                     assertSame(schedule.getGame(game + 1), field(controller, "currentGame"));
                     assertFalse(endGame.isDisabled());
                 }

@@ -78,6 +78,12 @@ final class ViewerPortal
     /** Starts the effect only when a viewer actually opens, including when it reopens after a close. */
     static void show(Stage viewer)
     {
+        show(viewer, null);
+    }
+
+    /** Runs an optional action after the viewer has emerged from the vortex. */
+    static void show(Stage viewer, Runnable onOpened)
+    {
         if(viewer.isShowing())
         {
             ViewerPortal active = activePortal(viewer);
@@ -88,12 +94,41 @@ final class ViewerPortal
         {
             viewer.show();
             ButtonSounds.playViewerPortal(viewer.getScene().getRoot());
+            if(onOpened != null) onOpened.run();
             return;
         }
 
         ViewerPortal portal = new ViewerPortal(viewer, false, VIEWER_DURATION_NANOS);
+        portal.onComplete = onOpened;
         viewer.setOpacity(0);
         viewer.show();
+        portal.capture();
+    }
+
+    /** Retracts a viewer that closes through its own controls. */
+    static void close(Stage viewer, Runnable onClosed)
+    {
+        if(!viewer.isShowing()) return;
+        if(!Platform.isSupported(ConditionalFeature.TRANSPARENT_WINDOW))
+        {
+            onClosed.run();
+            return;
+        }
+
+        ViewerPortal active = activePortal(viewer);
+        if(active != null)
+        {
+            if(active.closing) return;
+            Runnable onOpened = active.onComplete;
+            active.onComplete = () -> {
+                if(onOpened != null) onOpened.run();
+                close(viewer, onClosed);
+            };
+            return;
+        }
+
+        ViewerPortal portal = new ViewerPortal(viewer, true, VIEWER_DURATION_NANOS);
+        portal.onComplete = onClosed;
         portal.capture();
     }
 
@@ -236,9 +271,7 @@ final class ViewerPortal
             active.finish(false);
         }
         event.consume();
-        ViewerPortal portal = new ViewerPortal(viewer, true, VIEWER_DURATION_NANOS);
-        portal.onComplete = viewer::hide;
-        portal.capture();
+        close(viewer, viewer::hide);
     }
 
     /** Finds the pending or playing transition for a viewer. */

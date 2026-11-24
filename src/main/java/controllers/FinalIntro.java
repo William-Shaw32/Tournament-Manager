@@ -4,6 +4,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.layout.StackPane;
+import javafx.stage.Stage;
 
 /** Hosts the championship entrance and returns control to the scoreboard after Continue. */
 final class FinalIntro extends StackPane
@@ -26,17 +27,18 @@ final class FinalIntro extends StackPane
         continueButton.getStyleClass().add("final-intro-continue");
         continueButton.setVisible(false);
         continueButton.setDisable(true);
-        continueButton.setOnAction(event -> dismiss());
+        continueButton.setOnAction(event -> close());
         StackPane.setAlignment(continueButton, Pos.BOTTOM_RIGHT);
         StackPane.setMargin(continueButton, new Insets(16));
         getChildren().add(continueButton);
     }
 
-    void play()
+    /** Reveals the arena before starting the entrance and crowd audio. */
+    void show(Stage window)
     {
         if(started || finished) return;
         started = true;
-        championshipEntrance.play();
+        CutsceneReveal.show(window, championshipEntrance::play);
     }
 
     private void showContinue()
@@ -48,6 +50,16 @@ final class FinalIntro extends StackPane
         continueButton.requestFocus();
     }
 
+    /** Leaves the last moment of the ceremony still while the closing sweep runs. */
+    private void close()
+    {
+        if(finished || !continueButton.isVisible()) return;
+        continueButton.setVisible(false);
+        championshipEntrance.pause();
+        CutsceneReveal.close((Stage)getScene().getWindow(), this::dismiss);
+    }
+
+    /** Releases the ceremony after the closing sweep or when its owner closes. */
     void dismiss()
     {
         if(finished) return;

@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
@@ -44,6 +45,7 @@ public final class ButtonSounds
         PAGE_FORWARD("/audio/page-forward.wav"),
         PAGE_BACK("/audio/page-back.wav"),
         VIEWER_PORTAL("/audio/viewer-portal-open.wav"),
+        CUTSCENE_REVEAL("/audio/cutscene-reveal.wav"),
         SCHEDULE_COMPLETE("/audio/schedule-generated.wav"),
         GAME_ENDED("/audio/game-ended.wav"),
         PLAYOFF_CARD_FALL("/audio/playoff-card-fall.wav"),
@@ -82,6 +84,7 @@ public final class ButtonSounds
         Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().daemon().name("button-sound").factory());
     private final AtomicBoolean pressPending = new AtomicBoolean();
     private final EnumMap<Sound, List<Clip>> clips = new EnumMap<>(Sound.class);
+    private CutsceneCloseSound cutsceneClose;
     private ScheduledFuture<?> pendingWarning;
 
     private final EventHandler<ActionEvent> buttonAction = event -> {
@@ -107,6 +110,27 @@ public final class ButtonSounds
     public static void playViewerPortal(Node source)
     {
         Event.fireEvent(source, new SoundRequest(Sound.VIEWER_PORTAL));
+    }
+
+    /** Plays the electric sweep as a cutscene comes into view. */
+    public static void playCutsceneReveal(Node source)
+    {
+        Event.fireEvent(source, new SoundRequest(Sound.CUTSCENE_REVEAL));
+    }
+
+    /** Starts the reversed sweep and signals once the audio device has begun playing it. */
+    public static CompletableFuture<Void> playCutsceneClose(Scene scene)
+    {
+        if(!(scene.getProperties().get(ButtonSounds.class) instanceof ButtonSounds sounds))
+            return CompletableFuture.completedFuture(null);
+
+        CompletableFuture<Void> started = new CompletableFuture<>();
+        sounds.playback.execute(() -> {
+            CutsceneCloseSound cue = sounds.cutsceneClose;
+            if(cue == null) started.complete(null);
+            else Thread.startVirtualThread(() -> cue.play(started));
+        });
+        return started;
     }
 
     /** Requests the warning cue once the popup is visible and the portal audio has finished. */
@@ -173,6 +197,7 @@ public final class ButtonSounds
         for(Window window : Window.getWindows()) detach(window.getScene());
         playback.execute(() -> {
             cancelPendingWarning();
+            if(cutsceneClose != null) cutsceneClose.close();
             clips.values().forEach(voices -> voices.forEach(Clip::close));
             playback.shutdown();
         });
@@ -181,6 +206,7 @@ public final class ButtonSounds
     private void attach(Scene scene)
     {
         if(scene == null) return;
+        scene.getProperties().put(ButtonSounds.class, this);
         scene.addEventFilter(ActionEvent.ACTION, buttonAction);
         scene.addEventFilter(MouseEvent.MOUSE_PRESSED, spinnerPress);
         scene.addEventFilter(KeyEvent.KEY_PRESSED, navigationKey);
@@ -190,6 +216,7 @@ public final class ButtonSounds
     private void detach(Scene scene)
     {
         if(scene == null) return;
+        scene.getProperties().remove(ButtonSounds.class);
         scene.removeEventFilter(ActionEvent.ACTION, buttonAction);
         scene.removeEventFilter(MouseEvent.MOUSE_PRESSED, spinnerPress);
         scene.removeEventFilter(KeyEvent.KEY_PRESSED, navigationKey);
@@ -327,6 +354,7 @@ public final class ButtonSounds
         // Give fast spinner taps a second voice in each direction.
         loadVoice(Sound.UP);
         loadVoice(Sound.DOWN);
+        cutsceneClose = CutsceneCloseSound.load();
     }
 
     private void loadVoice(Sound sound)

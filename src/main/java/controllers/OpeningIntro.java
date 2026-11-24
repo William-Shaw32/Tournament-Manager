@@ -23,6 +23,7 @@ import javafx.scene.paint.RadialGradient;
 import javafx.scene.paint.Stop;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.transform.Scale;
+import javafx.stage.Stage;
 
 /** The opening matchup's paddle salute, staged in a fixed widescreen arena. */
 final class OpeningIntro extends StackPane
@@ -58,32 +59,16 @@ final class OpeningIntro extends StackPane
 
     private final AnimationTimer animation = new AnimationTimer()
     {
-        private boolean firstPulse;
         private long previousFrame;
 
         @Override
         public void handle(long now)
         {
-            if(!firstPulse)
-            {
-                firstPulse = true;
-                return;
-            }
-            if(!paintReady)
-            {
-                stop();
-                // Wait for the initial arena render as well as the window's show event.
-                getScene().snapshot(frame -> {
-                    Platform.runLater(OpeningIntro.this::startMotion);
-                    return null;
-                }, null);
-                return;
-            }
             if(previousFrame != 0)
             {
                 // A stalled frame should not erase the paddle salute or the bow.
                 elapsed += Math.min(0.075, (now - previousFrame) / 1_000_000_000.0);
-                if(elapsed >= END) dismiss();
+                if(elapsed >= END) finishMotion();
                 else drawFrame(elapsed);
             }
             previousFrame = now;
@@ -111,14 +96,16 @@ final class OpeningIntro extends StackPane
         drawFrame(0);
     }
 
-    void play()
+    /** Prepares the crowd audio while the arena materializes. */
+    void show(Stage window)
     {
         if(playRequested || dismissed) return;
         playRequested = true;
-        animation.start();
         Thread.startVirtualThread(this::loadCrowd);
+        CutsceneReveal.show(window, this::startMotion);
     }
 
+    /** Starts the entrance from the still frame used by the reveal. */
     private void startMotion()
     {
         if(dismissed) return;
@@ -128,6 +115,18 @@ final class OpeningIntro extends StackPane
         paintReady = true;
         startCrowd();
         animation.start();
+    }
+
+    /** Clears the arena before the transition returns control to the tournament. */
+    private void finishMotion()
+    {
+        animation.stop();
+        paintReady = false;
+        // Closing the crowd clip can hold the mixer while the reverse cue is trying to start.
+        Clip playing = crowd;
+        if(playing != null) Thread.startVirtualThread(playing::stop);
+        drawFrame(END);
+        CutsceneReveal.close((Stage)getScene().getWindow(), this::dismiss);
     }
 
     void dismiss()

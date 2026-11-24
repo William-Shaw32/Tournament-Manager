@@ -1114,8 +1114,7 @@ public class MainController
         mainHBox.setDisable(true);
         clearScoreboard();
         updateTournamentControls();
-        popup.show();
-        intro.play();
+        intro.show(popup);
     }
 
     private void playFinalIntro()
@@ -1140,8 +1139,7 @@ public class MainController
         finalIntro = intro;
         mainHBox.setDisable(true);
         updateTournamentControls();
-        popup.show();
-        intro.play();
+        intro.show(popup);
     }
 
     /**
@@ -1217,8 +1215,7 @@ public class MainController
         popup.setOnHidden(event -> intro.dismiss());
         podiumIntro = intro;
         mainHBox.setDisable(true);
-        popup.show();
-        intro.play();
+        intro.show(popup);
     }
 
     private Stage createIntroPopup(Window owner, String title, double aspectRatio, double widthLimit, double windowFraction)
@@ -1336,8 +1333,7 @@ public class MainController
         roundsPagination.setCurrentPageIndex(displayedRound);
         displayRound();
         updateTournamentControls();
-        popup.show();
-        intro.play();
+        intro.show(popup);
     }
 
     /**

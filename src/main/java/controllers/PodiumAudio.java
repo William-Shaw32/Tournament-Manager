@@ -47,6 +47,13 @@ final class PodiumAudio
         }));
     }
 
+    /** Silences the crowd before the reverse sweep without closing its audio line. */
+    void pause()
+    {
+        Clip clip = loaded.getNow(null);
+        if(clip != null) Thread.startVirtualThread(clip::stop);
+    }
+
     /** Called on the JavaFX thread when the ceremony is dismissed. */
     void close()
     {

@@ -109,6 +109,17 @@ final class ChampionshipAudio
         }
     }
 
+    /** Silences the crowd while keeping its clips open through the reverse sweep. */
+    void pause()
+    {
+        Clip[] clips = ready;
+        if(clips == null) return;
+        Thread.startVirtualThread(() -> {
+            for(Clip clip : clips)
+                if(clip != null && clip.isRunning()) clip.stop();
+        });
+    }
+
     /** Closes existing and still-loading clips after dismissal on the JavaFX thread. */
     void close()
     {

@@ -30,6 +30,7 @@ import javafx.scene.paint.CycleMethod;
 import javafx.scene.paint.LinearGradient;
 import javafx.scene.paint.Stop;
 import javafx.scene.shape.Rectangle;
+import javafx.stage.Stage;
 import javafx.util.Duration;
 import utilities.ButtonSounds;
 import utilities.MainControllerUtilities;
@@ -55,6 +56,7 @@ final class PlayoffIntro extends BorderPane
     private final List<RevealSlot> slots;
     private final List<Node> flyingCards = new ArrayList<>();
     private final Runnable onFinished;
+    private final boolean recap;
     private final Timeline timeline = new Timeline();
     private final Button skip = new Button("Skip");
     private final Button continueButton = new Button("Continue");
@@ -86,6 +88,7 @@ final class PlayoffIntro extends BorderPane
     PlayoffIntro(Schedule schedule, int completedRound, Runnable onFinished)
     {
         this.onFinished = onFinished;
+        recap = completedRound >= 0;
         int rounds = schedule.getPlayoffRounds().size();
         int openingMatches = 1 << Math.max(0, rounds - 1);
         double logicalWidth = Math.max(680, rounds * 220 + 20);
@@ -101,7 +104,7 @@ final class PlayoffIntro extends BorderPane
         setTop(MainControllerUtilities.createViewerHeading("Playoffs"));
         setCenter(new BracketViewport(diagram));
 
-        if(completedRound < 0)
+        if(!recap)
             for(RevealSlot slot : slots)
                 slot.label().setId("playoffSeed" + slot.order());
         skip.setId("skipPlayoffIntro");
@@ -111,16 +114,25 @@ final class PlayoffIntro extends BorderPane
         continueButton.getStyleClass().add("playoff-intro-continue");
         continueButton.setVisible(false);
         continueButton.setDisable(true);
-        continueButton.setOnAction(event -> {
-            if(complete) dismiss();
-        });
+        continueButton.setOnAction(event -> close());
         StackPane buttons = new StackPane(skip, continueButton);
         buttons.setAlignment(Pos.CENTER_RIGHT);
         buttons.getStyleClass().add("playoff-intro-footer");
         setBottom(buttons);
     }
 
-    void play()
+    /** Brings in a completed-round recap before starting its card animations. */
+    void show(Stage window)
+    {
+        if(recap) ViewerPortal.show(window, this::play);
+        else
+        {
+            window.show();
+            play();
+        }
+    }
+
+    private void play()
     {
         if(playRequested || complete || dismissed) return;
         playRequested = true;
@@ -260,6 +272,19 @@ final class PlayoffIntro extends BorderPane
         continueButton.setDisable(false);
         continueButton.setDefaultButton(true);
         continueButton.requestFocus();
+    }
+
+    /** Closes a finished recap through the same vortex used to open it. */
+    private void close()
+    {
+        if(!complete || dismissed || continueButton.isDisabled()) return;
+        if(recap)
+        {
+            continueButton.setDisable(true);
+            continueButton.setVisible(false);
+            ViewerPortal.close((Stage)getScene().getWindow(), this::dismiss);
+        }
+        else dismiss();
     }
 
     void dismiss()

@@ -5,7 +5,6 @@ import java.util.Collections;
 import java.util.List;
 import controllers.PodiumEmoteEffects.Style;
 import javafx.animation.Animation;
-import javafx.animation.AnimationTimer;
 import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
@@ -37,6 +36,7 @@ import javafx.scene.transform.Rotate;
 import javafx.scene.transform.Scale;
 import javafx.scene.transform.Shear;
 import javafx.scene.transform.Translate;
+import javafx.stage.Stage;
 import javafx.util.Duration;
 
 /** The award ceremony and interactive musician lineup. Coordinates are in a 16:9 stage. */
@@ -165,27 +165,6 @@ final class PodiumIntro extends Pane
     private boolean playRequested;
     private boolean dismissed;
 
-    private final AnimationTimer waitForPaint = new AnimationTimer()
-    {
-        private boolean hadFirstPulse;
-
-        @Override public void handle(long now)
-        {
-            if(!hadFirstPulse)
-            {
-                hadFirstPulse = true;
-                return;
-            }
-            stop();
-            var scene = getScene();
-            if(scene != null)
-                scene.snapshot(frame -> {
-                    if(!dismissed) audio.startWhenReady(PodiumIntro.this::startCeremony);
-                    return null;
-                }, null);
-        }
-    };
-
     PodiumIntro(List<String> namesInPlacementOrder, Runnable onFinished)
     {
         this.onFinished = onFinished;
@@ -233,7 +212,7 @@ final class PodiumIntro extends Pane
         continueButton.setId("continuePodiumIntro");
         continueButton.getStyleClass().add("podium-continue");
         continueButton.setVisible(false);
-        continueButton.setOnAction(event -> dismiss());
+        continueButton.setOnAction(event -> close());
         continueButton.setManaged(false);
         continueButton.resizeRelocate(WIDTH - 190, HEIGHT - 69, 163, 45);
         frame.getChildren().addAll(arena, shade, audienceShade, pit, well, doors, continueButton);
@@ -274,11 +253,12 @@ final class PodiumIntro extends Pane
         }
     }
 
-    void play()
+    /** Reveals the arena before the lift and crowd audio begin. */
+    void show(Stage window)
     {
         if(playRequested || dismissed) return;
         playRequested = true;
-        waitForPaint.start();
+        CutsceneReveal.show(window, () -> audio.startWhenReady(this::startCeremony));
     }
 
     private void startCeremony()
@@ -296,11 +276,22 @@ final class PodiumIntro extends Pane
         continueButton.requestFocus();
     }
 
+    /** Holds the podium at its current pose while the window disappears. */
+    private void close()
+    {
+        if(dismissed || !continueButton.isVisible()) return;
+        continueButton.setVisible(false);
+        entrance.pause();
+        for(Performer performer : performers) performer.pause();
+        audio.pause();
+        CutsceneReveal.close((Stage)getScene().getWindow(), this::dismiss);
+    }
+
+    /** Releases the ceremony after the closing sweep or when its owner closes. */
     void dismiss()
     {
         if(dismissed) return;
         dismissed = true;
-        waitForPaint.stop();
         entrance.stop();
         for(Performer performer : performers) performer.stop();
         audio.close();
@@ -532,6 +523,15 @@ final class PodiumIntro extends Pane
             Animation accent = PodiumEmoteEffects.flash(accents, musician.effect, prop.getX(), prop.getY());
             activeAccents.add(accent);
             accent.play();
+        }
+
+        /** Keeps the current pose and effects in the closing frame. */
+        void pause()
+        {
+            hit.setDisable(true);
+            idle.pause();
+            if(emote != null) emote.pause();
+            for(Animation accent : activeAccents) accent.pause();
         }
 
         void stop()
