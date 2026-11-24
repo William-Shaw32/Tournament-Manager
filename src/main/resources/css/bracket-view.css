@@ -106,13 +106,6 @@
     -fx-effect: dropshadow(gaussian, #56bcff, 8, 0.25, 0, 0);
 }
 
-.playoff-falling-card
-{
-    -fx-border-color: #dff2ff;
-    -fx-border-width: 1;
-    -fx-border-radius: 4px;
-}
-
 .playoff-intro-footer
 {
     -fx-background-color: #0e1526;
