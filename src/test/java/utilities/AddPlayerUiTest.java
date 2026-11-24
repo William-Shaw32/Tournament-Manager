@@ -120,7 +120,12 @@ public class AddPlayerUiTest
 
     private static void finishOpeningIntro(Stage owner)
     {
-        Stage intro = showingIntro(owner, "openingIntro");
+        finishCeremony(owner, "openingIntro");
+    }
+
+    private static void finishCeremony(Stage owner, String rootId)
+    {
+        Stage intro = showingIntro(owner, rootId);
         assertNotNull(intro);
         // Settle the ceremony immediately in tests of the tournament actions that follow it.
         Parent ceremony = intro.getScene().getRoot();
@@ -131,7 +136,7 @@ public class AddPlayerUiTest
             finish.invoke(ceremony);
         }
         catch(ReflectiveOperationException exception) { throw new AssertionError(exception); }
-        assertNull(showingIntro(owner, "openingIntro"));
+        assertNull(showingIntro(owner, rootId));
     }
 
     private static void startTournament(Stage owner, MainController controller)
@@ -639,6 +644,7 @@ public class AddPlayerUiTest
                     spinner(controller, "player1Spinner").getValueFactory().setValue(11);
                     button(controller, "endGameButton").fire();
                 }
+                finishCeremony(stage, "podiumIntro"); // End Tournament stays blocked until the podium closes.
                 ArrayList<Player> roster = field(controller, "players");
                 var kept = new java.util.IdentityHashMap<Player, Player.Statistics>();
                 for(Player player : roster) kept.put(player, player.statistics());
