@@ -245,7 +245,15 @@ public class AddPlayerUiTest
         }
 
         continuePlayoffIntro(owner, intro);
-        assertFalse(button(controller, "endGameButton").isDisabled());
+        // Either the first playoff game is ready to score, with End Game waiting for a score that can end
+        // it, or the final is next and Start Final is ready to press.
+        Button endGame = button(controller, "endGameButton");
+        if("End Game".equals(endGame.getText()))
+        {
+            assertFalse(spinner(controller, "player1Spinner").isDisabled());
+            assertTrue(endGame.isDisabled());
+        }
+        else assertFalse(endGame.isDisabled());
     }
 
     private static Label bracketSlot(Stage intro, Game match, int slotIndex)
@@ -1020,6 +1028,62 @@ public class AddPlayerUiTest
         });
     }
 
+    @Test public void endingAGameLeavesFocusOnTheScoresNotTheScoreToWin() throws Exception
+    {
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                dragSchedule(controller, 4, 3);
+                startTournament(stage, controller);
+                settleScoreboard();
+                letAnimationRun(0.3);
+                javafx.scene.control.TextField target = field(controller, "scoreToWinTextField");
+                target.setText("");
+                Button endGame = button(controller, "endGameButton");
+                spinner(controller, "player1Spinner").getValueFactory().setValue(3);
+                assertFalse(endGame.isDisabled());
+                endGame.requestFocus();
+                assertTrue(endGame.isFocused());
+                endGame.fire();
+                for(int wait = 0; wait < 80 && scoreboardPlaying(controller); wait++) letAnimationRun(0.05);
+                letAnimationRun(0.3);
+                assertTrue("End Game waits for the next score", endGame.isDisabled());
+                assertFalse("The empty score to win is not singled out", target.isFocused());
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    @Test public void generatingKeepsFocusOffTheGameLog() throws Exception
+    {
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                for(int i = 0; i < 4; i++) button(controller, "addPlayerButton").fire();
+                letAnimationRun(0.4);
+                Button generate = button(controller, "generateScheduleButton");
+                Node gameLog = field(controller, "viewGameHistoryButton");
+                generate.requestFocus();
+                generate.fire();
+                letAnimationRun(0.1);
+                assertTrue("Generate waits for the reveal", generate.isDisabled());
+                assertFalse("The game log is not singled out", gameLog.isFocused());
+                Object reveal = field(controller, "scheduleReveal");
+                for(int wait = 0; wait < 80 && (boolean)invoke(reveal, "isPlaying"); wait++) letAnimationRun(0.05);
+                letAnimationRun(0.1);
+                assertFalse(generate.isDisabled());
+                assertFalse(gameLog.isFocused());
+            }
+            finally { stage.close(); }
+        });
+    }
+
     /** Presses and releases one of the spinner's arrows the way the user would. */
     private static void step(Spinner<?> spinner, boolean up)
     {
@@ -1574,33 +1638,36 @@ public class AddPlayerUiTest
                 button(controller, "generateScheduleButton").fire();
                 startTournament(stage, controller);
                 Schedule schedule = field(controller, "schedule");
-                for(int[] scores : new int[][] {{10, 9}, {9, 10}})
+                Button endGame = button(controller, "endGameButton");
+                // Below the score to win, or tied, End Game stays disabled rather than warning.
+                for(int[] scores : new int[][] {{10, 9}, {9, 10}, {12, 12}, {0, 0}})
                 {
                     spinner(controller, "player1Spinner").getValueFactory().setValue(scores[0]);
                     spinner(controller, "player2Spinner").getValueFactory().setValue(scores[1]);
                     Game current = field(controller, "currentGame");
-                    Platform.runLater(() ->
-                    {
-                        DialogPane warning = activeDialog();
-                        assertEquals("Cannot end game while both players are below the score to win", warning.getContentText());
-                        assertEquals(1, warning.getButtonTypes().size());
-                        ButtonType close = warning.getButtonTypes().getFirst();
-                        assertEquals("Close", close.getText());
-                        ((Button)warning.lookupButton(close)).fire();
-                    });
-                    button(controller, "endGameButton").fire();
+                    assertTrue("End Game is disabled at " + scores[0] + "-" + scores[1], endGame.isDisabled());
+                    endGame.fire();
                     assertSame(current, field(controller, "currentGame"));
                     assertFalse(current.getPlayed());
                     assertEquals(0, current.getPlayerA().getGamesPlayed());
                     assertEquals(0, current.getPlayerB().getGamesPlayed());
                     assertEquals(4, schedule.getNumGamesRemaining());
                 }
+                // Lowering the target mid-game can make the current score enough.
+                spinner(controller, "player1Spinner").getValueFactory().setValue(7);
+                spinner(controller, "player2Spinner").getValueFactory().setValue(5);
+                assertTrue(endGame.isDisabled());
+                ((javafx.scene.control.TextField)field(controller, "scoreToWinTextField")).setText("7");
+                assertFalse("A lower target enables End Game", endGame.isDisabled());
+                ((javafx.scene.control.TextField)field(controller, "scoreToWinTextField")).setText("11");
+                assertTrue(endGame.isDisabled());
                 for(int[] scores : new int[][] {{11, 9}, {8, 12}})
                 {
                     Game current = field(controller, "currentGame");
                     spinner(controller, "player1Spinner").getValueFactory().setValue(scores[0]);
                     spinner(controller, "player2Spinner").getValueFactory().setValue(scores[1]);
-                    button(controller, "endGameButton").fire();
+                    assertFalse("A winning score enables End Game", endGame.isDisabled());
+                    endGame.fire();
                     assertTrue(current.getPlayed());
                     assertEquals(Integer.valueOf(scores[0]), current.getScoreA());
                     assertEquals(Integer.valueOf(scores[1]), current.getScoreB());
@@ -2149,7 +2216,8 @@ public class AddPlayerUiTest
                         root.applyCss();
                         root.layout();
                         assertFalse(intro.isShowing());
-                        assertFalse(endGame.isDisabled());
+                        // The final is ready to score, and End Game waits for a score that can end it.
+                        assertTrue(endGame.isDisabled());
                         assertFalse(score.isDisabled());
                         assertFalse(otherScore.isDisabled());
                         assertSame(current, field(controller, "currentGame"));
@@ -2199,7 +2267,9 @@ public class AddPlayerUiTest
                     }
                     continueCeremony(recap, (Button)recap.getScene().lookup("#continuePlayoffIntro"));
                     assertSame(schedule.getGame(game + 1), field(controller, "currentGame"));
-                    assertFalse(endGame.isDisabled());
+                    // The next game is ready to score, and End Game waits for a score that can end it.
+                    assertFalse(score.isDisabled());
+                    assertTrue(endGame.isDisabled());
                 }
                 assertEquals(0, schedule.getNumGamesRemaining());
                 assertTrue(endGame.isDisabled());

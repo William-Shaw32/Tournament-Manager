@@ -26,6 +26,7 @@ import data_classes.ScheduleBuilder;
 import data_classes.ScheduleFeasibility;
 import data_classes.ScheduleRebuilder;
 import data_classes.TournamentStandings;
+import javafx.application.Platform;
 import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
@@ -182,6 +183,11 @@ public class MainController
     private int numColoursGenerated;
     private double firstPlayerHue;
     private int scoreToWin;
+    /** Whether End Game could be pressed apart from the score, and whether it is waiting on a valid score. */
+    private boolean endGameAvailable;
+    private boolean endGameNeedsScore;
+    /** Whether Generate gave up focus while it was disabled for the reveal, to take it back afterwards. */
+    private boolean generateFocusResting;
 
     /**
      * This is the initialize functiton for the main controller
@@ -330,10 +336,15 @@ public class MainController
         scoreToWinTextField.textProperty().addListener((obs, oldText, newText) -> {
             if (newText == null || newText.isEmpty()) {
                 scoreToWin = 0;
+                updateEndGameButton();
                 return;
             }
             scoreToWin = Integer.parseInt(newText);
+            updateEndGameButton();
         });
+        // End Game lights up only once the score could end the game.
+        player1Spinner.valueProperty().addListener((property, before, after) -> updateEndGameButton());
+        player2Spinner.valueProperty().addListener((property, before, after) -> updateEndGameButton());
     }
 
 
@@ -707,6 +718,34 @@ public class MainController
             steps.setAmountToStepBy(players.size() % 2 == 1 ? 2 : 1);
     }
 
+    /** Whether the scores entered could end the game: not tied, and someone has reached the score to win. */
+    private boolean scoreCanEndGame()
+    {
+        Integer first = player1Spinner.getValue();
+        Integer second = player2Spinner.getValue();
+        if(first == null || second == null) return false;
+        return !first.equals(second) && (first >= scoreToWin || second >= scoreToWin);
+    }
+
+    /**
+     * Enables End Game only when it can do something. While a game is being played that means a score
+     * that can end it, so there is never a warning to dismiss. Starting the playoffs or final needs no score.
+     */
+    private void updateEndGameButton()
+    {
+        boolean disable = !endGameAvailable || (endGameNeedsScore && !scoreCanEndGame());
+        if(disable && endGameButton.isFocused() && !endGameButton.isDisabled())
+        {
+            // A disabled button hands focus to the next control, which would single out the score to win.
+            // Rest focus on the screen instead, then give it to the next game's score once that is ready.
+            root.requestFocus();
+            Platform.runLater(() -> {
+                if(root.isFocused() && !player1Spinner.isDisabled()) player1Spinner.requestFocus();
+            });
+        }
+        endGameButton.setDisable(disable);
+    }
+
     private void removePlayerDuringTournament()
     {
         Player departing = selectedPlayer;
@@ -834,23 +873,9 @@ public class MainController
         // Checks player scores
         int player1Score = player1Spinner.getValue();
         int player2Score = player2Spinner.getValue();
-        if(player1Score == player2Score)
-        {
-            ViewerPortal.showAndWait(MainControllerUtilities.createBasicAlert(
-                Alert.AlertType.WARNING, "Warning", 
-                "Score Tied", 
-                "Unable to end game while the score is tied"));
-            return; 
-        }
-        if(player1Score < scoreToWin && player2Score < scoreToWin)
-        {
-            Alert warning = MainControllerUtilities.createBasicAlert(Alert.AlertType.WARNING, "Warning", null,
-                "Cannot end game while both players are below the score to win");
-            warning.getButtonTypes().setAll(new ButtonType("Close", ButtonBar.ButtonData.CANCEL_CLOSE));
-            warning.initOwner(root.getScene().getWindow());
-            ViewerPortal.showAndWait(warning);
+        // End Game stays disabled until the score can end the game, so this only guards against a stale press.
+        if(!scoreCanEndGame())
             return;
-        }
 
         scheduleReveal.stop();
         var finishedGame = scoreboardTransition.capture(playerA.getColour(), playerB.getColour(),
@@ -1431,6 +1456,7 @@ public class MainController
         player2ScoreLabel.setBackground(DynamicColouringUtilities.emptyScoreCardBackground());
         player1Spinner.getValueFactory().setValue(0);
         player2Spinner.getValueFactory().setValue(0);  
+        endGameAvailable = false;
         endGameButton.setDisable(true);
         endGameButton.setText("End Game");
         player1Spinner.setDisable(true);
@@ -1598,7 +1624,9 @@ public class MainController
         startEndTournamentButton.setDisable(editingBracket || (!active && schedule.isEmpty()));
         endGameButton.setText(finalPending ? "Start Final" : waitingForPlayoffs ? "Start Playoffs" : "End Game");
         endGameButton.pseudoClassStateChanged(PseudoClass.getPseudoClass("awaiting-playoffs"), waitingForPlayoffs);
-        endGameButton.setDisable(showingCeremony || (!playing && !(waiting && !editingBracket)));
+        endGameAvailable = !showingCeremony && (playing || (waiting && !editingBracket));
+        endGameNeedsScore = playing;
+        updateEndGameButton();
         player1Spinner.setDisable(!playing);
         player2Spinner.setDisable(!playing);
         scoreToWinTextField.setDisable(active && (currentGame == null || waiting));
@@ -1627,8 +1655,21 @@ public class MainController
             return;
         }
         generateScheduleButton.setText(schedule.isEmpty() ? "Generate" : "Regenerate");
-        generateScheduleButton.setDisable((revealing && !scheduleReveal.isClearing()) || players.size() < 2 ||
-            (gamesEachSpinner.getValue() == 0 && playersAdvancingSpinner.getValue() == 0));
+        boolean disable = (revealing && !scheduleReveal.isClearing()) || players.size() < 2 ||
+            (gamesEachSpinner.getValue() == 0 && playersAdvancingSpinner.getValue() == 0);
+        if(disable && generateScheduleButton.isFocused() && !generateScheduleButton.isDisabled())
+        {
+            // A disabled button hands focus to the next control, the game log, which would suggest opening it.
+            // Rest focus on the screen while the schedule reveals, then hand it back.
+            root.requestFocus();
+            generateFocusResting = true;
+        }
+        generateScheduleButton.setDisable(disable);
+        if(!disable && generateFocusResting)
+        {
+            generateFocusResting = false;
+            if(root.isFocused()) generateScheduleButton.requestFocus();
+        }
     }
 
     /**
