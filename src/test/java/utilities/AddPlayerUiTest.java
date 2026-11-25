@@ -741,6 +741,7 @@ public class AddPlayerUiTest
         });
     }
 
+    @SuppressWarnings("unchecked")
     @Test public void discountedGamesInTheCurrentRoundAreStruckThroughOnceTheRemovalSettles() throws Exception
     {
         onFxThread(40, () ->
@@ -983,6 +984,7 @@ public class AddPlayerUiTest
         });
     }
 
+    @SuppressWarnings("unchecked")
     @Test public void gamesEachStepsOverOddLengthsForAnOddRoster() throws Exception
     {
         onFxThread(30, () ->

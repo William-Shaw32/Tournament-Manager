@@ -46,7 +46,6 @@ final class PageMarker
     /** The opening the selected look shows through. Each slide has its own, since a shape clips only one node. */
     private Rectangle window = new Rectangle();
     private Timeline slide;
-    private Bounds shownAt;
 
     PageMarker(StackPane root, Pagination pages)
     {

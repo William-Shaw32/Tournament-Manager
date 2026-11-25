@@ -290,7 +290,8 @@ public class MainController
         playerRowAnimation = new PlayerRowAnimation(root, playersTableView);
         // Newly discounted games are struck through only once the removal has fully played out.
         discountSweep = new DiscountSweep(scheduleListView,
-            () -> playerRowAnimation.isPlaying() || scheduleReveal.isPlaying() || scheduleSlide.isPlaying());
+            () -> playerRowAnimation.isPlaying() || scheduleReveal.isPlaying() || scheduleSlide.isPlaying()
+                || pageMarker.isPlaying());
         scoreboardTransition = new ScoreboardTransition(root, player1ScoreLabel, player1Spinner,
             player2ScoreLabel, player2Spinner, endGameButton);
         standingAward = new StandingAward(root, playersTableView, nameColumn);
