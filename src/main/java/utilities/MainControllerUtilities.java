@@ -1,5 +1,8 @@
 package utilities;
 
+import java.util.List;
+import java.util.function.IntSupplier;
+
 import data_classes.Game;
 import data_classes.Player;
 import java.util.function.Predicate;
@@ -117,22 +120,20 @@ public class MainControllerUtilities
 
     /**
      * This function configures the player spinners
-     * In particular they are configured as integer spinners which cannot go below 0 and start at 0
+     * In particular they are configured as integer spinners which cannot go below 0 and start at 0,
+     * and holding one up from below the score to win stops on it
      * @param spinner1 The spinner for playerA
      * @param spinner2 The spinner for playerB
+     * @param scoreToWin The score that wins a game, or 0 when none is set
      */
-    public static void configurePlayerSpinners(Spinner<Integer> spinner1, Spinner<Integer> spinner2)
+    public static void configurePlayerSpinners(Spinner<Integer> spinner1, Spinner<Integer> spinner2, IntSupplier scoreToWin)
     {
-        SpinnerValueFactory.IntegerSpinnerValueFactory vf1 =
-                new SpinnerValueFactory.IntegerSpinnerValueFactory(
-                        0, Integer.MAX_VALUE, 0
-                );
-        SpinnerValueFactory.IntegerSpinnerValueFactory vf2 =
-                new SpinnerValueFactory.IntegerSpinnerValueFactory(
-                        0, Integer.MAX_VALUE, 0
-                );       
-        spinner1.setValueFactory(vf1);
-        spinner2.setValueFactory(vf2);
+        for(Spinner<Integer> spinner : List.of(spinner1, spinner2))
+        {
+            ScoreSpinnerFactory factory = new ScoreSpinnerFactory(scoreToWin);
+            spinner.setValueFactory(factory);
+            factory.install(spinner);
+        }
     }
 
     /**

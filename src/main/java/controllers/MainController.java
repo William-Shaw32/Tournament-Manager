@@ -217,7 +217,7 @@ public class MainController
         viewBracketButton.setTooltip(new Tooltip("View Bracket"));
         generateScheduleButton.setDisable(true);
         root.setFocusTraversable(true);
-        MainControllerUtilities.configurePlayerSpinners(player1Spinner, player2Spinner);
+        MainControllerUtilities.configurePlayerSpinners(player1Spinner, player2Spinner, () -> scoreToWin);
         // Configures the behaviour of the players advancing spinner
         MainControllerUtilities.configurePlayersAdvancingSpinner(playersAdvancingSpinner);
         // Configures the behaviour of the ganes each spinner

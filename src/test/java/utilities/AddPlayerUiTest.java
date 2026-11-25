@@ -1098,6 +1098,66 @@ public class AddPlayerUiTest
         });
     }
 
+    @Test public void holdingAScoreUpStopsAtTheScoreToWinOnce() throws Exception
+    {
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                dragSchedule(controller, 4, 3);
+                ((javafx.scene.control.TextField)field(controller, "scoreToWinTextField")).setText("11");
+                startTournament(stage, controller);
+                settleScoreboard();
+                letAnimationRun(0.3);
+                Spinner<Integer> score = spinner(controller, "player1Spinner");
+                Node up = score.lookup(".increment-arrow-button");
+
+                // Holding from below stops on the score to win.
+                pressArrow(up);
+                letAnimationRun(2);
+                releaseArrow(up);
+                assertEquals("A hold from below stops at the score to win", Integer.valueOf(11), score.getValue());
+
+                // Holding again from there keeps going.
+                pressArrow(up);
+                letAnimationRun(0.8);
+                releaseArrow(up);
+                assertTrue("A second hold goes past it", score.getValue() > 12);
+
+                // Single clicks are not affected.
+                score.getValueFactory().setValue(10);
+                step(score, true);
+                step(score, true);
+                assertEquals(Integer.valueOf(12), score.getValue());
+
+                // Holding the Up key stops the same way.
+                score.getValueFactory().setValue(8);
+                score.requestFocus();
+                for(int repeat = 0; repeat < 8; repeat++)
+                    javafx.event.Event.fireEvent(score, new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED,
+                        "", "", javafx.scene.input.KeyCode.UP, false, false, false, false));
+                javafx.event.Event.fireEvent(score, new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_RELEASED,
+                    "", "", javafx.scene.input.KeyCode.UP, false, false, false, false));
+                assertEquals("A held Up key stops at the score to win", Integer.valueOf(11), score.getValue());
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    private static void pressArrow(Node arrow)
+    {
+        javafx.event.Event.fireEvent(arrow, new MouseEvent(MouseEvent.MOUSE_PRESSED, 1, 1, 1, 1, MouseButton.PRIMARY, 1,
+            false, false, false, false, true, false, false, false, false, true, null));
+    }
+
+    private static void releaseArrow(Node arrow)
+    {
+        javafx.event.Event.fireEvent(arrow, new MouseEvent(MouseEvent.MOUSE_RELEASED, 1, 1, 1, 1, MouseButton.PRIMARY, 1,
+            false, false, false, false, false, false, false, false, false, true, null));
+    }
+
     /** Presses and releases one of the spinner's arrows the way the user would. */
     private static void step(Spinner<?> spinner, boolean up)
     {
