@@ -10,6 +10,7 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Queue;
 import java.util.Set;
@@ -24,6 +25,12 @@ import data_classes.ScheduleBuilder;
 import data_classes.ScheduleFeasibility;
 import data_classes.ScheduleRebuilder;
 import data_classes.TournamentStandings;
+import javafx.animation.Interpolator;
+import javafx.animation.KeyFrame;
+import javafx.animation.KeyValue;
+import javafx.animation.Timeline;
+import javafx.scene.Node;
+import javafx.util.Duration;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
@@ -65,11 +72,13 @@ import javafx.stage.StageStyle;
 import javafx.stage.Window;
 import utilities.AddPlayerDialog;
 import utilities.ButtonSounds;
+import utilities.DiscountSweep;
 import utilities.DragDropUtilities;
 import utilities.DynamicColouringUtilities;
 import utilities.MainControllerUtilities;
 import utilities.ScheduleDrag;
 import utilities.TextMotion;
+import utilities.VisibilityFade;
 import utilities.SpinnerMotion;
 
 /**
@@ -82,6 +91,8 @@ public class MainController
 {
     // A brief look at the finished trophy before a cutscene takes over.
     private static final double AWARD_LANDING_MILLIS = 160;
+    /** Hiding the schedule is a rare, small change, so it fades as quickly as the controls do. */
+    private static final Duration SCHEDULE_FADE = Duration.millis(220);
 
     // UI objects
     @FXML private StackPane root;
@@ -129,6 +140,7 @@ public class MainController
     private Schedule schedule = new Schedule();
     private Player selectedPlayer; 
     private PlayerRowAnimation playerRowAnimation;
+    private DiscountSweep discountSweep;
     private ScheduleReveal scheduleReveal;
     private ScheduleDrag scheduleDrag;
     private ScoreboardTransition scoreboardTransition;
@@ -137,6 +149,8 @@ public class MainController
     private TextMotion textMotion;
     private int shownRound = -1;
     private ScheduleSlide scheduleSlide;
+    private Timeline scheduleFade;
+    private PageMarker pageMarker;
     private Schedule shownSchedule;
     private Queue<Color> cachedColours = new ArrayDeque<>();
     private Game currentGame;
@@ -244,6 +258,8 @@ public class MainController
             if(!updatingPlayers && !tournamentIsActive.get())
                 clearSchedule();
         });
+        // The bright marker slides from the page that was shown to the new one.
+        pageMarker = new PageMarker(root, roundsPagination);
         // Creates an event listener for viewing a different round
         roundsPagination.currentPageIndexProperty().addListener(
             (obs, oldIndex, newIndex) -> displayRound()
@@ -264,6 +280,9 @@ public class MainController
             scheduleListView, rightVBox, rightTopVBox, roundsPagination, paginationVSpacer)));
         MainControllerUtilities.configurePlayersTable(playersTableView, removePlayerButton, player -> standingAward.isHeld(player));
         playerRowAnimation = new PlayerRowAnimation(root, playersTableView);
+        // Newly discounted games are struck through only once the removal has fully played out.
+        discountSweep = new DiscountSweep(scheduleListView,
+            () -> playerRowAnimation.isPlaying() || scheduleReveal.isPlaying() || scheduleSlide.isPlaying());
         scoreboardTransition = new ScoreboardTransition(root, player1ScoreLabel, player1Spinner,
             player2ScoreLabel, player2Spinner, endGameButton);
         standingAward = new StandingAward(root, playersTableView, nameColumn);
@@ -451,14 +470,32 @@ public class MainController
             scheduleDrag.interrupt();
             scheduleReveal.stop();
             scheduleSlide.stop();
-            rightCenterVBox.setVisible(false);
-            roundsStackPane.setVisible(false);
         }
-        else if(!hideScheduleToggle.isSelected())
-        {   
-            rightCenterVBox.setVisible(true);
-            roundsStackPane.setVisible(true);
+        fadeSchedule(!hideScheduleToggle.isSelected());
+    }
+
+    /** Fades the schedule and its rounds out before hiding them, or shows them and fades them back in. */
+    private void fadeSchedule(boolean show)
+    {
+        if(scheduleFade != null) scheduleFade.stop();
+        List<Node> parts = List.of(rightCenterVBox, roundsStackPane);
+        if(show) for(Node part : parts)
+        {
+            if(!part.isVisible()) part.setOpacity(0);
+            part.setVisible(true);
         }
+        scheduleFade = new Timeline(new KeyFrame(SCHEDULE_FADE, parts.stream()
+            .map(part -> new KeyValue(part.opacityProperty(), show ? 1 : 0, Interpolator.EASE_BOTH)).toArray(KeyValue[]::new)));
+        scheduleFade.setOnFinished(event -> {
+            scheduleFade = null;
+            if(show) return;
+            for(Node part : parts)
+            {
+                part.setVisible(false);
+                part.setOpacity(1);
+            }
+        });
+        scheduleFade.play();
     }
 
     /**
@@ -510,8 +547,9 @@ public class MainController
             addPlayerDuringTournament();
             return;
         }
-        playersTableView.setVisible(true);
-        statsLabel.setVisible(true);
+        // The table and its heading fade in with the first player.
+        VisibilityFade.show(playersTableView, true);
+        VisibilityFade.show(statsLabel, true);
         String name = nextPlayerName();
         if(players.isEmpty())
         {
@@ -537,8 +575,7 @@ public class MainController
         playerRowAnimation.added(newPlayer);
         if(players.size() >= 2)
         {
-            gamesEachSpinner.getValueFactory().setValue(players.size()-1);
-            gamesEachSpinner.getEditor().setText(String.valueOf(players.size()-1));
+            followRoster(players.size()-2);
             gamesEachSpinner.setDisable(false);
             generateScheduleButton.setDisable(false);
         }
@@ -635,8 +672,7 @@ public class MainController
         cachedColours.offer(selectedPlayer.getColour());
         playersTableView.getItems().setAll(players);
         MainControllerUtilities.resizePlayersTable(playersTableView, rightVBox, rightTopVBox);
-        gamesEachSpinner.getValueFactory().setValue(players.size()-1);
-        gamesEachSpinner.getEditor().setText(String.valueOf(players.size()-1));
+        followRoster(players.size());
         if(players.size() < 2)
         {
             gamesEachSpinner.setDisable(true);
@@ -645,6 +681,22 @@ public class MainController
         }
         updatingPlayers = false;
         clearSchedule();
+    }
+
+    /**
+     * Sets games each back to one fewer than the number of players. It spins when it was already
+     * following the roster, and crossfades when it returns from a value the user chose.
+     * @param following The value games each had while it still followed the roster
+     */
+    private void followRoster(int following)
+    {
+        int target = players.size()-1;
+        Runnable change = () -> {
+            gamesEachSpinner.getValueFactory().setValue(target);
+            gamesEachSpinner.getEditor().setText(String.valueOf(target));
+        };
+        if(Objects.equals(gamesEachSpinner.getValue(), following)) SpinnerMotion.spin(gamesEachSpinner, change);
+        else change.run();
     }
 
     private void removePlayerDuringTournament()
@@ -702,7 +754,23 @@ public class MainController
         refreshSchedule();
         if(currentGame != null) loadCurrentGame();
         ButtonSounds.playPlayerRemoved(removePlayerButton);
+        discountSweep.play(discountedInCurrentRound(departing));
         revealRebuiltSchedule();
+    }
+
+    /**
+     * The games the departing player had already played in the current round, which are now discounted.
+     * Only these are struck through on screen, since the schedule returns to the current round.
+     */
+    private List<Game> discountedInCurrentRound(Player departing)
+    {
+        if(currentGame == null || currentGame.isPlayoff() || schedule.playoffsStarted() || !rightCenterVBox.isVisible())
+            return List.of();
+        List<Game> discounted = new ArrayList<>();
+        for(Game game : schedule.getGamesInRound(schedule.getRoundIndex(currentGameIndex.get())))
+            if(game.isDiscounted() && (game.getPlayerA() == departing || game.getPlayerB() == departing))
+                discounted.add(game);
+        return discounted;
     }
 
     /**
@@ -787,6 +855,8 @@ public class MainController
             earlierEliminated.put(player, player.isEliminated());
         }
         // Decrements the counter
+        // Only the counts this game changes spin. Setup, resets, and roster changes crossfade instead.
+        textMotion.spinGameResult();
         numGamesRemaining--;
         numGamesRemainingLabel.setText(Integer.toString(numGamesRemaining));
 
@@ -1496,7 +1566,7 @@ public class MainController
         gamesEachSpinner.setDisable(players.size() < 2 || (active && (!editingBracket || playerEntryClosed())));
         playersAdvancingSpinner.setDisable(players.size() < 2 || (active && !editingBracket));
         boolean thirdPlaceEditable = playersAdvancingSpinner.getValue() >= 4 && (!active || editingBracket);
-        thirdPlaceGameCheckBox.setVisible(thirdPlaceEditable);
+        VisibilityFade.show(thirdPlaceGameCheckBox, thirdPlaceEditable);
         thirdPlaceGameCheckBox.setDisable(!thirdPlaceEditable);
         addPlayerButton.setDisable(active && (editingBracket || playerEntryClosed()));
         viewGameHistoryButton.setDisable(schedule.isEmpty());

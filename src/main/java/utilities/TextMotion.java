@@ -1,6 +1,8 @@
 package utilities;
 
+import java.util.ArrayList;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import javafx.animation.FadeTransition;
 import javafx.animation.Interpolator;
@@ -16,6 +18,7 @@ import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.ButtonBase;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
@@ -36,6 +39,8 @@ import javafx.util.Duration;
 public final class TextMotion
 {
     private static final Duration CHANGE = Duration.millis(140);
+    /** A crossfade with no drift needs longer than a spin to be seen at all, matching the spinners. */
+    private static final Duration FADE = Duration.millis(360);
     private static final Duration SLIDE = Duration.millis(240);
     private static final Duration APPEAR = Duration.millis(220);
     private static final double DRIFT_PER_FONT_SIZE = 0.24;
@@ -45,6 +50,7 @@ public final class TextMotion
     private final Group overlay = new Group();
     private final Map<Text, Change> changes = new IdentityHashMap<>();
     private final Map<Node, FadeTransition> appearances = new IdentityHashMap<>();
+    private boolean gameResult;
 
     /**
      * How the old text leaves and the new text arrives
@@ -64,19 +70,37 @@ public final class TextMotion
         root.getChildren().add(overlay);
     }
 
-    /** Spins this label's number whenever its text changes from one number to another. */
+    /**
+     * Animates this label's number whenever it changes. It spins for a game result and crossfades for
+     * anything else, such as being set up, reset, or recounted.
+     */
     public void install(Labeled label)
     {
         label.textProperty().addListener((property, before, after) -> {
-            if(!isNumberChange(before, after)) return;
+            if(isEmpty(before) && isEmpty(after) || before != null && before.equals(after)) return;
+            Motion motion = isNumberChange(before, after) && gameResult ? spin(label, before, after)
+                : crossfade(label);
             Text shown = textOf(label);
             Font font = shown == null ? null : shown.getFont();
             Paint fill = shown == null ? null : shown.getFill();
-            afterLayout(label, () -> start(label, before, after, spin(label, before, after), font, fill));
+            afterLayout(label, () -> start(label, before, after, motion, font, fill));
         });
     }
 
-    /** Crossfades this label or button whenever its text changes from one wording to another. */
+    /**
+     * Marks the number changes about to be shown as the result of a game, so they spin in their direction.
+     * Everything else crossfades. The mark lasts until the changes have been laid out.
+     */
+    public void spinGameResult()
+    {
+        gameResult = true;
+        afterLayout(root, () -> gameResult = false);
+    }
+
+    /**
+     * Crossfades this label or button whenever its text changes from one wording to another. A button
+     * changes quickly so it never feels slow to respond, while a label fades long enough to be seen.
+     */
     public void installFade(Labeled label)
     {
         label.textProperty().addListener((property, before, after) -> {
@@ -85,13 +109,14 @@ public final class TextMotion
             Text shown = textOf(label);
             Font font = shown == null ? null : shown.getFont();
             Paint fill = shown == null ? null : shown.getFill();
-            afterLayout(label, () -> start(label, before, after, new Motion(0, 0, CHANGE, label), font, fill));
+            Motion motion = label instanceof ButtonBase ? new Motion(0, 0, CHANGE, label) : crossfade(label);
+            afterLayout(label, () -> start(label, before, after, motion, font, fill));
         });
     }
 
     /**
-     * Shows a column of whole numbers, spinning a row's number when that same row's value changes.
-     * A recycled cell showing a different row does not spin.
+     * Shows a column of whole numbers that animate when that same row's value changes: a spin for a game
+     * result and a crossfade otherwise. A recycled cell showing a different row does not animate.
      */
     public <S> void install(TableColumn<S, Integer> column)
     {
@@ -118,7 +143,8 @@ public final class TextMotion
             Text shown = textOf(label);
             double distance = shown == null ? 0 : shown.getFont().getSize() * SLIDE_PER_FONT_SIZE;
             Node area = label.getParent() == null ? label : label.getParent();
-            start(label, before, after, new Motion(-Math.signum(direction) * distance, 0, SLIDE, area, true), null, null);
+            double drift = -Math.signum(direction) * distance;
+            start(label, before, after, new Motion(drift, 0, drift == 0 ? FADE : SLIDE, area, true), null, null);
         });
     }
 
@@ -146,7 +172,7 @@ public final class TextMotion
         afterLayout(container, () -> {
             for(Node node : container.lookupAll(".label"))
                 if(node instanceof Labeled label && after.equals(label.getText()))
-                    start(label, before, after, new Motion(0, 0, CHANGE, label), null, null);
+                    start(label, before, after, crossfade(label), null, null);
         });
     }
 
@@ -164,11 +190,19 @@ public final class TextMotion
                 Object row = getTableRow() == null ? null : getTableRow().getItem();
                 if(empty || row == null || text == null) return;
                 String before = shownByRow.put(row, text);
-                if(before == null || before.equals(text) || (numbersSpin && !isNumberChange(before, text))) return;
-                Motion motion = numbersSpin ? null : new Motion(0, 0, CHANGE, this);
-                afterLayout(this, () -> start(this, before, text, motion == null ? spin(this, before, text) : motion, null, null));
+                if(before == null || before.equals(text)) return;
+                // Only a game result spins. Removals, resets, and recounts crossfade.
+                Motion motion = numbersSpin && gameResult && isNumberChange(before, text) ? spin(this, before, text)
+                    : crossfade(this);
+                afterLayout(this, () -> start(this, before, text, motion, null, null));
             }
         });
+    }
+
+    /** Fades the old text out and the new text in where they sit, with no drift. */
+    private static Motion crossfade(Node area)
+    {
+        return new Motion(0, 0, FADE, area);
     }
 
     private static Motion spin(Labeled owner, String before, String after)
@@ -198,7 +232,8 @@ public final class TextMotion
 
     private void start(Labeled owner, String before, String after, Motion motion, Font beforeFont, Paint beforeFill)
     {
-        if(owner.getScene() == null || !after.equals(owner.getText()) || !owner.isVisible()) return;
+        String shownText = owner.getText() == null ? "" : owner.getText();
+        if(owner.getScene() == null || !(after == null ? "" : after).equals(shownText) || !owner.isVisible()) return;
         Text shown = textOf(owner);
         if(shown == null) return;
         Change previous = changes.remove(shown);
@@ -210,47 +245,62 @@ public final class TextMotion
         double opacity = shown.getOpacity();
         for(Parent parent = shown.getParent(); parent != null && parent != root; parent = parent.getParent())
             opacity *= parent.getOpacity();
-        Text incoming = copy(shown, after, opacity, null, null);
-        Text outgoing = copy(shown, before, opacity, beforeFont, beforeFill);
-        incoming.relocate(lettering.getMinX(), lettering.getMinY());
-        // The old text keeps the same alignment as the field it sat in.
-        double outgoingWidth = outgoing.getLayoutBounds().getWidth();
-        HPos side = owner.getAlignment().getHpos();
-        double outgoingX = side == HPos.LEFT ? lettering.getMinX()
-            : side == HPos.RIGHT ? lettering.getMaxX() - outgoingWidth
-            : lettering.getMinX() + (lettering.getWidth() - outgoingWidth) / 2;
-        outgoing.relocate(outgoingX, lettering.getMinY() + (lettering.getHeight() - outgoing.getLayoutBounds().getHeight()) / 2);
+        // A number that appears or clears fades on its own, with nothing on the other side.
+        Text incoming = isEmpty(after) ? null : copy(shown, after, opacity, null, null);
+        Text outgoing = isEmpty(before) ? null : copy(shown, before, opacity, beforeFont, beforeFill);
+        if(incoming == null && outgoing == null) return;
         double driftX = motion.driftX();
         double driftY = motion.driftY();
-        Rectangle outClip = clip(outgoing, area);
-        Rectangle inClip = clip(incoming, area);
-        overlay.getChildren().addAll(outgoing, incoming);
+        List<KeyValue> values = new ArrayList<>();
+        List<KeyFrame> handOff = new ArrayList<>();
+        Duration length = motion.duration();
+        // Quick changes settle fast. A long fade in place eases both ways so the change can be seen.
+        Interpolator ease = length.equals(FADE) ? Interpolator.EASE_BOTH : Interpolator.EASE_OUT;
+        if(outgoing != null)
+        {
+            // The old text keeps the same alignment as the field it sat in.
+            double outgoingWidth = outgoing.getLayoutBounds().getWidth();
+            HPos side = owner.getAlignment().getHpos();
+            double outgoingX = side == HPos.LEFT ? lettering.getMinX()
+                : side == HPos.RIGHT ? lettering.getMaxX() - outgoingWidth
+                : lettering.getMinX() + (lettering.getWidth() - outgoingWidth) / 2;
+            outgoing.relocate(outgoingX, lettering.getMinY() + (lettering.getHeight() - outgoing.getLayoutBounds().getHeight()) / 2);
+            Rectangle outClip = clip(outgoing, area);
+            overlay.getChildren().add(outgoing);
+            values.addAll(List.of(
+                new KeyValue(outgoing.translateXProperty(), driftX, ease),
+                new KeyValue(outgoing.translateYProperty(), driftY, ease),
+                new KeyValue(outClip.xProperty(), outClip.getX() - driftX, ease),
+                new KeyValue(outClip.yProperty(), outClip.getY() - driftY, ease),
+                new KeyValue(outgoing.opacityProperty(), 0, ease)));
+            if(motion.handOff())
+                handOff.add(new KeyFrame(length.multiply(0.55), new KeyValue(outgoing.opacityProperty(), 0, ease)));
+        }
+        if(incoming != null)
+        {
+            incoming.relocate(lettering.getMinX(), lettering.getMinY());
+            Rectangle inClip = clip(incoming, area);
+            overlay.getChildren().add(incoming);
+            incoming.setTranslateX(-driftX);
+            incoming.setTranslateY(-driftY);
+            inClip.setX(inClip.getX() + driftX);
+            inClip.setY(inClip.getY() + driftY);
+            incoming.setOpacity(0);
+            values.addAll(List.of(
+                new KeyValue(incoming.translateXProperty(), 0, ease),
+                new KeyValue(incoming.translateYProperty(), 0, ease),
+                new KeyValue(inClip.xProperty(), inClip.getX() - driftX, ease),
+                new KeyValue(inClip.yProperty(), inClip.getY() - driftY, ease),
+                new KeyValue(incoming.opacityProperty(), opacity, ease)));
+            if(motion.handOff())
+                handOff.add(new KeyFrame(length.multiply(0.3), new KeyValue(incoming.opacityProperty(), 0)));
+        }
         overlay.toFront();
 
         Change change = new Change(shown, outgoing, incoming);
         changes.put(shown, change);
-        incoming.setTranslateX(-driftX);
-        incoming.setTranslateY(-driftY);
-        inClip.setX(inClip.getX() + driftX);
-        inClip.setY(inClip.getY() + driftY);
-        incoming.setOpacity(0);
-        Duration length = motion.duration();
-        change.timeline = new Timeline(
-            new KeyFrame(motion.duration(),
-                new KeyValue(outgoing.translateXProperty(), driftX, Interpolator.EASE_OUT),
-                new KeyValue(outgoing.translateYProperty(), driftY, Interpolator.EASE_OUT),
-                new KeyValue(outClip.xProperty(), outClip.getX() - driftX, Interpolator.EASE_OUT),
-                new KeyValue(outClip.yProperty(), outClip.getY() - driftY, Interpolator.EASE_OUT),
-                new KeyValue(outgoing.opacityProperty(), 0, Interpolator.EASE_OUT),
-                new KeyValue(incoming.translateXProperty(), 0, Interpolator.EASE_OUT),
-                new KeyValue(incoming.translateYProperty(), 0, Interpolator.EASE_OUT),
-                new KeyValue(inClip.xProperty(), inClip.getX() - driftX, Interpolator.EASE_OUT),
-                new KeyValue(inClip.yProperty(), inClip.getY() - driftY, Interpolator.EASE_OUT),
-                new KeyValue(incoming.opacityProperty(), opacity, Interpolator.EASE_OUT)));
-        if(motion.handOff())
-            change.timeline.getKeyFrames().addAll(
-                new KeyFrame(length.multiply(0.55), new KeyValue(outgoing.opacityProperty(), 0, Interpolator.EASE_OUT)),
-                new KeyFrame(length.multiply(0.3), new KeyValue(incoming.opacityProperty(), 0)));
+        change.timeline = new Timeline(new KeyFrame(length, values.toArray(KeyValue[]::new)));
+        change.timeline.getKeyFrames().addAll(handOff);
         Text field = shown;
         change.timeline.setOnFinished(event -> {
             if(changes.get(field) == change) changes.remove(field);
@@ -337,7 +387,8 @@ public final class TextMotion
         void end()
         {
             if(timeline != null) timeline.stop();
-            overlay.getChildren().removeAll(outgoing, incoming);
+            if(outgoing != null) overlay.getChildren().remove(outgoing);
+            if(incoming != null) overlay.getChildren().remove(incoming);
             shown.clipProperty().removeListener(keepHidden);
             if(shown.getClip() == hide) shown.setClip(skinClip);
         }

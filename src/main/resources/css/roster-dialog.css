@@ -45,6 +45,11 @@
     -fx-effect: dropshadow(gaussian, rgba(114,177,255,0.40), 8, 0.18, 0, 0);
 }
 
+/* Dims and brightens as it is disabled and enabled */
+.add-player-dialog .length-option {
+    transition: -fx-opacity 0.22s ease;
+}
+
 .add-player-dialog .length-option:disabled {
     -fx-background-color: #11192c;
     -fx-border-color: #405674;

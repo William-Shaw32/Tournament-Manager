@@ -161,8 +161,16 @@
     -fx-font-style: italic;
     -fx-font-size: 22px;
 }
-.list-cell:discounted-game .text {
-    -fx-strikethrough: true;
+/* A discounted game is struck through by one bright line across the whole matchup */
+.list-cell .discount-strike {
+    visibility: hidden;
+    -fx-background-color: #ffffff;
+    -fx-background-radius: 2px;
+    -fx-effect: dropshadow(gaussian, rgba(225,236,255,0.85), 9, 0.45, 0, 0);
+}
+
+.list-cell:discounted-game .discount-strike {
+    visibility: visible;
 }
 /* Classes and IDs can be set for UI elements in scene builder */
 /* Any inline styling done in fxml will take precedence over this file */
@@ -495,6 +503,13 @@
     -fx-opacity: 0.55;
 }
 
+/* Stats settle into and out of their frozen look rather than switching in one frame */
+.table-view .table-cell.stats-column .text,
+.table-view .column-header.stats-column .label
+{
+    transition: -fx-opacity 0.36s ease;
+}
+
 .table-cell .text {
     -fx-fill: white;
     -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.5), 4, 0.3, 2, 2);
@@ -710,6 +725,40 @@
     -fx-opacity: 0.44;
 }
 
+/* Controls dim and brighten as they are disabled and enabled, quick enough never to feel slow.
+   Their hover, selected, and focus colours ease the same way. */
+.tournament-main .button,
+.tournament-main .toggle-button,
+.tournament-main .spinner,
+.tournament-main .text-field,
+.tournament-main .check-box,
+.tournament-main .pagination {
+    transition: -fx-opacity 0.22s ease, -fx-background-color 0.16s ease, -fx-border-color 0.16s ease;
+}
+
+.tournament-main .spinner .increment-arrow-button,
+.tournament-main .spinner .decrement-arrow-button,
+.tournament-main .pagination .left-arrow-button,
+.tournament-main .pagination .right-arrow-button,
+.tournament-main .schedule-checkbox .box,
+.tournament-main #scheduleListView .list-cell,
+.tournament-main #playersTableView .table-cell {
+    transition: -fx-background-color 0.16s ease, -fx-border-color 0.16s ease;
+}
+
+/* Pressing answers at once, so a click never feels delayed. Letting go eases back. */
+.tournament-main .button:pressed,
+.tournament-main .toggle-button:pressed {
+    transition: -fx-opacity 0.22s ease;
+}
+
+.tournament-main .spinner .increment-arrow-button:pressed,
+.tournament-main .spinner .decrement-arrow-button:pressed,
+.tournament-main .pagination .left-arrow-button:pressed,
+.tournament-main .pagination .right-arrow-button:pressed {
+    transition: -fx-background-color 0s;
+}
+
 .tournament-main .spinner,
 .tournament-main .score-target-field {
     -fx-background-color: -screen-inset;
@@ -853,6 +902,8 @@
             transparent 75%, rgba(139,151,246,0.047) 80%, transparent 83%),
         linear-gradient(to bottom, transparent 37%, rgba(16,26,45,0.23) 78%, rgba(16,26,45,0.55) 100%);
     -fx-border-color: linear-gradient(to bottom, #6b7aae 0%, #48537c 21%, -screen-edge 78%);
+    /* The gold edit border eases in and out, so both edges share the same three stops */
+    transition: -fx-border-color 0.3s ease;
 }
 
 .tournament-main #scheduleListView .list-cell {
@@ -889,7 +940,7 @@
 }
 
 .tournament-main #scheduleListView:edit-mode {
-    -fx-border-color: #d9bc75;
+    -fx-border-color: linear-gradient(to bottom, #d9bc75 0%, #d9bc75 21%, #d9bc75 78%);
     -fx-effect: null;
 }
 
@@ -965,6 +1016,12 @@
 
 .gold-pagination .pagination-control .control-box .number-button:selected {
     -fx-background-color: linear-gradient(to bottom, #fff3c5, #e8c168);
+}
+
+/* While the marker slides to a new page, that page looks plain until the marker arrives */
+.gold-pagination:marker-moving .pagination-control .control-box .number-button:selected {
+    -fx-background-color: -screen-gold;
+    -fx-font-weight: normal;
 }
 
 .tournament-main .table-view .scroll-bar,

@@ -9,6 +9,10 @@ import javafx.geometry.VPos;
 import javafx.scene.Node;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.TextField;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.Paint;
@@ -17,12 +21,17 @@ import javafx.scene.text.Text;
 import javafx.util.Duration;
 
 /**
- * Crossfades a spinner's number when it changes. The old number drifts out as the new one drifts in,
- * upward when the value rises and downward when it falls. The value itself changes immediately.
+ * Crossfades a spinner's number when it changes. When the user steps it with the arrows or arrow keys,
+ * the old number drifts out as the new one drifts in, upward when the value rises and downward when it
+ * falls. The app can step it the same way when a value follows along with something. Any other value
+ * the app sets crossfades in place with no direction.
+ * The value itself changes immediately.
  */
 public final class SpinnerMotion
 {
     private static final Duration CHANGE = Duration.millis(140);
+    /** A crossfade with no drift needs longer than a step to be seen at all. */
+    private static final Duration FADE = Duration.millis(360);
     private static final double DRIFT_PER_FONT_SIZE = 0.24;
     private static final Object MOTION = new Object();
 
@@ -31,18 +40,61 @@ public final class SpinnerMotion
     private Timeline timeline;
     private Text outgoing;
     private Text incoming;
+    private boolean userChanging;
+    private boolean stepping;
 
     private SpinnerMotion(Spinner<?> spinner)
     {
         this.spinner = spinner;
         this.editor = spinner.getEditor();
         editor.textProperty().addListener((property, before, after) -> changed(before, after));
+        // Only the user's own steps spin. A press or key held repeats steps, so the mark lasts until release.
+        spinner.addEventFilter(MouseEvent.MOUSE_PRESSED, event ->
+            userChanging = event.getButton() == MouseButton.PRIMARY && onArrow(event.getTarget()));
+        spinner.addEventFilter(MouseEvent.MOUSE_RELEASED, event -> userChanging = false);
+        spinner.addEventFilter(KeyEvent.KEY_PRESSED, event ->
+            userChanging = event.getCode() == KeyCode.UP || event.getCode() == KeyCode.DOWN);
+        spinner.addEventFilter(KeyEvent.KEY_RELEASED, event -> userChanging = false);
+        // A press that opens a dialog never sees its release, so losing focus ends it too.
+        spinner.focusedProperty().addListener((property, was, is) -> { if(!is) userChanging = false; });
+        spinner.sceneProperty().addListener((property, before, scene) -> {
+            if(scene != null) scene.windowProperty().addListener((windowProperty, old, window) -> {
+                if(window != null) window.focusedProperty().addListener((focus, was, is) -> { if(!is) userChanging = false; });
+            });
+        });
+    }
+
+    /** Whether this target sits inside one of the spinner's arrow buttons. */
+    private boolean onArrow(Object target)
+    {
+        for(Node node = target instanceof Node start ? start : null; node != null && node != spinner; node = node.getParent())
+            if(node.getStyleClass().contains("increment-arrow-button") || node.getStyleClass().contains("decrement-arrow-button"))
+                return true;
+        return false;
     }
 
     /** Animates every number this spinner shows from now on. */
     public static void install(Spinner<?> spinner)
     {
         spinner.getProperties().put(MOTION, new SpinnerMotion(spinner));
+    }
+
+    /**
+     * Makes a change the app makes spin in its direction, as if the user had stepped it, such as a
+     * value that keeps following along with the roster
+     * @param change Sets the spinner's new value
+     */
+    public static void spin(Spinner<?> spinner, Runnable change)
+    {
+        if(!(spinner.getProperties().get(MOTION) instanceof SpinnerMotion motion))
+        {
+            change.run();
+            return;
+        }
+        boolean was = motion.stepping;
+        motion.stepping = true;
+        try { change.run(); }
+        finally { motion.stepping = was; }
     }
 
     /** Shows the spinner's current number right away, without a change still in flight. */
@@ -60,7 +112,8 @@ public final class SpinnerMotion
         if(from == null || to == null || from.equals(to) || spinner.getScene() == null
             || !(spinner.getParent() instanceof Pane parent) || !(editor.lookup(".text") instanceof Text shown))
             return;
-        double drift = editor.getFont().getSize() * DRIFT_PER_FONT_SIZE * (to > from ? -1 : 1);
+        boolean step = userChanging || stepping;
+        double drift = step ? editor.getFont().getSize() * DRIFT_PER_FONT_SIZE * (to > from ? -1 : 1) : 0;
         Bounds field = parent.sceneToLocal(editor.localToScene(editor.getLayoutBounds()));
         Bounds lettering = parent.sceneToLocal(shown.localToScene(shown.getLayoutBounds()));
 
@@ -83,16 +136,18 @@ public final class SpinnerMotion
         incoming = shown;
         incoming.setTranslateY(-drift);
         incoming.setOpacity(0);
+        Duration length = step ? CHANGE : FADE;
+        Interpolator ease = step ? Interpolator.EASE_OUT : Interpolator.EASE_BOTH;
         timeline = new Timeline(
             new KeyFrame(Duration.ZERO,
                 new KeyValue(outgoing.translateYProperty(), 0), new KeyValue(outgoing.opacityProperty(), 1),
                 new KeyValue(clip.yProperty(), clip.getY())),
-            new KeyFrame(CHANGE,
-                new KeyValue(outgoing.translateYProperty(), drift, Interpolator.EASE_OUT),
-                new KeyValue(outgoing.opacityProperty(), 0, Interpolator.EASE_OUT),
-                new KeyValue(clip.yProperty(), clip.getY() - drift, Interpolator.EASE_OUT),
-                new KeyValue(incoming.translateYProperty(), 0, Interpolator.EASE_OUT),
-                new KeyValue(incoming.opacityProperty(), 1, Interpolator.EASE_OUT)));
+            new KeyFrame(length,
+                new KeyValue(outgoing.translateYProperty(), drift, ease),
+                new KeyValue(outgoing.opacityProperty(), 0, ease),
+                new KeyValue(clip.yProperty(), clip.getY() - drift, ease),
+                new KeyValue(incoming.translateYProperty(), 0, ease),
+                new KeyValue(incoming.opacityProperty(), 1, ease)));
         timeline.setOnFinished(event -> stop());
         timeline.play();
     }

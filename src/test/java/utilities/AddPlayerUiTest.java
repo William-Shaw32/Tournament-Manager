@@ -20,8 +20,11 @@ import javafx.application.Platform;
 import javafx.collections.ListChangeListener;
 import javafx.event.Event;
 import javafx.fxml.FXMLLoader;
+import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ButtonBar;
@@ -608,18 +611,18 @@ public class AddPlayerUiTest
                 Spinner<Integer> score = spinner(controller, "player1Spinner");
                 Text shown = (Text)score.getEditor().lookup(".text");
 
-                score.increment();
+                step(score, true);
                 assertEquals("The value changes immediately", Integer.valueOf(1), score.getValue());
                 assertEquals("1", score.getEditor().getText());
                 assertEquals("The old number drifts out", 1, ghosts(score));
                 assertTrue("A rising number arrives from below", shown.getTranslateY() > 0);
                 assertTrue(shown.getOpacity() < 1);
 
-                score.increment();
-                score.increment();
+                step(score, true);
+                step(score, true);
                 assertEquals("Quick taps replace the change in flight", 1, ghosts(score));
                 assertEquals(Integer.valueOf(3), score.getValue());
-                score.decrement();
+                step(score, false);
                 assertTrue("A falling number arrives from above", shown.getTranslateY() < 0);
 
                 letAnimationRun(0.3);
@@ -627,11 +630,413 @@ public class AddPlayerUiTest
                 assertEquals(0, shown.getTranslateY(), 0.01);
                 assertEquals(1, shown.getOpacity(), 0.01);
 
-                score.increment();
-                score.increment();
+                score.getValueFactory().setValue(5);
+                assertEquals("A value the app sets still fades", 1, ghosts(score));
+                assertEquals("A value the app sets has no direction", 0, shown.getTranslateY(), 0.01);
+                assertTrue(shown.getOpacity() < 1);
+                letAnimationRun(0.5);
+
+                step(score, true);
+                step(score, true);
                 button(controller, "endGameButton").fire();
                 assertEquals("Ending a game leaves no stray numbers", 0, ghosts(score));
                 assertEquals(0, shown.getTranslateY(), 0.01);
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    @Test public void gamesEachSpinsWhileFollowingTheRosterAndFadesWhenItReturns() throws Exception
+    {
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                for(int i = 0; i < 3; i++) button(controller, "addPlayerButton").fire();
+                letAnimationRun(0.5);
+                Spinner<Integer> gamesEach = spinner(controller, "gamesEachSpinner");
+                Text shown = (Text)gamesEach.getEditor().lookup(".text");
+                assertEquals(Integer.valueOf(2), gamesEach.getValue());
+
+                button(controller, "addPlayerButton").fire();
+                assertEquals(Integer.valueOf(3), gamesEach.getValue());
+                assertEquals("Following the roster spins", 1, ghosts(gamesEach));
+                assertTrue("A rising count arrives from below", shown.getTranslateY() > 0);
+                letAnimationRun(0.5);
+
+                gamesEach.getValueFactory().setValue(1);
+                letAnimationRun(0.5);
+                button(controller, "addPlayerButton").fire();
+                assertEquals(Integer.valueOf(4), gamesEach.getValue());
+                assertEquals("Returning from a chosen value fades", 1, ghosts(gamesEach));
+                assertEquals("A return has no direction", 0, shown.getTranslateY(), 0.01);
+                assertTrue(shown.getOpacity() < 1);
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    @Test public void finishedGamesDisabledControlsAndFrozenStatsFadeToTheirNewLook() throws Exception
+    {
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                dragSchedule(controller, 4, 3);
+                startTournament(stage, controller);
+                settleScoreboard();
+                letAnimationRun(0.3);
+
+                // A control fades as it is disabled and enabled.
+                Button control = button(controller, "addPlayerButton");
+                control.setDisable(false);
+                letAnimationRun(0.4);
+                assertEquals(1, control.getOpacity(), 0.01);
+                control.setDisable(true);
+                letAnimationRun(0.08);
+                assertTrue("A disabled control dims gradually", control.getOpacity() < 0.99 && control.getOpacity() > 0.45);
+                letAnimationRun(0.4);
+                assertEquals(0.44, control.getOpacity(), 0.01);
+
+                // A game that has just been played dims gradually in the schedule.
+                ListView<?> list = field(controller, "scheduleListView");
+                Object played = field(controller, "currentGame");
+                spinner(controller, "player1Spinner").getValueFactory().setValue(11);
+                button(controller, "endGameButton").fire();
+                letAnimationRun(0.1);
+                // The list also keeps hidden rows for measuring and reuse, which can show any game.
+                ListCell<?> row = (ListCell<?>)list.lookupAll(".list-cell").stream()
+                    .filter(cell -> cell instanceof ListCell<?> listed && listed.isVisible() && listed.getParent() != null
+                        && listed.getParent().isVisible() && listed.getItem() == played).findFirst().orElseThrow();
+                Node lettering = row.lookup(".schedule-row-content");
+                assertTrue("A finished game dims gradually", lettering.getOpacity() < 0.99 && lettering.getOpacity() > 0.41);
+                letAnimationRun(0.5);
+                assertEquals(0.40, lettering.getOpacity(), 0.01);
+
+                // Stats settle into their frozen look.
+                TableView<Player> table = field(controller, "playersTableView");
+                Text stat = (Text)table.lookupAll(".stats-column").stream()
+                    .filter(node -> node instanceof javafx.scene.control.TableCell<?, ?> cell && !cell.isEmpty())
+                    .map(node -> node.lookup(".text")).filter(java.util.Objects::nonNull).findFirst().orElseThrow();
+                assertEquals(1, stat.getOpacity(), 0.01);
+                table.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("stats-frozen"), true);
+                letAnimationRun(0.12);
+                assertTrue("Frozen stats fade gradually", stat.getOpacity() < 0.99 && stat.getOpacity() > 0.56);
+                letAnimationRun(0.5);
+                assertEquals(0.55, stat.getOpacity(), 0.01);
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    @Test public void discountedGamesInTheCurrentRoundAreStruckThroughOnceTheRemovalSettles() throws Exception
+    {
+        onFxThread(40, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                dragSchedule(controller, 6, 5);
+                startTournament(stage, controller);
+                settleScoreboard();
+                letAnimationRun(0.3);
+                Game played = field(controller, "currentGame");
+                spinner(controller, "player1Spinner").getValueFactory().setValue(11);
+                button(controller, "endGameButton").fire();
+                for(int wait = 0; wait < 80 && scoreboardPlaying(controller); wait++) letAnimationRun(0.05);
+                letAnimationRun(0.5);
+
+                // Wherever the user is looking, the schedule comes back to the current round.
+                Pagination pages = field(controller, "roundsPagination");
+                pages.setCurrentPageIndex(2);
+                letAnimationRun(0.5);
+                ((TableView<Player>)field(controller, "playersTableView")).getSelectionModel().select(played.getWinner());
+                Platform.runLater(() ->
+                {
+                    DialogPane pane = activeDialog();
+                    ToggleButton choice = java.util.stream.Stream.of("same", "shorter", "longer")
+                        .map(option -> (ToggleButton)pane.lookup("#length-" + option))
+                        .filter(option -> option != null && !option.isDisabled()).findFirst().orElseThrow();
+                    choice.setSelected(true);
+                    ButtonType confirm = pane.getButtonTypes().stream().filter(b -> b != ButtonType.CANCEL).findFirst().orElseThrow();
+                    ((Button)pane.lookupButton(confirm)).fire();
+                });
+                button(controller, "removePlayerButton").fire();
+
+                Schedule schedule = field(controller, "schedule");
+                int current = schedule.getRoundIndex(((java.util.concurrent.atomic.AtomicInteger)field(controller, "currentGameIndex")).get());
+                assertEquals("The schedule returns to the current round", current, pages.getCurrentPageIndex());
+                ListView<Game> list = field(controller, "scheduleListView");
+                Game discounted = list.getItems().stream().filter(Game::isDiscounted).findFirst().orElseThrow();
+                DiscountSweep sweep = field(controller, "discountSweep");
+                assertTrue(sweep.isPlaying());
+                letAnimationRun(0.05);
+                assertFalse("No strike shows before the sweep reaches it", struck(list, discounted));
+
+                // The line is drawn only once everything else has stopped moving.
+                ListCell<?> row = (ListCell<?>)list.lookupAll(".list-cell").stream()
+                    .filter(cell -> cell instanceof ListCell<?> shown && shown.isVisible() && shown.getParent() != null
+                        && shown.getParent().isVisible() && shown.getItem() == discounted).findFirst().orElseThrow();
+                javafx.scene.layout.Region line = (javafx.scene.layout.Region)row.lookup(".discount-strike");
+                double widest = 0;
+                boolean partway = false;
+                for(int wait = 0; wait < 160 && sweep.isPlaying(); wait++)
+                {
+                    letAnimationRun(0.03);
+                    if(line.isVisible() && line.getClip() instanceof javafx.scene.shape.Rectangle reveal)
+                    {
+                        assertFalse("The removal has finished first", (boolean)invoke(field(controller, "scheduleReveal"), "isPlaying"));
+                        assertTrue("The line grows from the left", reveal.getWidth() >= widest);
+                        widest = reveal.getWidth();
+                        partway |= reveal.getWidth() > 0 && reveal.getWidth() < line.getWidth();
+                    }
+                }
+                assertTrue("The line is drawn across the row", partway);
+                assertFalse(sweep.isPlaying());
+                letAnimationRun(0.1);
+                assertTrue("The row keeps its line", struck(list, discounted));
+                assertNull(line.getClip());
+                // One line runs from the first name through the second.
+                var lettering = row.lookupAll(".text").stream().filter(Node::isVisible)
+                    .map(text -> text.localToScene(text.getLayoutBounds())).toList();
+                var drawn = line.localToScene(line.getLayoutBounds());
+                assertTrue(drawn.getMinX() < lettering.stream().mapToDouble(javafx.geometry.Bounds::getMinX).min().orElseThrow());
+                assertTrue(drawn.getMaxX() > lettering.stream().mapToDouble(javafx.geometry.Bounds::getMaxX).max().orElseThrow());
+                assertEquals(lettering.getFirst().getCenterY(), drawn.getCenterY(), 3);
+                assertTrue("The line is thick enough to read", drawn.getHeight() >= 3);
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    /** Whether the row showing this game is struck through. */
+    private static boolean struck(ListView<Game> list, Game game)
+    {
+        return list.lookupAll(".list-cell").stream()
+            .filter(cell -> cell instanceof ListCell<?> row && row.isVisible() && row.getParent() != null
+                && row.getParent().isVisible() && row.getItem() == game)
+            .map(cell -> cell.lookup(".discount-strike"))
+            .anyMatch(line -> line != null && line.isVisible() && line.getClip() == null);
+    }
+
+    @Test public void hidingTheScheduleFadesItOutAndShowingItFadesItBackIn() throws Exception
+    {
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                dragSchedule(controller, 4, 3);
+                letAnimationRun(0.3);
+                ToggleButton hide = field(controller, "hideScheduleToggle");
+                Node schedule = field(controller, "rightCenterVBox");
+
+                hide.fire();
+                letAnimationRun(0.08);
+                assertTrue("The schedule fades before it hides", schedule.isVisible() && schedule.getOpacity() < 0.99);
+                letAnimationRun(0.3);
+                assertFalse(schedule.isVisible());
+
+                hide.fire();
+                assertTrue(schedule.isVisible());
+                letAnimationRun(0.08);
+                assertTrue("The schedule fades back in", schedule.getOpacity() > 0.01 && schedule.getOpacity() < 0.99);
+                letAnimationRun(0.3);
+                assertEquals(1, schedule.getOpacity(), 0.01);
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    @Test public void hoverColoursTheTableTheThirdPlaceBoxAndEditModeEaseIn() throws Exception
+    {
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                letAnimationRun(0.2);
+
+                // The players table fades in with the first player.
+                TableView<Player> table = field(controller, "playersTableView");
+                assertFalse(table.isVisible());
+                button(controller, "addPlayerButton").fire();
+                assertTrue(table.isVisible());
+                letAnimationRun(0.08);
+                assertTrue("The table fades in", table.getOpacity() > 0.01 && table.getOpacity() < 0.99);
+                letAnimationRun(0.3);
+                assertEquals(1, table.getOpacity(), 0.01);
+
+                // A hovered button eases to its hover colour.
+                Button add = button(controller, "addPlayerButton");
+                Object resting = add.getBackground().getFills().getFirst().getFill();
+                add.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("hover"), true);
+                letAnimationRun(0.06);
+                Object partway = add.getBackground().getFills().getFirst().getFill();
+                letAnimationRun(0.3);
+                Object hovered = add.getBackground().getFills().getFirst().getFill();
+                assertNotEquals("Hovering changes the colour", resting, hovered);
+                assertNotEquals("The hover colour eases in", hovered, partway);
+                assertNotEquals(resting, partway);
+                add.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("hover"), false);
+
+                // The 3rd place option fades in once four players advance.
+                for(int i = 0; i < 4; i++) button(controller, "addPlayerButton").fire();
+                letAnimationRun(0.4);
+                CheckBox thirdPlace = field(controller, "thirdPlaceGameCheckBox");
+                Spinner<Integer> advancing = spinner(controller, "playersAdvancingSpinner");
+                advancing.getValueFactory().setValue(2);
+                letAnimationRun(0.4);
+                assertFalse(thirdPlace.isVisible());
+                advancing.getValueFactory().setValue(4);
+                letAnimationRun(0.08);
+                assertTrue("The 3rd place option fades in", thirdPlace.isVisible()
+                    && thirdPlace.getOpacity() > 0.01 && thirdPlace.getOpacity() < 0.99);
+                letAnimationRun(0.3);
+                assertEquals(1, thirdPlace.getOpacity(), 0.01);
+                advancing.getValueFactory().setValue(2);
+                letAnimationRun(0.08);
+                assertTrue("The 3rd place option fades out", thirdPlace.isVisible() && thirdPlace.getOpacity() < 0.99);
+                letAnimationRun(0.3);
+                assertFalse(thirdPlace.isVisible());
+
+                // The gold edit border eases in.
+                ListView<Game> list = dragSchedule(controller, 5, 4);
+                letAnimationRun(0.3);
+                Object plain = list.getBorder().getStrokes().getFirst().getTopStroke();
+                ((ToggleButton)field(controller, "editScheduleToggle")).fire();
+                letAnimationRun(0.08);
+                Object easing = list.getBorder().getStrokes().getFirst().getTopStroke();
+                letAnimationRun(0.4);
+                Object gold = list.getBorder().getStrokes().getFirst().getTopStroke();
+                assertNotEquals("Edit mode changes the border", plain, gold);
+                assertNotEquals("The edit border eases in", gold, easing);
+                assertNotEquals(plain, easing);
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    @Test public void pageMarkerSlidesToTheNewRound() throws Exception
+    {
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                dragSchedule(controller, 4, 9);
+                letAnimationRun(0.3);
+                Pagination pages = field(controller, "roundsPagination");
+                Object marker = field(controller, "pageMarker");
+                Node first = pages.lookupAll(".number-button").stream()
+                    .filter(node -> "1".equals(((ToggleButton)node).getText())).findFirst().orElseThrow();
+                Node third = pages.lookupAll(".number-button").stream()
+                    .filter(node -> "3".equals(((ToggleButton)node).getText())).findFirst().orElseThrow();
+                double from = first.localToScene(first.getLayoutBounds()).getMinX();
+                double to = third.localToScene(third.getLayoutBounds()).getMinX();
+
+                pages.setCurrentPageIndex(2);
+                letAnimationRun(0.1);
+                assertTrue((boolean)invoke(marker, "isPlaying"));
+                assertTrue("The new page looks plain until the marker arrives",
+                    pages.getPseudoClassStates().contains(javafx.css.PseudoClass.getPseudoClass("marker-moving")));
+                javafx.scene.shape.Rectangle window = field(marker, "window");
+                double partway = stage.getScene().getRoot().localToScene(window.getX(), 0).getX();
+                assertTrue("The marker is on its way", partway > from + 1 && partway < to - 1);
+                letAnimationRun(0.4);
+                assertFalse((boolean)invoke(marker, "isPlaying"));
+                assertFalse(pages.getPseudoClassStates().contains(javafx.css.PseudoClass.getPseudoClass("marker-moving")));
+                assertTrue(((javafx.scene.Group)field(marker, "overlay")).getChildren().isEmpty());
+
+                // Every later change slides too, including one that turns round partway.
+                pages.setCurrentPageIndex(0);
+                letAnimationRun(0.1);
+                assertTrue((boolean)invoke(marker, "isPlaying"));
+                pages.setCurrentPageIndex(1);
+                letAnimationRun(0.1);
+                assertTrue((boolean)invoke(marker, "isPlaying"));
+                letAnimationRun(0.4);
+                assertFalse((boolean)invoke(marker, "isPlaying"));
+                pages.setCurrentPageIndex(2);
+                letAnimationRun(0.1);
+                assertTrue("A third slide still plays", (boolean)invoke(marker, "isPlaying"));
+                letAnimationRun(0.4);
+                assertTrue(((javafx.scene.Group)field(marker, "overlay")).getChildren().isEmpty());
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    /** Presses and releases one of the spinner's arrows the way the user would. */
+    private static void step(Spinner<?> spinner, boolean up)
+    {
+        Node arrow = spinner.lookup(up ? ".increment-arrow-button" : ".decrement-arrow-button");
+        assertNotNull(arrow);
+        for(javafx.event.EventType<MouseEvent> type : List.of(MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED))
+            javafx.event.Event.fireEvent(arrow, new MouseEvent(type, 1, 1, 1, 1, MouseButton.PRIMARY, 1,
+                false, false, false, false, type == MouseEvent.MOUSE_PRESSED, false, false, false, false, true, null));
+    }
+
+    /** The vertical start of a changing number: 0 for a crossfade, nonzero for a spin. */
+    private static double incomingDrift(Object motion, Text shown)
+    {
+        java.util.Map<Text, ?> changes = field(motion, "changes");
+        Object change = changes.get(shown);
+        assertNotNull("The number should be animating", change);
+        Text incoming = field(change, "incoming");
+        return incoming.getTranslateY();
+    }
+
+    @Test public void onlyGameResultsSpinWhileSetupAndRecountsCrossfade() throws Exception
+    {
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                dragSchedule(controller, 4, 3);
+                Object motion = field(controller, "textMotion");
+                Label remaining = field(controller, "numGamesRemainingLabel");
+                letAnimationRun(0.3);
+
+                spinner(controller, "gamesEachSpinner").getValueFactory().setValue(2);
+                button(controller, "generateScheduleButton").fire();
+                assertEquals("4", remaining.getText());
+                letAnimationRun(0.03);
+                assertEquals("Setting up a new count crossfades", 0, incomingDrift(motion, textOf(remaining)), 0.01);
+                letAnimationRun(1.5);
+
+                startTournament(stage, controller);
+                settleScoreboard();
+                letAnimationRun(0.3);
+                spinner(controller, "player1Spinner").getValueFactory().setValue(11);
+                button(controller, "endGameButton").fire();
+                letAnimationRun(0.03);
+                assertTrue("A finished game spins the count down", incomingDrift(motion, textOf(remaining)) < 0);
+                letAnimationRun(0.5);
+
+                // A tied score would block the end of a game, so the next step recounts the table instead.
+                TableView<Player> table = field(controller, "playersTableView");
+                Player player = table.getItems().getFirst();
+                player.clearStats();
+                table.refresh();
+                letAnimationRun(0.03);
+                java.util.Map<Text, ?> changes = field(motion, "changes");
+                assertFalse("Recounted stats animate", changes.isEmpty());
+                for(var entry : changes.entrySet())
+                {
+                    Text incoming = field(entry.getValue(), "incoming");
+                    if(incoming != null) assertEquals("A recount crossfades", 0, incoming.getTranslateY(), 0.01);
+                }
             }
             finally { stage.close(); }
         });
@@ -663,7 +1068,8 @@ public class AddPlayerUiTest
                 assertTrue(remaining.getChildrenUnmodifiable().stream()
                     .anyMatch(node -> node instanceof Text text && text.getClip() != null));
 
-                letAnimationRun(0.3);
+                // The ratio column crossfades, which runs a little longer than a spin.
+                letAnimationRun(0.5);
                 assertTrue("Every spin finishes", spins.isEmpty());
                 assertTrue(remaining.getChildrenUnmodifiable().stream()
                     .noneMatch(node -> node instanceof Text text && text.getClip() instanceof javafx.scene.shape.Rectangle clip
@@ -708,7 +1114,7 @@ public class AddPlayerUiTest
                 Text outgoing = field(change, "outgoing");
                 letAnimationRun(0.06);
                 assertTrue("Paging forward moves the old title to the left", outgoing.getTranslateX() < 0);
-                letAnimationRun(0.3);
+                letAnimationRun(0.5);
                 assertTrue(changes.isEmpty());
 
                 button(controller, "startEndTournamentButton").fire();
@@ -807,7 +1213,7 @@ public class AddPlayerUiTest
                 letAnimationRun(0.05);
                 // The scoreboard card and every schedule entry with the player crossfade to the new name.
                 assertTrue(changes.size() >= 2);
-                letAnimationRun(0.3);
+                letAnimationRun(0.5);
                 assertTrue(changes.isEmpty());
             }
             finally { stage.close(); }
@@ -1347,7 +1753,8 @@ public class AddPlayerUiTest
                     assertNotNull(firstPending);
                     assertNotNull(lastPending);
                     assertSame(lastResult, completed.getItem());
-                    assertEquals(0.40, completed.getOpacity(), 0.0);
+                    // A played game dims its lettering, leaving room for a bright discount line above it.
+                    assertEquals(0.40, completed.lookup(".schedule-row-content").getOpacity(), 0.0);
                     assertEquals(1.0, completed.getGraphic().getOpacity(), 0.0);
                     assertEquals(0.0, firstPending.getGraphic().getOpacity(), 0.0);
                     assertEquals(0.0, lastPending.getGraphic().getOpacity(), 0.0);
@@ -2098,6 +2505,8 @@ public class AddPlayerUiTest
                     assertEquals(7, player.statistics().ralliesWon());
                     assertEquals(3, player.statistics().ralliesLost());
                 }
+                // The strike through is drawn once the removal settles. Skip to its end to check the result.
+                ((DiscountSweep)field(controller, "discountSweep")).finish();
                 stage.getScene().getRoot().applyCss();
                 stage.getScene().getRoot().layout();
                 boolean rendered = false;
@@ -2105,9 +2514,10 @@ public class AddPlayerUiTest
                     if(node instanceof ListCell<?> cell && cell.getItem() == discounted)
                     {
                         rendered = true;
-                        assertEquals(0.4, cell.getOpacity(), 0.01);
+                        assertEquals(0.4, cell.lookup(".schedule-row-content").getOpacity(), 0.01);
                         assertNull(cell.getTooltip());
-                        assertTrue(cell.lookupAll(".text").stream().anyMatch(text -> text instanceof Text t && t.isStrikethrough()));
+                        assertTrue("One line strikes through the matchup", cell.lookup(".discount-strike").isVisible());
+                        assertTrue(cell.lookupAll(".text").stream().noneMatch(text -> text instanceof Text t && t.isStrikethrough()));
                     }
                 assertTrue("Discounted history is rendered", rendered);
                 javafx.scene.control.Label counter = field(controller, "numGamesRemainingLabel");

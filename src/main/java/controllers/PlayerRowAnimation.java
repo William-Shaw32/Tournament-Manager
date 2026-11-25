@@ -81,6 +81,12 @@ final class PlayerRowAnimation
         if(swirls.isEmpty()) stopPulses();
     }
 
+    /** Whether a row is still lighting up or going out. */
+    boolean isPlaying()
+    {
+        return pulseScene != null;
+    }
+
     void clear()
     {
         swirls.clear();
