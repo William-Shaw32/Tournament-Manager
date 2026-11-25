@@ -975,6 +975,51 @@ public class AddPlayerUiTest
         });
     }
 
+    @Test public void gamesEachStepsOverOddLengthsForAnOddRoster() throws Exception
+    {
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                for(int i = 0; i < 3; i++) button(controller, "addPlayerButton").fire();
+                letAnimationRun(0.4);
+                Spinner<Integer> gamesEach = spinner(controller, "gamesEachSpinner");
+                assertEquals(Integer.valueOf(2), gamesEach.getValue());
+
+                // Three players can only each play an even number of games.
+                step(gamesEach, true);
+                assertEquals(Integer.valueOf(4), gamesEach.getValue());
+                step(gamesEach, true);
+                assertEquals(Integer.valueOf(6), gamesEach.getValue());
+                step(gamesEach, false);
+                assertEquals(Integer.valueOf(4), gamesEach.getValue());
+                Text shown = (Text)gamesEach.getEditor().lookup(".text");
+                assertTrue("A step down still spins downward", shown.getTranslateY() < 0);
+                letAnimationRun(0.3);
+
+                // An even roster steps one at a time again.
+                button(controller, "addPlayerButton").fire();
+                letAnimationRun(0.4);
+                assertEquals(Integer.valueOf(3), gamesEach.getValue());
+                step(gamesEach, true);
+                assertEquals(Integer.valueOf(4), gamesEach.getValue());
+
+                // Back to an odd roster, and an even length generates with no warning.
+                ((TableView<Player>)field(controller, "playersTableView")).getSelectionModel().selectFirst();
+                button(controller, "removePlayerButton").fire();
+                letAnimationRun(0.4);
+                assertEquals(Integer.valueOf(2), gamesEach.getValue());
+                step(gamesEach, true);
+                assertEquals(Integer.valueOf(4), gamesEach.getValue());
+                button(controller, "generateScheduleButton").fire();
+                assertFalse("The schedule is generated", ((Schedule)field(controller, "schedule")).isEmpty());
+            }
+            finally { stage.close(); }
+        });
+    }
+
     /** Presses and releases one of the spinner's arrows the way the user would. */
     private static void step(Spinner<?> spinner, boolean up)
     {

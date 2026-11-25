@@ -52,6 +52,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.Pagination;
 import javafx.scene.control.Spinner;
+import javafx.scene.control.SpinnerValueFactory;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
@@ -442,14 +443,9 @@ public class MainController
         if(players.size() < 2)
             return;
         int numGamesEach = gamesEachSpinner.getValue();
+        // The spinner only offers even lengths for an odd roster, so this cannot be reached by stepping.
         if(numGamesEach % 2 == 1 && players.size() % 2 == 1)
-        {
-            clearSchedule();
-            ViewerPortal.showAndWait(MainControllerUtilities.createBasicAlert(
-                Alert.AlertType.WARNING, "Warning", "Unable to generate schedule",
-                "If the number of players is odd, then each player must play an even number of games."));
             return;
-        }
         schedule = numGamesEach == 0 ? new Schedule() : new ScheduleBuilder(players, numGamesEach).build();
         schedule.setPlayoffs(playersAdvancingSpinner.getValue(), thirdPlaceGameCheckBox.isSelected());
         currentGameIndex.set(0);
@@ -691,6 +687,7 @@ public class MainController
      */
     private void followRoster(int following)
     {
+        updateGamesEachStep();
         int target = players.size()-1;
         Runnable change = () -> {
             gamesEachSpinner.getValueFactory().setValue(target);
@@ -698,6 +695,16 @@ public class MainController
         };
         if(Objects.equals(gamesEachSpinner.getValue(), following)) SpinnerMotion.spin(gamesEachSpinner, change);
         else change.run();
+    }
+
+    /**
+     * An odd number of players can only each play an even number of games, so games each steps by two
+     * for an odd roster. Following the roster always lands on an even length, so stepping stays even.
+     */
+    private void updateGamesEachStep()
+    {
+        if(gamesEachSpinner.getValueFactory() instanceof SpinnerValueFactory.IntegerSpinnerValueFactory steps)
+            steps.setAmountToStepBy(players.size() % 2 == 1 ? 2 : 1);
     }
 
     private void removePlayerDuringTournament()
@@ -1571,6 +1578,7 @@ public class MainController
      */
     private void updateTournamentControls()
     {
+        updateGamesEachStep();
         boolean active = tournamentIsActive.get();
         playersTableView.pseudoClassStateChanged(PseudoClass.getPseudoClass("stats-frozen"), schedule.playoffsStarted());
         boolean waitingForPlayoffs = awaitingPlayoffs();
