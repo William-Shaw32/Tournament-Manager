@@ -1,5 +1,6 @@
 package controllers;
 
+import java.util.function.BooleanSupplier;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -63,6 +64,8 @@ final class ScheduleReveal
     private double clearStartPlayhead;
     private double clearScrollOffset;
     private Growth growth;
+    /** Holds the reveal at its start, rows hidden, until this reports it may go. */
+    private BooleanSupplier held;
 
     ScheduleReveal(ListView<Game> list, Runnable updateControls)
     {
@@ -157,8 +160,19 @@ final class ScheduleReveal
 
     void playRemaining(int firstPendingRow)
     {
+        playRemaining(firstPendingRow, null);
+    }
+
+    /**
+     * Reveals the unfinished games, waiting with them hidden until something else has finished
+     * @param ready Reports when the reveal may begin, or null to begin at once
+     */
+    void playRemaining(int firstPendingRow, BooleanSupplier ready)
+    {
         if(!isFullyVisible(firstPendingRow)) list.scrollTo(firstPendingRow);
+        held = ready;
         start(false, firstPendingRow);
+        if(!isPlaying()) held = null;
     }
 
     void playClear()
@@ -221,6 +235,7 @@ final class ScheduleReveal
 
     void stop()
     {
+        held = null;
         if(!isPlaying()) return;
         pulseScene.removePostLayoutPulseListener(prepare);
         pulseScene.removePostLayoutPulseListener(anchorClear);
@@ -287,6 +302,12 @@ final class ScheduleReveal
         long now = System.nanoTime();
         double elapsed = (now - lastFrame) / 1_000_000.0;
         lastFrame = now;
+        // A held reveal keeps its rows hidden in place until it is told to go.
+        if(held != null)
+        {
+            if(held.getAsBoolean()) held = null;
+            else elapsed = 0;
+        }
         // Keep a slow first paint from jumping the panel straight to full height.
         if(growth != null) elapsed = Math.min(elapsed, MAX_GROWTH_FRAME_MILLIS);
         playhead += clearing ? -elapsed : elapsed;

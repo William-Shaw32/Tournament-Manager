@@ -51,6 +51,7 @@ public final class ButtonSounds
         PLAYOFF_CARD_FALL("/audio/playoff-card-fall.wav"),
         PLAYOFF_CARD_LAND("/audio/playoff-card-land.wav"),
         WARNING_ALERT("/audio/warning-alert.wav"),
+        EDIT_CONFIRMED("/audio/edit-confirmed.wav"),
         SCHEDULE_PICKUP("/audio/button-press.wav", -14f),
         SCHEDULE_DROP("/audio/button-press-down.wav", -8f);
 
@@ -74,7 +75,7 @@ public final class ButtonSounds
             return switch(this)
             {
                 case VIEWER_PORTAL, CUTSCENE_REVEAL, CUTSCENE_CLOSE, WARNING_ALERT,
-                    GAME_ENDED, SCHEDULE_COMPLETE -> true;
+                    GAME_ENDED, SCHEDULE_COMPLETE, EDIT_CONFIRMED -> true;
                 default -> false;
             };
         }
@@ -141,6 +142,15 @@ public final class ButtonSounds
     public static Cue playCutsceneSweep(Scene scene, boolean closing)
     {
         return playTransition(scene, closing ? Sound.CUTSCENE_CLOSE : Sound.CUTSCENE_REVEAL);
+    }
+
+    /**
+     * Plays the soft pop for an edit that changed the tournament. It shares the window audio lane, so a
+     * schedule sound requested after it waits until it has finished.
+     */
+    public static Cue playEditConfirmed(Scene scene)
+    {
+        return playTransition(scene, Sound.EDIT_CONFIRMED);
     }
 
     /** Lets transitions proceed immediately if the app has no audio service installed. */

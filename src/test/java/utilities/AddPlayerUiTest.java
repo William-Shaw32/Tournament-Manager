@@ -1618,7 +1618,7 @@ public class AddPlayerUiTest
                 assertSame(previous, field(controller, "schedule"));
                 assertSame(upcoming, field(controller, "currentGame"));
                 assertEquals(4, previous.getPlayoffPlayerCount());
-                assertEquals("Confirm Edit", button(controller, "generateScheduleButton").getText());
+                assertEquals("Confirm", button(controller, "generateScheduleButton").getText());
                 assertTrue(button(controller, "addPlayerButton").isDisabled());
                 button(controller, "generateScheduleButton").fire();
                 Schedule rebuilt = field(controller, "schedule");
@@ -1629,11 +1629,72 @@ public class AddPlayerUiTest
                 assertEquals(Integer.valueOf(2), spinner(controller, "gamesEachSpinner").getValue());
                 assertEquals(Integer.valueOf(2), spinner(controller, "playersAdvancingSpinner").getValue());
                 assertEquals(2, rebuilt.getPlayoffPlayerCount());
-                assertEquals("Edit", button(controller, "generateScheduleButton").getText());
+                assertEquals("Modify", button(controller, "generateScheduleButton").getText());
                 assertFalse(spinner(controller, "player1Spinner").isDisabled());
                 assertEquals(1, result.getWinner().getWins());
             }
             finally { stage.close(); }
+        });
+    }
+
+    @Test public void confirmedEditPopsBeforeTheRebuiltScheduleAppears() throws Exception
+    {
+        javax.sound.sampled.AudioFormat format = new javax.sound.sampled.AudioFormat(44_100, 16, 2, true, false);
+        org.junit.Assume.assumeTrue("Needs an audio output", javax.sound.sampled.AudioSystem.isLineSupported(
+            new javax.sound.sampled.DataLine.Info(javax.sound.sampled.SourceDataLine.class, format)));
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            ButtonSounds sounds = new ButtonSounds();
+            try
+            {
+                MainController controller = main(stage);
+                sounds.install();
+                letAnimationRun(0.5);
+                for(int i = 0; i < 4; i++) button(controller, "addPlayerButton").fire();
+                spinner(controller, "gamesEachSpinner").getValueFactory().setValue(2);
+                spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(4);
+                button(controller, "generateScheduleButton").fire();
+                startTournament(stage, controller);
+                spinner(controller, "player1Spinner").getValueFactory().setValue(11);
+                button(controller, "endGameButton").fire();
+                for(int wait = 0; wait < 80 && scoreboardPlaying(controller); wait++) letAnimationRun(0.05);
+                letAnimationRun(1.2);
+
+                // Confirming with nothing changed stays quiet and leaves the schedule alone.
+                Object reveal = field(controller, "scheduleReveal");
+                button(controller, "generateScheduleButton").fire();
+                button(controller, "generateScheduleButton").fire();
+                assertNull(field(reveal, "held"));
+
+                // A real change pops first, and the rebuilt games wait hidden until the pop has finished.
+                button(controller, "generateScheduleButton").fire();
+                Platform.runLater(() ->
+                {
+                    DialogPane pane = activeDialog();
+                    ((ToggleButton)pane.lookup("#length-same")).setSelected(true);
+                    ButtonType select = pane.getButtonTypes().stream().filter(b -> b.getButtonData()
+                        == ButtonBar.ButtonData.OK_DONE).findFirst().orElseThrow();
+                    ((Button)pane.lookupButton(select)).fire();
+                });
+                javafx.event.Event.fireEvent(spinner(controller, "gamesEachSpinner"), new javafx.scene.input.KeyEvent(
+                    javafx.scene.input.KeyEvent.KEY_PRESSED, "", "", javafx.scene.input.KeyCode.ENTER, false, false, false, false));
+                letAnimationRun(1.2);
+                button(controller, "generateScheduleButton").fire();
+                assertTrue("The rebuilt schedule reveals", (boolean)invoke(reveal, "isPlaying"));
+                assertNotNull("It waits for the pop", field(reveal, "held"));
+                letAnimationRun(0.15);
+                assertNotNull("Still waiting partway through the pop", field(reveal, "held"));
+                for(int wait = 0; wait < 60 && field(reveal, "held") != null; wait++) letAnimationRun(0.05);
+                assertNull("The reveal begins once the pop ends", field(reveal, "held"));
+                for(int wait = 0; wait < 60 && (boolean)invoke(reveal, "isPlaying"); wait++) letAnimationRun(0.05);
+                assertFalse((boolean)invoke(reveal, "isPlaying"));
+            }
+            finally
+            {
+                sounds.close();
+                stage.close();
+            }
         });
     }
 
@@ -1797,7 +1858,7 @@ public class AddPlayerUiTest
                     adjustGamesEach(controller, "shorter");
                     Schedule reduced = field(controller, "schedule");
                     assertEquals(Integer.valueOf(1), spinner(controller, "gamesEachSpinner").getValue());
-                    assertEquals("Edit", button(controller, "generateScheduleButton").getText());
+                    assertEquals("Modify", button(controller, "generateScheduleButton").getText());
                     if(advancing == 0)
                     {
                         assertEquals(0, reduced.getNumGamesRemaining());
@@ -1834,7 +1895,7 @@ public class AddPlayerUiTest
                 button(controller, "generateScheduleButton").fire();
                 startTournament(stage, controller);
                 Schedule original = field(controller, "schedule");
-                assertEquals("Edit", button(controller, "generateScheduleButton").getText());
+                assertEquals("Modify", button(controller, "generateScheduleButton").getText());
                 assertTrue(spinner(controller, "gamesEachSpinner").isDisabled());
                 spinner(controller, "player1Spinner").getValueFactory().setValue(3);
                 button(controller, "generateScheduleButton").fire();
@@ -1873,12 +1934,12 @@ public class AddPlayerUiTest
                     javafx.scene.input.KeyEvent.KEY_PRESSED, "", "", javafx.scene.input.KeyCode.DOWN, false, false, false, false));
                 assertEquals(Integer.valueOf(3), spinner(controller, "gamesEachSpinner").getValue());
                 assertSame(original, field(controller, "schedule"));
-                assertEquals("Confirm Edit", button(controller, "generateScheduleButton").getText());
+                assertEquals("Confirm", button(controller, "generateScheduleButton").getText());
                 assertFalse(spinner(controller, "gamesEachSpinner").isDisabled());
                 button(controller, "generateScheduleButton").fire();
                 assertNotSame(original, field(controller, "schedule"));
                 assertTrue(spinner(controller, "gamesEachSpinner").isDisabled());
-                assertEquals("Edit", button(controller, "generateScheduleButton").getText());
+                assertEquals("Modify", button(controller, "generateScheduleButton").getText());
             }
             finally { stage.close(); }
         });

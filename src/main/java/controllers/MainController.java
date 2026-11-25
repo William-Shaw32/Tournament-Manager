@@ -2,6 +2,7 @@ package controllers;
 
 // Java imports
 import java.io.IOException;
+import java.util.function.BooleanSupplier;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -1444,7 +1445,7 @@ public class MainController
         refreshSchedule();
     }
 
-    /** Updates the schedule-edit draft; Confirm Edit applies the whole draft together. */
+    /** Updates the schedule-edit draft; Confirm applies the whole draft together. */
     private void showGamesEachAdjustment()
     {
         if(!tournamentIsActive.get() || !editingBracket || playerEntryClosed()) return;
@@ -1493,12 +1494,14 @@ public class MainController
         boolean thirdPlace = advancing >= 4 && thirdPlaceGameCheckBox.isSelected();
         boolean bracketChanged = advancing != schedule.getPlayoffPlayerCount()
             || thirdPlace != (schedule.getThirdPlaceGame() != null);
-        Schedule confirmed = regenerated
+        // A confirmed change is acknowledged with a soft pop before anything else moves.
+        ButtonSounds.Cue confirmed = regenerated || bracketChanged ? ButtonSounds.playEditConfirmed(root.getScene()) : null;
+        Schedule edited = regenerated
             ? ScheduleRebuilder.rebuild(players, schedule, gamesEachSpinner.getValue()) : schedule;
-        int nextGameIndex = regenerated ? confirmed.nextUnplayedIndex(0) : currentGameIndex.get();
-        if(regenerated || bracketChanged) showRoundRobinBeforeEdit(confirmed, nextGameIndex);
-        confirmed.setPlayoffs(advancing, thirdPlace);
-        schedule = confirmed;
+        int nextGameIndex = regenerated ? edited.nextUnplayedIndex(0) : currentGameIndex.get();
+        if(regenerated || bracketChanged) showRoundRobinBeforeEdit(edited, nextGameIndex);
+        edited.setPlayoffs(advancing, thirdPlace);
+        schedule = edited;
         editingBracket = false;
         lengthRegenerationPending = false;
         if(regenerated)
@@ -1522,8 +1525,9 @@ public class MainController
         updateTournamentControls();
         if(regenerated)
         {
+            // The schedule sound queues behind the pop, and the new games stay hidden until it ends.
             ButtonSounds.playScheduleGenerated(generateScheduleButton);
-            revealRebuiltSchedule();
+            revealRebuiltSchedule(confirmed == null ? null : confirmed::isFinished);
         }
     }
 
@@ -1542,12 +1546,21 @@ public class MainController
     /** Reveals the pending part of the round that will resume after a rebuild. */
     private void revealRebuiltSchedule()
     {
+        revealRebuiltSchedule(null);
+    }
+
+    /**
+     * Brings the schedule back to the current round and reveals its unfinished games
+     * @param ready Reports when the reveal may begin, or null to begin at once
+     */
+    private void revealRebuiltSchedule(BooleanSupplier ready)
+    {
         if(currentGame == null || currentGame.isPlayoff() || schedule.playoffsStarted()
             || !rightCenterVBox.isVisible()) return;
         int gameIndex = currentGameIndex.get();
         int round = schedule.getRoundIndex(gameIndex);
         roundsPagination.setCurrentPageIndex(round);
-        scheduleReveal.playRemaining(gameIndex - schedule.getRoundStartIndex(round));
+        scheduleReveal.playRemaining(gameIndex - schedule.getRoundStartIndex(round), ready);
     }
 
     /**
@@ -1599,7 +1612,7 @@ public class MainController
         roundsPagination.setDisable(schedule.isEmpty() || revealing);
         if(tournamentIsActive.get())
         {
-            generateScheduleButton.setText(editingBracket ? "Confirm Edit" : "Edit");
+            generateScheduleButton.setText(editingBracket ? "Confirm" : "Modify");
             generateScheduleButton.setDisable(schedule.playoffsStarted());
             return;
         }
