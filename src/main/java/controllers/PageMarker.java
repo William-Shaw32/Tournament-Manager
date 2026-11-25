@@ -15,7 +15,7 @@ import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Pagination;
 import javafx.scene.control.ToggleButton;
-import javafx.scene.layout.StackPane;
+import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.CycleMethod;
 import javafx.scene.paint.LinearGradient;
@@ -40,14 +40,14 @@ final class PageMarker
         new Stop(0, Color.web("#fff3c5")), new Stop(1, Color.web("#e8c168")));
     private static final double RADIUS = 5;
 
-    private final StackPane root;
+    private final Pane root;
     private final Pagination pages;
     private final Group overlay = new Group();
     /** The opening the selected look shows through. Each slide has its own, since a shape clips only one node. */
     private Rectangle window = new Rectangle();
     private Timeline slide;
 
-    PageMarker(StackPane root, Pagination pages)
+    PageMarker(Pane root, Pagination pages)
     {
         this.root = root;
         this.pages = pages;

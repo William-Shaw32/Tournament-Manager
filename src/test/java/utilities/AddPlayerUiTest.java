@@ -2716,6 +2716,185 @@ public class AddPlayerUiTest
         });
     }
 
+    @SuppressWarnings("unchecked")
+    @Test public void gameLogCrossfadesResultsStatusesAndNames() throws Exception
+    {
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                for(int i = 0; i < 4; i++) button(controller, "addPlayerButton").fire();
+                spinner(controller, "gamesEachSpinner").getValueFactory().setValue(2);
+                button(controller, "generateScheduleButton").fire();
+                button(controller, "viewGameHistoryButton").fire();
+                letAnimationRun(1.5);
+                Object view = field(controller, "historyView");
+                java.util.Map<?, ?> changes = field(field(view, "textMotion"), "changes");
+                startTournament(stage, controller);
+                settleScoreboard();
+                letAnimationRun(0.5);
+
+                // A played game's score fades in and its status crossfades, icon included.
+                spinner(controller, "player1Spinner").getValueFactory().setValue(11);
+                button(controller, "endGameButton").fire();
+                letAnimationRun(0.05);
+                assertTrue("The score and status crossfade", changes.size() >= 2);
+                Stage viewer = field(controller, "historyStage");
+                assertTrue("The old icon fades over the new one", viewer.getScene().getRoot().lookupAll(".table-cell").stream()
+                    .anyMatch(cell -> cell instanceof javafx.scene.control.TableCell<?, ?> status
+                        && status.getGraphic() instanceof javafx.scene.layout.StackPane holder && holder.getChildren().size() == 2));
+                letAnimationRun(0.6);
+                assertTrue("Every crossfade finishes", changes.isEmpty());
+
+                // A renamed player crossfades in the log too.
+                TableView<Player> table = field(controller, "playersTableView");
+                Player renamed = table.getItems().getFirst();
+                var nameColumn = (javafx.scene.control.TableColumn<Player, String>)table.getColumns().getFirst();
+                var position = new javafx.scene.control.TablePosition<>(table, 0, nameColumn);
+                var commit = new javafx.scene.control.TableColumn.CellEditEvent<>(table, position,
+                    javafx.scene.control.TableColumn.editCommitEvent(), "Nova");
+                try
+                {
+                    var handler = MainController.class.getDeclaredMethod("onNameEditCommit", javafx.scene.control.TableColumn.CellEditEvent.class);
+                    handler.setAccessible(true);
+                    handler.invoke(controller, commit);
+                }
+                catch(ReflectiveOperationException exception) { throw new AssertionError(exception); }
+                assertEquals("Nova", renamed.getName());
+                letAnimationRun(0.05);
+                assertFalse("The new name crossfades in the log", changes.isEmpty());
+                letAnimationRun(0.6);
+                assertTrue(changes.isEmpty());
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    @Test public void gameLogSlidesBetweenRoundsLikeTheSchedule() throws Exception
+    {
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                dragSchedule(controller, 4, 9);
+                button(controller, "viewGameHistoryButton").fire();
+                letAnimationRun(1.5);
+                Object view = field(controller, "historyView");
+                Pagination pages = field(view, "pages");
+                Object slide = field(view, "roundSlide");
+                java.util.Map<?, ?> titleChanges = field(field(view, "textMotion"), "changes");
+                assertTrue(pages.getPageCount() > 2);
+
+                pages.setCurrentPageIndex(2);
+                assertTrue("The rows slide to the new round", (boolean)invoke(slide, "isPlaying"));
+                letAnimationRun(0.08);
+                assertFalse("The round title slides too", titleChanges.isEmpty());
+                letAnimationRun(0.5);
+                assertFalse((boolean)invoke(slide, "isPlaying"));
+                assertTrue(titleChanges.isEmpty());
+                Stage viewer = field(controller, "historyStage");
+                for(Node row : viewer.getScene().getRoot().lookupAll(".table-row-cell"))
+                {
+                    assertEquals(0, row.getTranslateX(), 0.01);
+                    assertEquals(1, row.getOpacity(), 0.01);
+                }
+
+                // The page marker slides back as well.
+                pages.setCurrentPageIndex(0);
+                letAnimationRun(0.08);
+                assertTrue("The page marker slides", pages.getPseudoClassStates().contains(javafx.css.PseudoClass.getPseudoClass("marker-moving")));
+                letAnimationRun(0.5);
+                assertFalse(pages.getPseudoClassStates().contains(javafx.css.PseudoClass.getPseudoClass("marker-moving")));
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    @Test public void gameLogGlidesADraggedGameToItsNewPlace() throws Exception
+    {
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                dragSchedule(controller, 6, 5);
+                button(controller, "viewGameHistoryButton").fire();
+                letAnimationRun(1.5);
+                Object view = field(controller, "historyView");
+                Object reorder = field(view, "reorder");
+                Stage viewer = field(controller, "historyStage");
+                TableView<Game> log = (TableView<Game>)viewer.getScene().lookup("#gameHistoryTable");
+                Game moved = log.getItems().getFirst();
+
+                // Dropping the first game of the round in last place glides it there in the log.
+                try
+                {
+                    var reorderGame = MainController.class.getDeclaredMethod("reorderGame", int.class, int.class);
+                    reorderGame.setAccessible(true);
+                    reorderGame.invoke(controller, 0, log.getItems().size()); // Dropped after the last game.
+                }
+                catch(ReflectiveOperationException exception) { throw new AssertionError(exception); }
+                assertSame("The log is in its new order at once", moved, log.getItems().getLast());
+                assertTrue("The moved game glides to its new place", (boolean)invoke(reorder, "isPlaying"));
+                letAnimationRun(0.15);
+                assertTrue("Other refreshes do not cut it short", (boolean)invoke(reorder, "isPlaying"));
+                letAnimationRun(0.6);
+                assertFalse((boolean)invoke(reorder, "isPlaying"));
+                for(Node row : viewer.getScene().getRoot().lookupAll(".table-row-cell"))
+                    assertEquals(0, row.getTranslateY(), 0.01);
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    @Test public void gameLogRevealsAndClearsAlongsideTheSchedule() throws Exception
+    {
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                dragSchedule(controller, 4, 9);
+                button(controller, "viewGameHistoryButton").fire();
+                letAnimationRun(1.5);
+                Object view = field(controller, "historyView");
+                Object reveal = field(view, "reveal");
+                Pagination pages = field(view, "pages");
+                Stage viewer = field(controller, "historyStage");
+                TableView<Game> log = (TableView<Game>)viewer.getScene().lookup("#gameHistoryTable");
+                pages.setCurrentPageIndex(2);
+                letAnimationRun(0.5);
+
+                // Regenerating jumps the log back to the first round and reveals it with the schedule.
+                button(controller, "generateScheduleButton").fire();
+                assertEquals("The log jumps to the round being revealed", 0, pages.getCurrentPageIndex());
+                assertTrue("The log reveals its games", (boolean)invoke(reveal, "isPlaying"));
+                assertTrue("Its pages wait for the reveal", pages.isDisabled());
+                for(int wait = 0; wait < 60 && (boolean)invoke(reveal, "isPlaying"); wait++) letAnimationRun(0.05);
+                assertFalse(pages.isDisabled());
+                for(Node row : viewer.getScene().getRoot().lookupAll(".table-row-cell"))
+                    assertEquals(1, row.getOpacity(), 0.01);
+
+                // Changing the setup clears the log in reverse, keeping its games until they have swept out.
+                int shown = log.getItems().size();
+                assertTrue(shown > 0);
+                spinner(controller, "gamesEachSpinner").getValueFactory().setValue(3);
+                assertTrue("The log clears in reverse", (boolean)invoke(reveal, "isClearing"));
+                assertEquals("Its games stay until they have swept out", shown, log.getItems().size());
+                for(int wait = 0; wait < 60 && (boolean)invoke(reveal, "isPlaying"); wait++) letAnimationRun(0.05);
+                assertTrue(log.getItems().isEmpty());
+                assertEquals("No Schedule", ((Label)field(view, "roundTitle")).getText());
+            }
+            finally { stage.close(); }
+        });
+    }
+
     @Test public void rapidViewerRequestsPlayTheirPortalsInOrder() throws Exception
     {
         onFxThread(() ->

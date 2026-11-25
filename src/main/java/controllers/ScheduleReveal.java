@@ -18,6 +18,8 @@ import javafx.css.PseudoClass;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Scene;
+import javafx.scene.control.Control;
+import javafx.scene.control.IndexedCell;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.ScrollBar;
@@ -32,9 +34,22 @@ import javafx.scene.paint.Stop;
 import javafx.scene.shape.Rectangle;
 import javafx.util.Duration;
 
-/** Reveals or clears the laid-out schedule with overlapping sweeps across its visible rows. */
+/**
+ * Reveals or clears the laid-out schedule with overlapping sweeps across its visible rows. The game log
+ * uses it the same way for its table.
+ */
 final class ScheduleReveal
 {
+    /** What the reveal needs from the view of a round: its games, row height, and the part of each row that moves. */
+    interface Rows
+    {
+        List<Game> items();
+        double cellSize();
+        void scrollTo(int index);
+        /** The part of a shown row that sweeps in and out, or null for an empty row. */
+        Node animated(IndexedCell<?> cell);
+    }
+
     private static final double ROW_MILLIS = 310;
     private static final double SLOT_MILLIS = 150;
     private static final double ROW_STAGGER_MILLIS = 50;
@@ -44,7 +59,8 @@ final class ScheduleReveal
     private static final Stop OPAQUE = new Stop(0, Color.WHITE);
     private static final Stop CLEAR = new Stop(1, Color.TRANSPARENT);
 
-    private final ListView<Game> list;
+    private final Control list;
+    private final Rows view;
     private final Runnable updateControls;
     private final List<Row> rows = new ArrayList<>();
     private final Timeline heightChange = new Timeline();
@@ -69,7 +85,24 @@ final class ScheduleReveal
 
     ScheduleReveal(ListView<Game> list, Runnable updateControls)
     {
+        this(list, new Rows()
+        {
+            @Override public List<Game> items() { return list.getItems(); }
+            @Override public double cellSize() { return list.getFixedCellSize(); }
+            @Override public void scrollTo(int index) { list.scrollTo(index); }
+            @Override public Node animated(IndexedCell<?> cell) { return cell instanceof ListCell<?> row ? row.getGraphic() : null; }
+        }, updateControls);
+    }
+
+    /**
+     * @param list The scrolling view of one round
+     * @param view The games and rows in that view
+     * @param updateControls Called when the reveal starts or stops, to update anything it disables
+     */
+    ScheduleReveal(Control list, Rows view, Runnable updateControls)
+    {
         this.list = list;
+        this.view = view;
         this.updateControls = updateControls;
         targetHeight = list.getPrefHeight();
         heightChange.statusProperty().addListener((property, oldStatus, newStatus) -> updateScrollbars());
@@ -169,7 +202,7 @@ final class ScheduleReveal
      */
     void playRemaining(int firstPendingRow, BooleanSupplier ready)
     {
-        if(!isFullyVisible(firstPendingRow)) list.scrollTo(firstPendingRow);
+        if(!isFullyVisible(firstPendingRow)) view.scrollTo(firstPendingRow);
         held = ready;
         start(false, firstPendingRow);
         if(!isPlaying()) held = null;
@@ -208,7 +241,7 @@ final class ScheduleReveal
     private void start(boolean clearing, int firstPendingRow)
     {
         Scene scene = list.getScene();
-        if(isPlaying() || list.getItems().isEmpty() || scene == null
+        if(isPlaying() || view.items().isEmpty() || scene == null
             || scene.getWindow() == null || !scene.getWindow().isShowing()) return;
         this.clearing = clearing;
         this.firstPendingRow = firstPendingRow;
@@ -251,7 +284,7 @@ final class ScheduleReveal
         if(clearing)
         {
             clearing = false;
-            list.getItems().clear();
+            view.items().clear();
             resizeTo(list.getMinHeight());
         }
         updateScrollbars();
@@ -376,7 +409,7 @@ final class ScheduleReveal
         if(viewport == null || first == null) return 0;
         double viewportTop = viewport.localToScene(viewport.getLayoutBounds()).getMinY();
         double firstRowTop = first.localToScene(first.getLayoutBounds()).getMinY();
-        return first.getIndex() * list.getFixedCellSize() + viewportTop - firstRowTop;
+        return first.getIndex() * view.cellSize() + viewportTop - firstRowTop;
     }
 
     private boolean isShowing()
@@ -402,13 +435,13 @@ final class ScheduleReveal
         Bounds visible = viewport.localToScene(viewport.getLayoutBounds());
         for(int index = first.getIndex(); index <= last.getIndex(); index++)
         {
-            if(!(flow.getVisibleCell(index) instanceof ListCell<?> cell)
-                || !(cell.getItem() instanceof Game game) || cell.getGraphic() == null) continue;
+            if(!(flow.getVisibleCell(index) instanceof IndexedCell<?> cell)
+                || !(cell.getItem() instanceof Game game) || view.animated(cell) == null) continue;
             if(firstPendingRow >= 0 && (index < firstPendingRow || game.getPlayed())) continue;
             Bounds bounds = cell.localToScene(cell.getLayoutBounds());
             if(bounds.intersects(visible) && bounds.getMinY() < visible.getMaxY()
                 && bounds.getMaxY() > visible.getMinY())
-                rows.add(new Row(cell.getGraphic()));
+                rows.add(new Row(view.animated(cell)));
         }
     }
 
@@ -446,15 +479,15 @@ final class ScheduleReveal
             if(viewport == null) return false;
             double viewportHeight = viewport.getLayoutBounds().getHeight();
             double finalViewportHeight = viewportHeight + targetHeight - list.getHeight();
-            double cellHeight = list.getFixedCellSize();
-            int itemCount = list.getItems().size();
+            double cellHeight = view.cellSize();
+            int itemCount = view.items().size();
             offset = Math.clamp(scrollOffset(flow), 0, Math.max(0, itemCount * cellHeight - finalViewportHeight));
             int first = (int)(offset / cellHeight);
             int end = Math.min(itemCount, (int)Math.ceil((offset + finalViewportHeight) / cellHeight));
             int initiallyVisible = 0;
             for(int index = first; index < end; index++)
             {
-                Game game = list.getItems().get(index);
+                Game game = view.items().get(index);
                 if(firstPendingRow >= 0 && (index < firstPendingRow || game.getPlayed())) continue;
                 order.put(index, order.size());
                 if((index + 1) * cellHeight <= offset + viewportHeight + 0.5) initiallyVisible++;
@@ -481,8 +514,8 @@ final class ScheduleReveal
             if(first == null || last == null) return;
             for(int index = first.getIndex(); index <= last.getIndex(); index++)
             {
-                if(!(flow.getVisibleCell(index) instanceof ListCell<?> cell) || cell.getGraphic() == null) continue;
-                Node graphic = cell.getGraphic();
+                if(!(flow.getVisibleCell(index) instanceof IndexedCell<?> cell) || view.animated(cell) == null) continue;
+                Node graphic = view.animated(cell);
                 Integer step = order.get(index);
                 if(step == null)
                 {

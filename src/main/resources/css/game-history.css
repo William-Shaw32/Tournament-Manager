@@ -151,3 +151,9 @@
     -fx-min-height: 28px;
     -fx-font-size: 13px;
 }
+
+/* Scrollbars stay out of the way while the games sweep in or out, as in the schedule */
+.history-root #gameHistoryTable:hide-scrollbars .scroll-bar,
+.history-root #gameHistoryTable:hide-scrollbars .corner {
+    -fx-opacity: 0;
+}

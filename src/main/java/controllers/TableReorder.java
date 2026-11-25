@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import data_classes.Player;
 import javafx.animation.AnimationTimer;
 import javafx.application.Platform;
 import javafx.collections.ListChangeListener;
@@ -19,32 +18,34 @@ import javafx.scene.control.skin.VirtualFlow;
 import javafx.scene.effect.BlurType;
 import javafx.scene.effect.DropShadow;
 import javafx.scene.image.ImageView;
-import javafx.scene.layout.StackPane;
+import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.transform.Transform;
 
 /**
- * Moves players to their new places in the standings after a game. The table is already in its new order,
- * so the rows are drawn from their old places: the moving row lifts out, and the space it leaves shrinks
- * as the space at its new place opens, keeping the table the same height.
+ * Moves rows to their new places when a table is reordered: players in the standings after a game, or a
+ * game in the game log after it is dragged to a new place in the schedule. The table is already in its new
+ * order, so the rows are drawn from their old places: the moving row lifts out, and the space it leaves
+ * shrinks as the space at its new place opens, keeping the table the same height.
+ * @param <T> The kind of row
  */
-final class StandingsReorder
+final class TableReorder<T>
 {
     private static final double MOVE_MILLIS = 350;
     private static final double BETWEEN_MOVES_MILLIS = 40;
     private static final double LIFT_SCALE = 0.025;
 
-    /** One player's trip from one table order to the next. */
-    private record Move(Player player, List<Player> from, List<Player> to) {}
+    /** One row's trip from one table order to the next. */
+    private record Move<T>(T item, List<T> from, List<T> to) {}
 
-    private final StackPane root;
-    private final TableView<Player> table;
+    private final Pane root;
+    private final TableView<T> table;
     private final Group overlay = new Group();
     private final Rectangle overlayClip = new Rectangle();
-    private final List<Move> moves = new ArrayList<>();
-    private final Map<Player, ImageView> floaters = new IdentityHashMap<>();
-    private final Map<Player, Double> floaterOffsets = new IdentityHashMap<>();
+    private final List<Move<T>> moves = new ArrayList<>();
+    private final Map<T, ImageView> floaters = new IdentityHashMap<>();
+    private final Map<T, Double> floaterOffsets = new IdentityHashMap<>();
     private final List<TableRow<?>> touched = new ArrayList<>();
     private final Runnable layoutPass = this::applyRows;
     private final AnimationTimer animation = new AnimationTimer()
@@ -54,14 +55,14 @@ final class StandingsReorder
             if(elapsed() >= endsAt()) finish();
         }
     };
-    private List<Player> finalOrder = List.of();
+    private List<T> finalOrder = List.of();
     private Scene pulseScene;
     private long startedAt;
     private double delay;
-    private final List<Player> captureAttempted = new ArrayList<>();
+    private final List<T> captureAttempted = new ArrayList<>();
     private boolean playing;
 
-    StandingsReorder(StackPane root, TableView<Player> table)
+    TableReorder(Pane root, TableView<T> table)
     {
         this.root = root;
         this.table = table;
@@ -71,7 +72,7 @@ final class StandingsReorder
         overlay.setClip(overlayClip);
         root.getChildren().add(overlay);
         // Any other change to the roster or its order ends the move at its final state.
-        table.getItems().addListener((ListChangeListener<Player>)change -> finish());
+        table.getItems().addListener((ListChangeListener<T>)change -> finish());
     }
 
     boolean isPlaying() { return playing; }
@@ -83,26 +84,39 @@ final class StandingsReorder
      * @param delayMillis How long to wait before the first move
      * @return When the last move settles, measured from now, or 0 when no one moves
      */
-    double play(List<Player> before, List<Player> after, Player loser, Player winner, double delayMillis)
+    double play(List<T> before, List<T> after, T loser, T winner, double delayMillis)
+    {
+        return play(before, after, List.of(loser, winner), delayMillis);
+    }
+
+    /**
+     * Moves each of these rows in turn from its old place to its new one
+     * @param before The table order before the change
+     * @param after The table order now on the table
+     * @param movers The rows that moved, in the order they travel
+     * @param delayMillis How long to wait before the first move
+     * @return When the last move settles, measured from now, or 0 when nothing moves
+     */
+    double play(List<T> before, List<T> after, List<T> movers, double delayMillis)
     {
         finish();
         Scene scene = root.getScene();
         if(scene == null || scene.getWindow() == null || !scene.getWindow().isShowing()) return 0;
-        List<Player> current = new ArrayList<>(before);
-        for(Player mover : List.of(loser, winner))
+        List<T> current = new ArrayList<>(before);
+        for(T mover : movers)
         {
             int from = current.indexOf(mover);
             if(from < 0) return 0;
-            List<Player> next = new ArrayList<>(current);
+            List<T> next = new ArrayList<>(current);
             next.remove(mover);
             int to = 0;
-            for(Player other : next)
+            for(T other : next)
                 if(after.indexOf(other) < after.indexOf(mover)) to++;
             next.add(to, mover);
-            if(to != from) moves.add(new Move(mover, current, next));
+            if(to != from) moves.add(new Move<>(mover, current, next));
             current = next;
         }
-        // Only the two players who just played can change places.
+        // Only the rows named as movers can change places.
         if(moves.isEmpty() || !current.equals(after))
         {
             moves.clear();
@@ -150,22 +164,22 @@ final class StandingsReorder
 
     private static double ease(double progress) { return progress * progress * (3 - 2 * progress); }
 
-    /** Where a player is drawn, measured in rows from the top of the table. */
-    private double place(Player player, double time)
+    /** Where a row is drawn, measured in rows from the top of the table. */
+    private double place(T item, double time)
     {
         for(int index = 0; index < moves.size(); index++)
         {
-            Move move = moves.get(index);
+            Move<T> move = moves.get(index);
             double progress = (time - startOf(index)) / MOVE_MILLIS;
-            if(progress <= 0) return move.from().indexOf(player);
+            if(progress <= 0) return move.from().indexOf(item);
             if(progress < 1)
             {
                 double travel = ease(progress);
-                double from = move.from().indexOf(player);
-                return from + (move.to().indexOf(player) - from) * travel;
+                double from = move.from().indexOf(item);
+                return from + (move.to().indexOf(item) - from) * travel;
             }
         }
-        return finalOrder.indexOf(player);
+        return finalOrder.indexOf(item);
     }
 
     private int activeMove(double time)
@@ -183,7 +197,7 @@ final class StandingsReorder
         if(!playing || !(table.lookup(".virtual-flow") instanceof VirtualFlow<?> flow)) return;
         double time = elapsed();
         int active = activeMove(time);
-        Player lifted = active < 0 ? null : moves.get(active).player();
+        T lifted = active < 0 ? null : moves.get(active).item();
         // Each row is pictured as its move begins, after its new numbers have finished spinning in.
         if(lifted != null && !captureAttempted.contains(lifted))
         {
@@ -195,29 +209,36 @@ final class StandingsReorder
         {
             if(!(node instanceof TableRow<?> row)) continue;
             if(!touched.contains(row)) touched.add(row);
-            if(row.isEmpty() || !(row.getItem() instanceof Player player) || !finalOrder.contains(player))
+            T item = row.isEmpty() ? null : itemOf(row);
+            if(item == null || !finalOrder.contains(item))
             {
                 row.setTranslateY(0);
                 row.setClip(null);
                 continue;
             }
-            row.setTranslateY((place(player, time) - finalOrder.indexOf(player)) * rowHeight);
-            // The lifted player's real row stays hidden while its picture travels above the table.
-            if(player == lifted && floaters.containsKey(player)) row.setClip(new Rectangle(0, 0, 0, 0));
+            row.setTranslateY((place(item, time) - finalOrder.indexOf(item)) * rowHeight);
+            // The lifted item's real row stays hidden while its picture travels above the table.
+            if(item == lifted && floaters.containsKey(item)) row.setClip(new Rectangle(0, 0, 0, 0));
             else row.setClip(null);
         }
         paintFloaters(flow, time, active, rowHeight);
         Platform.requestNextPulse();
     }
 
-    private void captureMover(Move move)
+    @SuppressWarnings("unchecked")
+    private T itemOf(TableRow<?> row)
+    {
+        return (T)row.getItem();
+    }
+
+    private void captureMover(Move<T> move)
     {
         if(!(table.lookup(".virtual-flow") instanceof VirtualFlow<?> flow)) return;
         Node viewport = flow.lookup(".clipped-container");
         if(viewport == null) return;
         double scale = root.getScene().getWindow().getOutputScaleX();
-        if(!(flow.getVisibleCell(finalOrder.indexOf(move.player())) instanceof TableRow<?> row)
-            || row.getItem() != move.player()) return;
+        if(!(flow.getVisibleCell(finalOrder.indexOf(move.item())) instanceof TableRow<?> row)
+            || row.getItem() != move.item()) return;
         SnapshotParameters parameters = new SnapshotParameters();
         parameters.setFill(Color.TRANSPARENT);
         parameters.setTransform(Transform.scale(scale, scale));
@@ -226,8 +247,8 @@ final class StandingsReorder
         floater.setFitHeight(row.getHeight());
         floater.setEffect(new DropShadow(BlurType.GAUSSIAN, Color.rgb(3, 5, 18, 0.65), 0, 0.15, 0, 0));
         floater.setVisible(false);
-        floaters.put(move.player(), floater);
-        floaterOffsets.put(move.player(), row.localToScene(row.getLayoutBounds()).getMinX()
+        floaters.put(move.item(), floater);
+        floaterOffsets.put(move.item(), row.localToScene(row.getLayoutBounds()).getMinX()
             - viewport.localToScene(viewport.getLayoutBounds()).getMinX());
         overlay.getChildren().add(floater);
         overlay.toFront();
@@ -246,16 +267,16 @@ final class StandingsReorder
         double scroll = first == null ? 0 : first.getIndex() * rowHeight - first.getLayoutY();
         for(int index = 0; index < moves.size(); index++)
         {
-            Player player = moves.get(index).player();
-            ImageView floater = floaters.get(player);
+            T item = moves.get(index).item();
+            ImageView floater = floaters.get(item);
             if(floater == null) continue;
             floater.setVisible(index == active);
             if(index != active) continue;
             double progress = (time - startOf(index)) / MOVE_MILLIS;
             // Rise at the start of the trip and settle at the end.
             double lift = progress < 0.2 ? ease(progress / 0.2) : progress > 0.8 ? ease((1 - progress) / 0.2) : 1;
-            floater.setLayoutX(visible.getMinX() + floaterOffsets.get(player));
-            floater.setLayoutY(visible.getMinY() + place(player, time) * rowHeight - scroll);
+            floater.setLayoutX(visible.getMinX() + floaterOffsets.get(item));
+            floater.setLayoutY(visible.getMinY() + place(item, time) * rowHeight - scroll);
             floater.setScaleX(1 + LIFT_SCALE * lift);
             floater.setScaleY(1 + LIFT_SCALE * lift);
             DropShadow shadow = (DropShadow)floater.getEffect();

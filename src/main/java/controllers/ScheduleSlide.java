@@ -7,10 +7,15 @@ import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.SnapshotParameters;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Supplier;
+import javafx.scene.control.Control;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
@@ -19,7 +24,8 @@ import javafx.scene.transform.Transform;
 /**
  * Slides the schedule between rounds the same way the round title slides: the old round's games leave
  * the way the user paged, and the new round's games follow in behind them. The list already holds the
- * new round; the old round is a picture taken just before the change.
+ * new round; the old round is a picture taken just before the change. The game log slides its table the
+ * same way.
  */
 final class ScheduleSlide
 {
@@ -32,8 +38,10 @@ final class ScheduleSlide
     /** The old round as it looked, and where it was. */
     record Leaving(Image image, Bounds bounds) {}
 
-    private final StackPane root;
-    private final ListView<Game> list;
+    private final Pane root;
+    private final Control list;
+    /** The parts of each shown row that move, such as the schedule's matchups or the game log's rows. */
+    private final Supplier<List<Node>> rows;
     private final Group overlay = new Group();
     private final Rectangle overlayClip = new Rectangle();
     private final ImageView leaving = new ImageView();
@@ -54,8 +62,24 @@ final class ScheduleSlide
 
     ScheduleSlide(StackPane root, ListView<Game> list)
     {
+        this(root, list, () -> {
+            List<Node> graphics = new ArrayList<>();
+            for(Node node : list.lookupAll(".list-cell"))
+                if(node instanceof ListCell<?> cell && cell.getGraphic() != null) graphics.add(cell.getGraphic());
+            return graphics;
+        });
+    }
+
+    /**
+     * @param root The window's root, which holds the picture of the old round
+     * @param list The scrolling view of one round
+     * @param rows The parts of each shown row that slide in
+     */
+    ScheduleSlide(Pane root, Control list, Supplier<List<Node>> rows)
+    {
         this.root = root;
         this.list = list;
+        this.rows = rows;
         overlay.setManaged(false);
         overlay.setAutoSizeChildren(false);
         overlay.setMouseTransparent(true);
@@ -73,7 +97,7 @@ final class ScheduleSlide
         Scene scene = list.getScene();
         Node viewport = list.lookup(".clipped-container");
         if(scene == null || scene.getWindow() == null || !scene.getWindow().isShowing() || viewport == null
-            || list.getItems().isEmpty() || !list.isVisible() || list.getParent() == null || !list.getParent().isVisible())
+            || rows.get().isEmpty() || !list.isVisible() || list.getParent() == null || !list.getParent().isVisible())
             return null;
         double scale = scene.getWindow().getOutputScaleX();
         SnapshotParameters parameters = new SnapshotParameters();
@@ -119,13 +143,10 @@ final class ScheduleSlide
         pulseScene = null;
         overlay.setVisible(false);
         leaving.setImage(null);
-        for(Node node : list.lookupAll(".list-cell"))
+        for(Node row : rows.get())
         {
-            if(node instanceof ListCell<?> cell && cell.getGraphic() != null)
-            {
-                cell.getGraphic().setTranslateX(0);
-                cell.getGraphic().setOpacity(1);
-            }
+            row.setTranslateX(0);
+            row.setOpacity(1);
         }
     }
 
@@ -155,11 +176,10 @@ final class ScheduleSlide
         double progress = Math.clamp(elapsed() / DURATION_MILLIS, 0, 1);
         double arrival = ease(progress);
         double shown = ease(Math.clamp((progress - INCOMING_SHOWS) / (1 - INCOMING_SHOWS), 0, 1));
-        for(Node node : list.lookupAll(".list-cell"))
+        for(Node row : rows.get())
         {
-            if(!(node instanceof ListCell<?> cell) || cell.getGraphic() == null) continue;
-            cell.getGraphic().setTranslateX(direction * DISTANCE * (1 - arrival));
-            cell.getGraphic().setOpacity(shown);
+            row.setTranslateX(direction * DISTANCE * (1 - arrival));
+            row.setOpacity(shown);
         }
     }
 }

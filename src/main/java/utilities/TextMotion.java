@@ -153,6 +153,17 @@ public final class TextMotion
     }
 
     /**
+     * Crossfades a label or table cell whose wording and colour have just changed together, such as a
+     * game's status. Call it right after the change, with how it read and was coloured before.
+     */
+    public void fadeChange(Labeled owner, String before, Paint beforeFill)
+    {
+        if(isEmpty(before) || before.equals(owner.getText())) return;
+        String after = owner.getText();
+        afterLayout(owner, () -> start(owner, before, after, crossfade(owner), null, beforeFill));
+    }
+
+    /**
      * Leaves a copy of a node fading away where it was, for something about to be hidden or emptied
      * all at once, such as a heading. Call it just before the node changes.
      */

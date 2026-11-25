@@ -149,7 +149,7 @@ public class MainController
     private ScheduleDrag scheduleDrag;
     private ScoreboardTransition scoreboardTransition;
     private StandingAward standingAward;
-    private StandingsReorder standingsReorder;
+    private TableReorder<Player> standingsReorder;
     private TextMotion textMotion;
     private int shownRound = -1;
     private ScheduleSlide scheduleSlide;
@@ -298,7 +298,7 @@ public class MainController
         scoreboardTransition = new ScoreboardTransition(root, player1ScoreLabel, player1Spinner,
             player2ScoreLabel, player2Spinner, endGameButton);
         standingAward = new StandingAward(root, playersTableView, nameColumn);
-        standingsReorder = new StandingsReorder(root, playersTableView);
+        standingsReorder = new TableReorder<>(root, playersTableView);
         MainControllerUtilities.configureNameColumn(nameColumn, player -> standingAward.isHeld(player));
         // Configures the dynamic behaviour of the players table view
         rightVBox.heightProperty().addListener((obs, o, n) ->
@@ -467,6 +467,8 @@ public class MainController
         refreshSchedule();
         roundsPagination.setCurrentPageIndex(0);
         if(rightCenterVBox.isVisible()) scheduleReveal.play();
+        // An open game log reveals the same round alongside it, under the same sound.
+        if(historyView != null && historyStage.isShowing()) historyView.reveal(0, -1, null);
         ButtonSounds.playScheduleGenerated(generateScheduleButton);
     }  
 
@@ -1557,6 +1559,8 @@ public class MainController
             return;
         scheduleDrag.interrupt();
         if(!schedule.isEmpty() && rightCenterVBox.isVisible()) scheduleReveal.playClear();
+        // An open game log clears alongside the schedule.
+        if(!schedule.isEmpty() && historyView != null && historyStage.isShowing()) historyView.clear();
         schedule = new Schedule();
         currentGame = null;
         currentGameIndex.set(0);
@@ -1673,12 +1677,15 @@ public class MainController
      */
     private void revealRebuiltSchedule(BooleanSupplier ready)
     {
-        if(currentGame == null || currentGame.isPlayoff() || schedule.playoffsStarted()
-            || !rightCenterVBox.isVisible()) return;
+        if(currentGame == null || currentGame.isPlayoff() || schedule.playoffsStarted()) return;
         int gameIndex = currentGameIndex.get();
         int round = schedule.getRoundIndex(gameIndex);
+        int firstPending = gameIndex - schedule.getRoundStartIndex(round);
+        // An open game log reveals the same games alongside the schedule.
+        if(historyView != null && historyStage.isShowing()) historyView.reveal(round, firstPending, ready);
+        if(!rightCenterVBox.isVisible()) return;
         roundsPagination.setCurrentPageIndex(round);
-        scheduleReveal.playRemaining(gameIndex - schedule.getRoundStartIndex(round), ready);
+        scheduleReveal.playRemaining(firstPending, ready);
     }
 
     /**
