@@ -145,10 +145,11 @@ public final class ButtonSounds
     }
 
     /**
-     * Plays the soft pop for an edit that changed the tournament. It shares the window audio lane, so a
-     * schedule sound requested after it waits until it has finished.
+     * Plays the soft pop for a change that has been applied, such as a confirmed edit or the end of a
+     * tournament. It shares the window audio lane, so a schedule sound requested after it waits until
+     * it has finished.
      */
-    public static Cue playEditConfirmed(Scene scene)
+    public static Cue playChangesApplied(Scene scene)
     {
         return playTransition(scene, Sound.EDIT_CONFIRMED);
     }

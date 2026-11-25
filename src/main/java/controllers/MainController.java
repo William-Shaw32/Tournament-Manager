@@ -1086,6 +1086,8 @@ public class MainController
             return;
         ButtonType chosen = result.get();
         ButtonType clearButton = alert.getButtonTypes().get(0);
+        // The popup has closed by now, so the pop plays as everything resets.
+        ButtonSounds.playChangesApplied(root.getScene());
         if(chosen == clearButton)
         {
             for(int i = 0; i < players.size(); i++)
@@ -1495,7 +1497,7 @@ public class MainController
         boolean bracketChanged = advancing != schedule.getPlayoffPlayerCount()
             || thirdPlace != (schedule.getThirdPlaceGame() != null);
         // A confirmed change is acknowledged with a soft pop before anything else moves.
-        ButtonSounds.Cue confirmed = regenerated || bracketChanged ? ButtonSounds.playEditConfirmed(root.getScene()) : null;
+        ButtonSounds.Cue confirmed = regenerated || bracketChanged ? ButtonSounds.playChangesApplied(root.getScene()) : null;
         Schedule edited = regenerated
             ? ScheduleRebuilder.rebuild(players, schedule, gamesEachSpinner.getValue()) : schedule;
         int nextGameIndex = regenerated ? edited.nextUnplayedIndex(0) : currentGameIndex.get();
