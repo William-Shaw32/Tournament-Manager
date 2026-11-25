@@ -2874,6 +2874,7 @@ public class AddPlayerUiTest
         });
     }
 
+    @SuppressWarnings("unchecked")
     @Test public void gameLogGlidesADraggedGameToItsNewPlace() throws Exception
     {
         onFxThread(30, () ->
@@ -2912,6 +2913,7 @@ public class AddPlayerUiTest
         });
     }
 
+    @SuppressWarnings("unchecked")
     @Test public void gameLogRevealsAndClearsAlongsideTheSchedule() throws Exception
     {
         onFxThread(30, () ->
