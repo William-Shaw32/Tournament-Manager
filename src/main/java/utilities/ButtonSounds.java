@@ -4,11 +4,9 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
+import java.util.Arrays;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.Clip;
@@ -46,6 +44,7 @@ public final class ButtonSounds
         PAGE_BACK("/audio/page-back.wav"),
         VIEWER_PORTAL("/audio/viewer-portal-open.wav"),
         CUTSCENE_REVEAL("/audio/cutscene-reveal.wav"),
+        CUTSCENE_CLOSE("/audio/cutscene-reveal-reverse.wav"),
         SCHEDULE_COMPLETE("/audio/schedule-generated.wav"),
         GAME_ENDED("/audio/game-ended.wav"),
         PLAYOFF_CARD_FALL("/audio/playoff-card-fall.wav"),
@@ -67,6 +66,17 @@ public final class ButtonSounds
             this.resource = resource;
             this.gainDecibels = gainDecibels;
         }
+
+        /** Shares the window audio lane for cues that commonly lead into or out of a transition. */
+        boolean isPaced()
+        {
+            return switch(this)
+            {
+                case VIEWER_PORTAL, CUTSCENE_REVEAL, CUTSCENE_CLOSE, WARNING_ALERT,
+                    GAME_ENDED, SCHEDULE_COMPLETE -> true;
+                default -> false;
+            };
+        }
     }
 
     private static final class SoundRequest extends Event
@@ -80,12 +90,24 @@ public final class ButtonSounds
         }
     }
 
-    private final ScheduledExecutorService playback =
-        Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().daemon().name("button-sound").factory());
+    /** Playback state observed by a window while it animates. */
+    public static final class Cue
+    {
+        volatile boolean started;
+        volatile boolean finished;
+        volatile boolean cancelled;
+
+        public boolean hasStarted() { return started; }
+        public boolean isFinished() { return finished; }
+        public void cancel() { cancelled = true; }
+    }
+
+    private final ExecutorService playback =
+        Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon().name("button-sound").factory());
     private final AtomicBoolean pressPending = new AtomicBoolean();
     private final EnumMap<Sound, List<Clip>> clips = new EnumMap<>(Sound.class);
-    private CutsceneCloseSound cutsceneClose;
-    private ScheduledFuture<?> pendingWarning;
+    private final TransitionAudio transitionAudio = new TransitionAudio();
+    private Cue scheduleCue;
 
     private final EventHandler<ActionEvent> buttonAction = event -> {
         if(event.getTarget() instanceof ButtonBase button && !button.isDisabled())
@@ -96,8 +118,7 @@ public final class ButtonSounds
     };
     private final EventHandler<MouseEvent> spinnerPress = this::playSpinnerPress;
     private final EventHandler<KeyEvent> navigationKey = this::playNavigationKey;
-    private final EventHandler<SoundRequest> soundRequested =
-        event -> playback.execute(() -> playRequestedSound(event.sound));
+    private final EventHandler<SoundRequest> soundRequested = event -> playRequestedSound(event.sound);
     private final ListChangeListener<Window> windowsChanged = change -> {
         while(change.next())
         {
@@ -107,30 +128,25 @@ public final class ButtonSounds
     };
 
     /** Plays the vortex cue when a viewer enters or leaves. */
-    public static void playViewerPortal(Node source)
+    public static Cue playViewerPortal(Scene scene)
     {
-        Event.fireEvent(source, new SoundRequest(Sound.VIEWER_PORTAL));
+        return playTransition(scene, Sound.VIEWER_PORTAL);
     }
 
-    /** Plays the electric sweep as a cutscene comes into view. */
-    public static void playCutsceneReveal(Node source)
+    /** Plays the electric sweep in the matching direction and reports when it is audible. */
+    public static Cue playCutsceneSweep(Scene scene, boolean closing)
     {
-        Event.fireEvent(source, new SoundRequest(Sound.CUTSCENE_REVEAL));
+        return playTransition(scene, closing ? Sound.CUTSCENE_CLOSE : Sound.CUTSCENE_REVEAL);
     }
 
-    /** Starts the reversed sweep and signals once the audio device has begun playing it. */
-    public static CompletableFuture<Void> playCutsceneClose(Scene scene)
+    /** Lets transitions proceed immediately if the app has no audio service installed. */
+    private static Cue playTransition(Scene scene, Sound sound)
     {
-        if(!(scene.getProperties().get(ButtonSounds.class) instanceof ButtonSounds sounds))
-            return CompletableFuture.completedFuture(null);
-
-        CompletableFuture<Void> started = new CompletableFuture<>();
-        sounds.playback.execute(() -> {
-            CutsceneCloseSound cue = sounds.cutsceneClose;
-            if(cue == null) started.complete(null);
-            else Thread.startVirtualThread(() -> cue.play(started));
-        });
-        return started;
+        if(scene.getProperties().get(ButtonSounds.class) instanceof ButtonSounds sounds)
+            return sounds.transitionAudio.play(sound.resource);
+        Cue silent = new Cue();
+        silent.finished = true;
+        return silent;
     }
 
     /** Requests the warning cue once the popup is visible and the portal audio has finished. */
@@ -186,6 +202,8 @@ public final class ButtonSounds
 
     public void install()
     {
+        transitionAudio.prepare(Arrays.stream(Sound.values()).filter(Sound::isPaced)
+            .map(sound -> sound.resource).toList());
         playback.execute(this::load);
         Window.getWindows().addListener(windowsChanged);
         for(Window window : Window.getWindows()) attach(window.getScene());
@@ -195,9 +213,8 @@ public final class ButtonSounds
     {
         Window.getWindows().removeListener(windowsChanged);
         for(Window window : Window.getWindows()) detach(window.getScene());
+        transitionAudio.close();
         playback.execute(() -> {
-            cancelPendingWarning();
-            if(cutsceneClose != null) cutsceneClose.close();
             clips.values().forEach(voices -> voices.forEach(Clip::close));
             playback.shutdown();
         });
@@ -293,49 +310,17 @@ public final class ButtonSounds
         });
     }
 
-    /** Keeps warning and portal audio separate, including when a warning is dismissed quickly. */
+    /** Queues the handoff cues without delaying ordinary control and card sounds. */
     private void playRequestedSound(Sound sound)
     {
-        if(sound == Sound.WARNING_ALERT)
+        if(!sound.isPaced())
         {
-            cancelPendingWarning();
-            playWarningAfterPortal();
+            playback.execute(() -> playClip(sound));
             return;
         }
-        if(sound == Sound.VIEWER_PORTAL)
-        {
-            cancelPendingWarning();
-            for(Clip warning : clips.getOrDefault(Sound.WARNING_ALERT, List.of()))
-                if(warning.isRunning()) warning.stop();
-        }
-        playClip(sound);
-    }
-
-    /** Uses the clip position to check again after playback should have drained. */
-    private void playWarningAfterPortal()
-    {
-        List<Clip> portals = clips.get(Sound.VIEWER_PORTAL);
-        if(portals != null && !portals.isEmpty())
-        {
-            Clip portal = portals.getFirst();
-            if(portal.isRunning())
-            {
-                long remaining = portal.getMicrosecondLength() - portal.getMicrosecondPosition();
-                pendingWarning = playback.schedule(this::playWarningAfterPortal,
-                    Math.max(10_000, remaining), TimeUnit.MICROSECONDS);
-                return;
-            }
-        }
-        pendingWarning = null;
-        playClip(Sound.WARNING_ALERT);
-    }
-
-    /** Discards a warning cue that is still waiting for the opening portal. */
-    private void cancelPendingWarning()
-    {
-        if(pendingWarning == null) return;
-        pendingWarning.cancel(false);
-        pendingWarning = null;
+        if(sound == Sound.SCHEDULE_COMPLETE && scheduleCue != null) scheduleCue.cancel();
+        Cue cue = transitionAudio.play(sound.resource);
+        if(sound == Sound.SCHEDULE_COMPLETE) scheduleCue = cue;
     }
 
     private void playClip(Sound sound)
@@ -350,11 +335,11 @@ public final class ButtonSounds
 
     private void load()
     {
-        for(Sound sound : Sound.values()) loadVoice(sound);
+        for(Sound sound : Sound.values())
+            if(!sound.isPaced()) loadVoice(sound);
         // Give fast spinner taps a second voice in each direction.
         loadVoice(Sound.UP);
         loadVoice(Sound.DOWN);
-        cutsceneClose = CutsceneCloseSound.load();
     }
 
     private void loadVoice(Sound sound)

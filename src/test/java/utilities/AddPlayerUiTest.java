@@ -4,6 +4,7 @@ import static org.junit.Assert.*;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.OptionalInt;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
@@ -17,6 +18,7 @@ import javafx.animation.PauseTransition;
 import javafx.application.ConditionalFeature;
 import javafx.application.Platform;
 import javafx.collections.ListChangeListener;
+import javafx.event.Event;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -36,8 +38,10 @@ import javafx.scene.control.skin.VirtualFlow;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import javafx.stage.Modality;
+import javafx.stage.Popup;
 import javafx.stage.Stage;
 import javafx.stage.Window;
+import javafx.stage.WindowEvent;
 import javafx.util.Duration;
 import org.junit.AfterClass;
 import org.junit.Assume;
@@ -203,6 +207,7 @@ public class AddPlayerUiTest
         Button proceed = (Button)intro.getScene().lookup("#continuePlayoffIntro");
         assertNotNull(skip);
         assertNotNull(proceed);
+        for(int step = 0; step < 60 && skip.isDisabled(); step++) letAnimationRun(0.05);
         assertTrue(skip.isVisible() && !skip.isDisabled());
         assertTrue(!proceed.isVisible() || proceed.isDisabled());
 
@@ -217,7 +222,7 @@ public class AddPlayerUiTest
 
     private static void continuePlayoffIntro(Stage owner, Stage intro)
     {
-        ((Button)intro.getScene().lookup("#continuePlayoffIntro")).fire();
+        continueCeremony(intro, (Button)intro.getScene().lookup("#continuePlayoffIntro"));
         assertNull(showingIntro(owner, "playoffIntro"));
     }
 
@@ -1756,9 +1761,21 @@ public class AddPlayerUiTest
 
     @Test public void bracketOnlyShuffleShowsPlayoffIntroBeforeScoring() throws Exception
     {
-        onFxThread(() ->
+        onFxThread(30, () ->
         {
             Stage stage = new Stage();
+            var transitions = new ArrayList<String>();
+            ListChangeListener<Window> observe = change -> {
+                while(change.next())
+                    for(Window window : change.getAddedSubList())
+                        if(window instanceof Popup popup && popup.getOwnerWindow() instanceof Stage intro
+                            && intro.getOwner() == stage)
+                        {
+                            String id = intro.getScene().getRoot().getId();
+                            if("openingIntro".equals(id) || "playoffIntro".equals(id)) transitions.add(id);
+                        }
+            };
+            Window.getWindows().addListener(observe);
             try
             {
                 MainController controller = main(stage);
@@ -1783,17 +1800,23 @@ public class AddPlayerUiTest
                 assertNotNull(leftPlayer);
                 assertNotNull(rightPlayer);
                 assertNull(ceremony.getScene().lookup("#continueOpeningIntro"));
-                letAnimationRun(10.5);
+                for(int step = 0; step < 260 && ceremony.isShowing(); step++) letAnimationRun(0.05);
                 assertFalse(ceremony.isShowing());
                 assertTrue(schedule.playoffsStarted());
                 assertEquals(first.getPlayerA().getName(), leftPlayer.getText());
                 assertEquals(first.getPlayerB().getName(), rightPlayer.getText());
                 skipAndContinuePlayoffIntro(stage, controller);
+                if(Platform.isSupported(ConditionalFeature.TRANSPARENT_WINDOW))
+                    assertEquals(List.of("openingIntro", "openingIntro", "playoffIntro", "playoffIntro"), transitions);
                 assertSame(first, field(controller, "currentGame"));
                 assertFalse(spinner(controller, "player1Spinner").isDisabled());
                 assertFalse(spinner(controller, "player2Spinner").isDisabled());
             }
-            finally { stage.close(); }
+            finally
+            {
+                Window.getWindows().removeListener(observe);
+                stage.close();
+            }
         });
     }
 
@@ -1828,6 +1851,53 @@ public class AddPlayerUiTest
                         table.getItems().get(i - 1).compareTo(table.getItems().get(i)) <= 0);
             }
             finally { stage.close(); }
+        });
+    }
+
+    @Test public void rapidViewerRequestsPlayTheirPortalsInOrder() throws Exception
+    {
+        onFxThread(() ->
+        {
+            if(!Platform.isSupported(ConditionalFeature.TRANSPARENT_WINDOW)) return;
+            Stage owner = new Stage();
+            try
+            {
+                MainController controller = main(owner);
+                for(int index = 0; index < 4; index++) button(controller, "addPlayerButton").fire();
+                spinner(controller, "gamesEachSpinner").getValueFactory().setValue(2);
+                spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(4);
+                button(controller, "generateScheduleButton").fire();
+                button(controller, "viewGameHistoryButton").fire();
+                button(controller, "viewBracketButton").fire();
+                Stage history = field(controller, "historyStage");
+                Stage bracket = field(controller, "bracketStage");
+                var animations = new ArrayList<Window>();
+                var overlayCounts = new ArrayList<Long>();
+                ListChangeListener<Window> observe = change -> {
+                    while(change.next())
+                        for(Window window : change.getAddedSubList())
+                            if(window instanceof Popup popup &&
+                                (popup.getOwnerWindow() == history || popup.getOwnerWindow() == bracket))
+                            {
+                                animations.add(popup.getOwnerWindow());
+                                overlayCounts.add(Window.getWindows().stream().filter(Popup.class::isInstance).count());
+                            }
+                };
+                Window.getWindows().addListener(observe);
+                try
+                {
+                    Event.fireEvent(history, new WindowEvent(history, WindowEvent.WINDOW_CLOSE_REQUEST));
+                    for(int step = 0; step < 80 && (history.isShowing() || bracket.getOpacity() < 1); step++)
+                        letAnimationRun(0.05);
+                    assertEquals(List.of(history, bracket, history), animations);
+                    assertEquals(List.of(1L, 1L, 1L), overlayCounts);
+                    assertFalse(history.isShowing());
+                    assertTrue(bracket.isShowing());
+                    assertEquals(1, bracket.getOpacity(), 0);
+                }
+                finally { Window.getWindows().removeListener(observe); }
+            }
+            finally { owner.close(); }
         });
     }
 

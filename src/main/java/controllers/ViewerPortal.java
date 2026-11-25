@@ -1,7 +1,6 @@
 package controllers;
 
 import java.util.Optional;
-import javafx.animation.AnimationTimer;
 import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
@@ -40,9 +39,7 @@ import utilities.ButtonSounds;
 /** Animates a viewer or dialog entering or leaving through an electric vortex. */
 final class ViewerPortal
 {
-    private static final long VIEWER_DURATION_NANOS = 820_000_000;
-    private static final long DIALOG_DURATION_NANOS = 520_000_000;
-    private static final long ALERT_DURATION_NANOS = 360_000_000;
+    private static final long DURATION_NANOS = 820_000_000;
     private static final double MARGIN = 32;
     private static final Color BLUE = Color.web("#3082ff");
     private static final Color CYAN = Color.web("#62e7ff");
@@ -57,19 +54,21 @@ final class ViewerPortal
     private final Stage viewer;
     private final Scene scene;
     private final boolean closing;
-    private final long durationNanos;
+    private final double vortexScale;
     private final Popup overlay = new Popup();
     private final InvalidationListener geometryChanged = ignored -> finish(true);
     private final EventHandler<WindowEvent> viewerHidden = event -> finish(false);
+    private final WindowTransition transition = new WindowTransition(this::snapshot);
     private boolean finished;
-    private AnimationTimer timer;
+    private boolean closePending;
+    private boolean reopenPending;
     private Runnable onComplete;
 
-    private ViewerPortal(Stage viewer, boolean closing, long durationNanos)
+    private ViewerPortal(Stage viewer, boolean closing, double vortexScale)
     {
         this.viewer = viewer;
         this.closing = closing;
-        this.durationNanos = durationNanos;
+        this.vortexScale = vortexScale;
         scene = viewer.getScene();
         overlay.setAutoFix(false);
         overlay.setHideOnEscape(false);
@@ -78,35 +77,43 @@ final class ViewerPortal
     /** Starts the effect only when a viewer actually opens, including when it reopens after a close. */
     static void show(Stage viewer)
     {
-        show(viewer, null);
+        show(viewer, 1, null);
     }
 
-    /** Runs an optional action after the viewer has emerged from the vortex. */
-    static void show(Stage viewer, Runnable onOpened)
+    /** Opens a viewer with the given vortex scale and runs an optional action after it emerges. */
+    static void show(Stage viewer, double vortexScale, Runnable onOpened)
     {
         if(viewer.isShowing())
         {
             ViewerPortal active = activePortal(viewer);
-            if(active != null && active.closing) active.finish(false);
+            if(active != null && active.closing && !active.reopenPending)
+            {
+                active.reopenPending = true;
+                Runnable onClosed = active.onComplete;
+                active.onComplete = () -> {
+                    if(onClosed != null) onClosed.run();
+                    Platform.runLater(() -> show(viewer, vortexScale, onOpened));
+                };
+            }
             return;
         }
         if(!Platform.isSupported(ConditionalFeature.TRANSPARENT_WINDOW))
         {
             viewer.show();
-            ButtonSounds.playViewerPortal(viewer.getScene().getRoot());
+            ButtonSounds.playViewerPortal(viewer.getScene());
             if(onOpened != null) onOpened.run();
             return;
         }
 
-        ViewerPortal portal = new ViewerPortal(viewer, false, VIEWER_DURATION_NANOS);
+        ViewerPortal portal = new ViewerPortal(viewer, false, vortexScale);
         portal.onComplete = onOpened;
         viewer.setOpacity(0);
         viewer.show();
         portal.capture();
     }
 
-    /** Retracts a viewer that closes through its own controls. */
-    static void close(Stage viewer, Runnable onClosed)
+    /** Retracts a viewer through a vortex of the given scale before closing it. */
+    static void close(Stage viewer, double vortexScale, Runnable onClosed)
     {
         if(!viewer.isShowing()) return;
         if(!Platform.isSupported(ConditionalFeature.TRANSPARENT_WINDOW))
@@ -118,32 +125,33 @@ final class ViewerPortal
         ViewerPortal active = activePortal(viewer);
         if(active != null)
         {
-            if(active.closing) return;
+            if(active.closing || active.closePending) return;
+            active.closePending = true;
             Runnable onOpened = active.onComplete;
             active.onComplete = () -> {
                 if(onOpened != null) onOpened.run();
-                close(viewer, onClosed);
+                close(viewer, vortexScale, onClosed);
             };
             return;
         }
 
-        ViewerPortal portal = new ViewerPortal(viewer, true, VIEWER_DURATION_NANOS);
+        ViewerPortal portal = new ViewerPortal(viewer, true, vortexScale);
         portal.onComplete = onClosed;
         portal.capture();
     }
 
-    /** Gives roster dialogs the shorter version of the viewer portal. */
+    /** Brings roster dialogs through the same portal as the viewers. */
     static <R> Optional<R> showAndWait(Dialog<R> dialog)
     {
-        return showAndWait(dialog, DIALOG_DURATION_NANOS, () -> {});
+        return showAndWait(dialog, () -> {});
     }
 
-    /** Uses a quick portal for decisions and warnings, with a separate cue once a warning is visible. */
+    /** Opens decisions and warnings through the portal, then plays the warning cue. */
     static Optional<ButtonType> showAndWait(Alert alert)
     {
-        if(alert.getButtonTypes().size() > 1) return showAndWait(alert, ALERT_DURATION_NANOS, () -> {});
+        if(alert.getButtonTypes().size() > 1) return showAndWait(alert, () -> {});
         if(alert.getAlertType() == Alert.AlertType.WARNING)
-            return showAndWait(alert, ALERT_DURATION_NANOS, () -> ButtonSounds.playWarningAlert(alert.getDialogPane()));
+            return showAndWait(alert, () -> ButtonSounds.playWarningAlert(alert.getDialogPane()));
         return showWithRimFlash(alert);
     }
 
@@ -179,7 +187,7 @@ final class ViewerPortal
     }
 
     /** Keeps the dialog modal until its exit animation finishes and its result can be applied. */
-    private static <R> Optional<R> showAndWait(Dialog<R> dialog, long durationNanos, Runnable onOpened)
+    private static <R> Optional<R> showAndWait(Dialog<R> dialog, Runnable onOpened)
     {
         Stage window = (Stage)dialog.getDialogPane().getScene().getWindow();
         boolean animate = Platform.isSupported(ConditionalFeature.TRANSPARENT_WINDOW);
@@ -189,7 +197,7 @@ final class ViewerPortal
                 onOpened.run();
                 return;
             }
-            ViewerPortal portal = new ViewerPortal(window, false, durationNanos);
+            ViewerPortal portal = new ViewerPortal(window, false, 1);
             portal.onComplete = onOpened;
             portal.capture();
         };
@@ -209,7 +217,7 @@ final class ViewerPortal
             window.addEventFilter(InputEvent.ANY, blockInput);
             window.addEventFilter(ActionEvent.ACTION, blockInput);
             Runnable exit = () -> {
-                ViewerPortal portal = new ViewerPortal(window, true, durationNanos);
+                ViewerPortal portal = new ViewerPortal(window, true, 1);
                 portal.onComplete = () -> {
                     dialog.setOnCloseRequest(null);
                     dialog.close();
@@ -255,23 +263,12 @@ final class ViewerPortal
             viewer.addEventHandler(WindowEvent.WINDOW_CLOSE_REQUEST, event -> closeRequested(viewer, event));
     }
 
-    /** Lets a close cancel a pending entrance and absorbs duplicate requests during an exit. */
+    /** Lets a requested exit follow the entrance and absorbs duplicate close requests. */
     private static void closeRequested(Stage viewer, WindowEvent event)
     {
         if(event.isConsumed() || !viewer.isShowing() || viewer.isIconified()) return;
-        ViewerPortal active = activePortal(viewer);
-        if(active != null)
-        {
-            if(active.closing)
-            {
-                event.consume();
-                return;
-            }
-            if(viewer.getOpacity() == 0) return;
-            active.finish(false);
-        }
         event.consume();
-        close(viewer, viewer::hide);
+        close(viewer, 1, viewer::hide);
     }
 
     /** Finds the pending or playing transition for a viewer. */
@@ -280,14 +277,22 @@ final class ViewerPortal
         return (ViewerPortal)viewer.getProperties().get(ViewerPortal.class);
     }
 
-    /** Captures the current view once its CSS and layout have settled. */
+    /** Tracks the pending window even if another transition is still using the screen. */
     private void capture()
     {
         viewer.getProperties().put(ViewerPortal.class, this);
         viewer.addEventHandler(WindowEvent.WINDOW_HIDDEN, viewerHidden);
+        transition.enqueue();
+    }
+
+    /** Captures the current view once its CSS and layout have settled. */
+    private void snapshot()
+    {
         // Wait for the viewer's CSS and layout pulse, so the first reveal works on a cold open too.
         scene.snapshot(frame -> {
-            if(!finished) play(frame.getImage());
+            Platform.runLater(() -> {
+                if(!finished) play(frame.getImage());
+            });
             return null;
         }, null);
     }
@@ -304,7 +309,7 @@ final class ViewerPortal
         Canvas canvas = new Canvas(viewer.getWidth() + 2 * MARGIN, viewer.getHeight() + 2 * MARGIN);
         canvas.setMouseTransparent(true);
         overlay.getContent().add(canvas);
-        Frame frame = new Frame(canvas, preview, scene);
+        Frame frame = new Frame(canvas, preview, scene, vortexScale);
         frame.draw(closing ? 1 : 0);
         overlay.show(viewer, viewer.getX() - MARGIN, viewer.getY() - MARGIN);
 
@@ -314,30 +319,12 @@ final class ViewerPortal
         viewer.widthProperty().addListener(geometryChanged);
         viewer.heightProperty().addListener(geometryChanged);
         viewer.iconifiedProperty().addListener(geometryChanged);
-        timer = new AnimationTimer()
-        {
-            private long start = -1;
-
-            @Override
-            public void handle(long now)
-            {
-                if(start < 0)
-                {
-                    start = now;
-                    ButtonSounds.playViewerPortal(scene.getRoot());
-                }
-                double time = (double)(now - start) / durationNanos;
-                if(time >= 1)
-                {
-                    finish(true);
-                    return;
-                }
+        transition.play(DURATION_NANOS, () -> ButtonSounds.playViewerPortal(scene),
+            time -> {
                 double progress = closing ? 1 - time : time;
                 frame.draw(progress);
                 viewer.setOpacity(ease(0.83, 0.98, progress));
-            }
-        };
-        timer.start();
+            }, () -> finish(true));
     }
 
     /** Releases the overlay and completes the handoff unless the transition was interrupted. */
@@ -345,7 +332,6 @@ final class ViewerPortal
     {
         if(finished) return;
         finished = true;
-        if(timer != null) timer.stop();
         viewer.getProperties().remove(ViewerPortal.class);
         viewer.removeEventHandler(WindowEvent.WINDOW_HIDDEN, viewerHidden);
         viewer.xProperty().removeListener(geometryChanged);
@@ -354,9 +340,12 @@ final class ViewerPortal
         viewer.heightProperty().removeListener(geometryChanged);
         viewer.iconifiedProperty().removeListener(geometryChanged);
         overlay.hide();
-        if(!closing) viewer.setOpacity(1);
-        if(completed && onComplete != null) onComplete.run();
-        if(closing) viewer.setOpacity(1);
+        transition.finish();
+        if(completed)
+        {
+            if(!closing) viewer.setOpacity(1);
+            if(onComplete != null) onComplete.run();
+        }
     }
 
     /** Smooths the movement at both ends of a transition. */
@@ -373,14 +362,16 @@ final class ViewerPortal
         private final Image preview;
         private final double width;
         private final double height;
+        private final double vortexScale;
         private final double centreX;
         private final double centreY;
 
-        Frame(Canvas canvas, Image preview, Scene scene)
+        Frame(Canvas canvas, Image preview, Scene scene, double vortexScale)
         {
             art = canvas.getGraphicsContext2D();
             art.setLineCap(StrokeLineCap.ROUND);
             this.preview = preview;
+            this.vortexScale = vortexScale;
             width = scene.getWidth();
             height = scene.getHeight();
             centreX = MARGIN + scene.getX() + width / 2;
@@ -403,7 +394,7 @@ final class ViewerPortal
         {
             double open = ease(0, 0.31, time);
             double collapse = ease(0.47, 0.88, time);
-            double radius = (0.055 + open * 0.945) * (1 - collapse * 0.78);
+            double radius = vortexScale * (0.055 + open * 0.945) * (1 - collapse * 0.78);
             double energy = ease(0, 0.10, time) * (1 - ease(0.51, 0.89, time));
             double rx = Math.min(width * 0.41, height * 0.69) * radius;
             double ry = Math.min(height * 0.34, width * 0.30) * radius * (0.50 + open * 0.50);

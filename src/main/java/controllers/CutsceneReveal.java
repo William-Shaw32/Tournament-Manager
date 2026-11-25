@@ -1,7 +1,5 @@
 package controllers;
 
-import java.util.concurrent.CompletableFuture;
-import javafx.animation.AnimationTimer;
 import javafx.application.ConditionalFeature;
 import javafx.application.Platform;
 import javafx.event.EventHandler;
@@ -9,10 +7,14 @@ import javafx.scene.Scene;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.image.WritableImage;
+import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.CycleMethod;
 import javafx.scene.paint.LinearGradient;
 import javafx.scene.paint.Stop;
+import javafx.scene.shape.Rectangle;
 import javafx.scene.shape.StrokeLineCap;
 import javafx.stage.Popup;
 import javafx.stage.Stage;
@@ -22,15 +24,31 @@ import utilities.ButtonSounds;
 /** Reveals or withdraws a still cutscene through a travelling violet discharge. */
 final class CutsceneReveal
 {
-    private static final double DURATION = 0.76;
-    private static final long AUDIO_START_TIMEOUT_NANOS = 1_500_000_000L;
+    private static final long DURATION_NANOS = 760_000_000L;
     private static final int MARGIN = 32;
     private static final int SEGMENTS = 36;
     private static final Color VIOLET = Color.web("#8e35ff");
     private static final Color LAVENDER = Color.web("#ce79ff");
     private static final Color WHITE = Color.web("#f9eaff");
 
-    private CutsceneReveal() {}
+    private final Stage window;
+    private final Scene scene;
+    private final boolean closing;
+    private final Runnable onFinished;
+    private final Popup layer = new Popup();
+    private final WindowTransition transition = new WindowTransition(this::snapshot);
+    private final EventHandler<WindowEvent> hidden = event -> finish(false);
+    private boolean finished;
+
+    private CutsceneReveal(Stage window, boolean closing, Runnable onFinished)
+    {
+        this.window = window;
+        this.scene = window.getScene();
+        this.closing = closing;
+        this.onFinished = onFinished;
+        window.addEventHandler(WindowEvent.WINDOW_HIDDEN, hidden);
+        transition.enqueue();
+    }
 
     /** Waits for JavaFX to lay out and render the arena before starting the reveal or the cutscene. */
     static void show(Stage window, Runnable onRevealed)
@@ -38,201 +56,208 @@ final class CutsceneReveal
         boolean animate = Platform.isSupported(ConditionalFeature.TRANSPARENT_WINDOW);
         if(animate) window.setOpacity(0);
         window.show();
-        capture(window, false, animate, onRevealed);
+        if(animate) new CutsceneReveal(window, false, onRevealed);
+        else window.getScene().snapshot(frame -> {
+            if(window.isShowing()) Platform.runLater(onRevealed);
+            return null;
+        }, null);
     }
 
     /** Retracts the last frame before the caller dismisses the cutscene. */
     static void close(Stage window, Runnable onClosed)
     {
         if(Platform.isSupported(ConditionalFeature.TRANSPARENT_WINDOW))
-            capture(window, true, true, onClosed);
+            new CutsceneReveal(window, true, onClosed);
         else onClosed.run();
     }
 
     /** Uses the composited scene as a still image for the window transition. */
-    private static void capture(Stage window, boolean closing, boolean animate, Runnable onFinished)
+    private void snapshot()
     {
-        Scene scene = window.getScene();
         scene.snapshot(frame -> {
-            if(!window.isShowing()) return null;
-            if(animate) play(window, scene, frame.getImage(), closing, onFinished);
-            else Platform.runLater(onFinished);
+            Platform.runLater(() -> {
+                if(!finished) play(frame.getImage());
+            });
             return null;
         }, null);
     }
 
     /** Draws in a transparent layer aligned over the native cutscene window. */
-    private static void play(Stage window, Scene scene, Image preview, boolean closing, Runnable onFinished)
+    private void play(Image preview)
     {
-        Canvas canvas = new Canvas(scene.getWidth() + 2 * MARGIN, scene.getHeight() + 2 * MARGIN);
-        canvas.setMouseTransparent(true);
-        Sweep sweep = new Sweep(canvas, preview, scene.getWidth(), scene.getHeight());
-        Popup layer = new Popup();
+        Sweep sweep = new Sweep(preview, scene.getWidth(), scene.getHeight());
         layer.setAutoFix(false);
         layer.setHideOnEscape(false);
-        layer.getContent().add(canvas);
+        layer.getContent().add(sweep.surface);
+        sweep.draw(closing ? 1 : 0);
         layer.show(window, window.getX() + scene.getX() - MARGIN, window.getY() + scene.getY() - MARGIN);
-
-        var timer = new AnimationTimer()
-        {
-            private final EventHandler<WindowEvent> hidden = event -> clear();
-            private CompletableFuture<Void> closeSound;
-            private long audioRequestedAt;
-            private long previousFrame;
-            private double elapsed;
-
-            void begin()
-            {
-                window.addEventHandler(WindowEvent.WINDOW_HIDDEN, hidden);
-                sweep.draw(closing ? 1 : 0);
-                start();
-            }
-
-            private void clear()
-            {
-                stop();
-                if(closeSound != null) closeSound.cancel(false);
-                layer.hide();
-                window.removeEventHandler(WindowEvent.WINDOW_HIDDEN, hidden);
-            }
-
-            @Override
-            public void handle(long now)
-            {
-                if(!window.isShowing())
-                {
-                    clear();
-                    return;
-                }
-                if(previousFrame == 0)
-                {
-                    if(closing)
-                    {
-                        if(closeSound == null)
-                        {
-                            closeSound = ButtonSounds.playCutsceneClose(scene);
-                            audioRequestedAt = now;
-                        }
-                        if(!closeSound.isDone())
-                        {
-                            if(now - audioRequestedAt < AUDIO_START_TIMEOUT_NANOS) return;
-                            closeSound.cancel(false);
-                        }
-                        window.setOpacity(0);
-                    }
-                    else ButtonSounds.playCutsceneReveal(scene.getRoot());
-                }
-                else
-                {
-                    double frameTime = (now - previousFrame) / 1_000_000_000.0;
-                    // Keep the closing sweep aligned with playback even when a visual frame drops.
-                    elapsed += closing ? frameTime : Math.min(0.048, frameTime);
-                }
-                previousFrame = now;
-                if(elapsed >= DURATION)
-                {
-                    if(!closing) window.setOpacity(1);
-                    clear();
-                    Platform.runLater(onFinished);
-                }
-                else
-                {
-                    double progress = elapsed / DURATION;
-                    sweep.draw(closing ? 1 - progress : progress);
-                }
-            }
-        };
-        timer.begin();
+        transition.play(DURATION_NANOS, () -> ButtonSounds.playCutsceneSweep(scene, closing),
+            progress -> {
+                if(closing) window.setOpacity(0);
+                sweep.draw(closing ? 1 - progress : progress);
+            }, () -> finish(true));
     }
 
-    /** Paints the finished image behind the seam and displaced fragments just ahead of it. */
+    /** Hands off after the overlay and its sound are gone, or cleans up a hidden stage. */
+    private void finish(boolean completed)
+    {
+        if(finished) return;
+        finished = true;
+        window.removeEventHandler(WindowEvent.WINDOW_HIDDEN, hidden);
+        layer.hide();
+        transition.finish();
+        if(completed)
+        {
+            if(!closing) window.setOpacity(1);
+            Platform.runLater(onFinished);
+        }
+    }
+
+    /** Composites a fixed preview and repaints only the narrow strip carrying the lightning. */
     private static final class Sweep
     {
+        private static final double EDGE_LEFT = 92;
+        private static final double EDGE_RIGHT = 70;
+        private static final double SEAM_REACH = 15;
+        private static final int STRIPS_PER_SEGMENT = 3;
+        private static final int HALO_WIDTH = 28;
+        private static final LinearGradient AURA = new LinearGradient(-89, 0, 12, 0, false, CycleMethod.NO_CYCLE,
+            new Stop(0, Color.TRANSPARENT), new Stop(0.69, VIOLET.deriveColor(0, 1, 1, 0.13)),
+            new Stop(1, LAVENDER.deriveColor(0, 1, 1, 0.40)));
+        private static final Image HALO = createHalo();
+
+        private final Pane surface;
+        private final Rectangle exposed;
+        private final Canvas edge;
         private final GraphicsContext art;
         private final Image preview;
         private final double width;
         private final double height;
         private final double[] seam = new double[SEGMENTS + 1];
+        private final double[] stripEdges = new double[SEGMENTS * STRIPS_PER_SEGMENT];
+        private final double stripHeight;
 
-        Sweep(Canvas canvas, Image preview, double width, double height)
+        Sweep(Image preview, double width, double height)
         {
-            art = canvas.getGraphicsContext2D();
-            art.setLineCap(StrokeLineCap.ROUND);
             this.preview = preview;
             this.width = width;
             this.height = height;
+            stripHeight = height / stripEdges.length;
+            ImageView arena = new ImageView(preview);
+            arena.setFitWidth(width);
+            arena.setFitHeight(height);
+            arena.setManaged(false);
+            arena.relocate(MARGIN, MARGIN);
+            exposed = new Rectangle(0, height);
+            arena.setClip(exposed);
+
+            edge = new Canvas(EDGE_LEFT + EDGE_RIGHT, height + 2 * MARGIN);
+            edge.setManaged(false);
+            art = edge.getGraphicsContext2D();
+            art.setLineCap(StrokeLineCap.ROUND);
+            surface = new Pane(arena, edge);
+            double layerWidth = width + 2 * MARGIN;
+            double layerHeight = height + 2 * MARGIN;
+            surface.setPrefSize(layerWidth, layerHeight);
+            surface.setClip(new Rectangle(layerWidth, layerHeight));
+            surface.setMouseTransparent(true);
         }
 
         /** Draws the stable arena, echo bands, and the discharge in that order. */
         void draw(double progress)
         {
-            art.clearRect(0, 0, art.getCanvas().getWidth(), art.getCanvas().getHeight());
-            art.save();
-            art.translate(MARGIN, MARGIN);
             double travel = Math.clamp((progress - 0.04) / 0.88, 0, 1);
             double head = -19 + (width + 38) * (0.7 * travel + 0.3 * smooth(travel));
             double energy = smooth(progress / 0.10) * smooth((1 - progress) / 0.14);
+            // A rectangular clip exposes most of the preview without repainting it on the Canvas.
+            exposed.setWidth(Math.clamp(head - SEAM_REACH, 0, width));
+            edge.setVisible(energy > 0);
+            if(energy == 0) return;
+
+            edge.setLayoutX(MARGIN + head - EDGE_LEFT);
+            art.clearRect(0, 0, edge.getWidth(), edge.getHeight());
+            art.save();
+            art.translate(EDGE_LEFT, MARGIN);
             for(int i = 0; i <= SEGMENTS; i++)
             {
-                seam[i] = head + 9 * Math.sin(i * 0.49 - progress * 12)
+                seam[i] = 9 * Math.sin(i * 0.49 - progress * 12)
                     + 4 * Math.sin(i * 2.4 + progress * 41) + 2 * Math.cos(i * 1.41 - progress * 67);
             }
+            for(int strip = 0; strip < stripEdges.length; strip++)
+            {
+                int segment = strip / STRIPS_PER_SEGMENT;
+                double portion = (strip % STRIPS_PER_SEGMENT + 0.5) / STRIPS_PER_SEGMENT;
+                stripEdges[strip] = seam[segment] + (seam[segment + 1] - seam[segment]) * portion;
+            }
 
-            art.save();
-            art.beginPath();
-            art.moveTo(-MARGIN, 0);
-            trace(0, 0, SEGMENTS);
-            art.lineTo(-MARGIN, height);
-            art.closePath();
-            art.clip();
-            art.drawImage(preview, 0, 0, width, height);
-            art.setFill(new LinearGradient(head - 89, 0, head + 12, 0, false, CycleMethod.NO_CYCLE,
-                new Stop(0, Color.TRANSPARENT), new Stop(0.69, VIOLET.deriveColor(0, 1, 1, 0.13)),
-                new Stop(1, LAVENDER.deriveColor(0, 1, 1, 0.40))));
+            drawEdgeImage(head, false);
+            art.setFill(AURA);
             art.setGlobalAlpha(energy);
-            art.fillRect(Math.max(0, head - 89), 0, 112, height);
-            art.restore();
+            double left = Math.max(-head, -89);
+            double right = Math.min(width - head, 12);
+            if(right > left) art.fillRect(left, 0, right - left, height);
 
-            drawEcho(4, 15, -12, energy * 0.26);
-            drawEcho(21, 27, 19, energy * 0.13);
+            art.setGlobalAlpha(energy * 0.23);
+            drawEdgeImage(head, true);
             drawSeam(energy);
             drawArcs(progress, energy);
             art.restore();
         }
 
-        /** Draws a translucent offset band from the arena on the far side of the seam. */
-        private void drawEcho(double near, double far, double offset, double alpha)
+        /** Uses short image strips along the seam instead of allocating a raster mask each frame. */
+        private void drawEdgeImage(double head, boolean echo)
         {
-            art.save();
-            art.beginPath();
-            art.moveTo(seam[0] + near, 0);
-            trace(near, 1, SEGMENTS);
-            trace(far, SEGMENTS, 0);
-            art.closePath();
-            art.clip();
-            art.setGlobalAlpha(alpha);
-            art.drawImage(preview, offset, 0, width, height);
-            art.restore();
+            double offset = echo ? -12 : 0;
+            double minX = offset - head;
+            double maxX = minX + width;
+            double xScale = preview.getWidth() / width;
+            double yScale = preview.getHeight() / height;
+            for(int strip = 0; strip < stripEdges.length; strip++)
+            {
+                double boundary = stripEdges[strip];
+                double left = Math.max(minX, echo ? boundary + 4 : -SEAM_REACH - 1);
+                double right = Math.min(maxX, echo ? boundary + 15 : boundary);
+                if(right <= left) continue;
+                double y = strip * stripHeight;
+                double span = right - left;
+                art.drawImage(preview, (left - minX) * xScale, y * yScale,
+                    span * xScale, stripHeight * yScale, left, y, span, stripHeight);
+            }
         }
 
         /** Layers a broad violet halo under a sharp, bright electric core. */
         private void drawSeam(double energy)
         {
+            art.setGlobalAlpha(energy);
+            for(int strip = 0; strip < stripEdges.length; strip++)
+                art.drawImage(HALO, stripEdges[strip] - HALO_WIDTH / 2.0, strip * stripHeight, HALO_WIDTH, stripHeight);
             art.beginPath();
             art.moveTo(seam[0], 0);
-            trace(0, 1, SEGMENTS);
-            stroke(VIOLET, 25, energy * 0.16);
-            stroke(VIOLET, 11, energy * 0.46);
-            stroke(LAVENDER, 4.3, energy * 0.88);
+            for(int point = 1; point <= SEGMENTS; point++) art.lineTo(seam[point], yAt(point));
             stroke(WHITE, 1.45, energy);
+        }
+
+        /** Builds a reusable horizontal glow instead of rasterizing broad strokes every pulse. */
+        private static Image createHalo()
+        {
+            var image = new WritableImage(HALO_WIDTH, 1);
+            var pixels = image.getPixelWriter();
+            for(int x = 0; x < HALO_WIDTH; x++)
+            {
+                double distance = Math.abs(2.0 * x / (HALO_WIDTH - 1) - 1);
+                Color hue = LAVENDER.interpolate(VIOLET, smooth(distance * 2));
+                double alpha = 0.85 * Math.pow(1 - distance, 2.8);
+                pixels.setColor(x, 0, hue.deriveColor(0, 1, 1, alpha));
+            }
+            return image;
         }
 
         /** Adds short forks and sparks travelling ahead of the advancing edge. */
         private void drawArcs(double progress, double energy)
         {
-            for(int arc = 0; arc < 12; arc++)
+            for(int arc = 0; arc < 8; arc++)
             {
-                int point = 1 + arc * 3;
+                int point = 2 + arc * 4;
                 double pulse = (progress * 2.9 + arc * 0.618) % 1;
                 double alpha = energy * Math.sin(pulse * Math.PI);
                 double x = seam[point];
@@ -248,19 +273,11 @@ final class CutsceneReveal
                 art.lineTo(x + reach, y + tilt);
                 art.moveTo(forkX, forkY);
                 art.lineTo(forkX + 7, forkY - tilt);
-                stroke(VIOLET, 5, alpha * 0.42);
                 stroke(LAVENDER, 1.4, alpha);
                 art.setGlobalAlpha(alpha);
                 art.setFill(WHITE);
                 art.fillOval(x + reach + 4, y + tilt - 1, 2.3, 2.3);
             }
-        }
-
-        /** Traces the seam in either direction, with a horizontal offset. */
-        private void trace(double offset, int first, int last)
-        {
-            int step = first <= last ? 1 : -1;
-            for(int i = first; i != last + step; i += step) art.lineTo(seam[i] + offset, yAt(i));
         }
 
         /** Maps the seam's vertices to the full height of the window. */
