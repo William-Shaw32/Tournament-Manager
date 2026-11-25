@@ -1,6 +1,7 @@
 package controllers;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -67,6 +68,7 @@ final class StandingAward
     private final Map<Player, Double> delays = new IdentityHashMap<>();
     private final Map<Player, Placed> restingNames = new IdentityHashMap<>();
     private final Map<Player, Image> rowsBeforeDrain = new IdentityHashMap<>();
+    private final Map<Player, Image> rowsBeforeRestore = new IdentityHashMap<>();
     private final PauseTransition wait = new PauseTransition();
     private final Runnable pulse = this::pulse;
     private Scene pulseScene;
@@ -137,9 +139,46 @@ final class StandingAward
         delays.clear();
         restingNames.clear();
         rowsBeforeDrain.clear();
+        rowsBeforeRestore.clear();
         overlay.getChildren().clear();
         stopPulses();
         if(hadHeld) table.refresh();
+    }
+
+    /**
+     * Remembers how these rows look now, grey or with a medal, before they return to their own colour.
+     * Call this before the change, then {@link #playRestore()} once the table shows it.
+     */
+    void prepareRestore(Collection<Player> players)
+    {
+        rowsBeforeRestore.clear();
+        Scene scene = root.getScene();
+        if(scene == null || scene.getWindow() == null || !scene.getWindow().isShowing()) return;
+        for(Player player : players)
+        {
+            TableRow<?> row = visibleRow(player);
+            if(row != null && row.getWidth() > 0) rowsBeforeRestore.put(player, capture(row, row).image());
+        }
+    }
+
+    /** Sweeps each remembered row away from left to right in the player's colour, uncovering how it looks now. */
+    void playRestore()
+    {
+        if(rowsBeforeRestore.isEmpty()) return;
+        Scene scene = root.getScene();
+        if(scene == null || scene.getWindow() == null || !scene.getWindow().isShowing())
+        {
+            rowsBeforeRestore.clear();
+            return;
+        }
+        table.refresh();
+        if(pulseScene == null)
+        {
+            pulseScene = scene;
+            // The rows need their restored look laid out before the old look is laid over them.
+            pulseScene.addPostLayoutPulseListener(pulse);
+        }
+        Platform.requestNextPulse();
     }
 
     private void start()
@@ -185,6 +224,21 @@ final class StandingAward
 
     private void pulse()
     {
+        if(!rowsBeforeRestore.isEmpty())
+        {
+            for(Map.Entry<Player, Image> before : rowsBeforeRestore.entrySet())
+            {
+                TableRow<?> row = visibleRow(before.getKey());
+                if(row == null || row.getWidth() <= 0) continue;
+                RestoreRow restore = new RestoreRow(before.getKey(), before.getValue(), row.getWidth(), row.getHeight());
+                overlay.getChildren().add(restore.layer);
+                overlay.toFront();
+                restore.paint(0);
+                rows.add(restore);
+            }
+            rowsBeforeRestore.clear();
+            startedAt = System.nanoTime();
+        }
         if(!starting.isEmpty())
         {
             for(Player player : starting)
@@ -407,6 +461,65 @@ final class StandingAward
             {
                 art.save();
                 LightRibbons.draw(art, width, height, head, remaining, glow, glow.interpolate(Color.WHITE, 0.65), RIBBON_SCALE);
+                art.restore();
+            }
+            return true;
+        }
+    }
+
+    /**
+     * The row as it looked before returning to its own colour, grey or with a medal, drawn over the
+     * restored row and swept away from left to right, like a game loading onto the scoreboard.
+     */
+    private final class RestoreRow implements StandingRow
+    {
+        private final Player player;
+        private final Group layer = new Group();
+        private final Rectangle viewportClip = new Rectangle();
+        private final ImageView before;
+        private final Rectangle beforeMask = new Rectangle();
+        private final Canvas ribbons;
+        private final double width;
+        private final double height;
+        private final Color glow;
+
+        RestoreRow(Player player, Image image, double width, double height)
+        {
+            this.player = player;
+            this.width = width;
+            this.height = height;
+            glow = player.getColour().interpolate(Color.WHITE, 0.22);
+            before = view(image, width, height);
+            beforeMask.setWidth(width);
+            beforeMask.setHeight(height);
+            before.setClip(beforeMask);
+            ribbons = new Canvas(width, height);
+            layer.setAutoSizeChildren(false);
+            layer.setClip(viewportClip);
+            layer.getChildren().addAll(before, ribbons);
+        }
+
+        @Override public Group layer() { return layer; }
+
+        @Override public Player player() { return player; }
+
+        @Override public boolean paint(double time)
+        {
+            TableRow<?> row = visibleRow(player);
+            if(row == null || time >= LOAD_MILLIS) return false;
+            place(layer, viewportClip, row);
+            GraphicsContext art = ribbons.getGraphicsContext2D();
+            art.clearRect(0, 0, width, height);
+            double revealed = ease(Math.clamp(time / LOAD_MILLIS, 0, 1));
+            double head = -18 + (width + 36) * revealed;
+            // The old look stays to the right of the light and is gone behind it.
+            double edge = head - 18;
+            beforeMask.setFill(new LinearGradient(edge - SWEEP_FEATHER / 2, 0, edge + SWEEP_FEATHER / 2, 0, false,
+                CycleMethod.NO_CYCLE, new Stop(0, Color.TRANSPARENT), new Stop(1, Color.WHITE)));
+            if(revealed > 0)
+            {
+                art.save();
+                LightRibbons.draw(art, width, height, head, revealed, glow, glow.interpolate(Color.WHITE, 0.65), RIBBON_SCALE);
                 art.restore();
             }
             return true;

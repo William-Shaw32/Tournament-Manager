@@ -1135,6 +1135,15 @@ public class MainController
         ButtonType clearButton = alert.getButtonTypes().get(0);
         // The popup has closed by now, so the pop plays as everything resets.
         ButtonSounds.playChangesApplied(root.getScene());
+        // Everything that resets animates out together: the game leaves the scoreboard, its heading fades,
+        // and eliminated or medalled rows sweep back to their own colour.
+        standingAward.finish();
+        ScoreboardTransition.FinishedGame leavingGame = scoreboardHasGame()
+            ? scoreboardTransition.capture(playerA.getColour(), playerB.getColour()) : null;
+        textMotion.fadeOut(scoreboardRoundBanner);
+        List<Player> restored = new ArrayList<>();
+        for(Player player : players) if(player.isEliminated() || player.getPlacement() > 0) restored.add(player);
+        standingAward.prepareRestore(restored);
         if(chosen == clearButton)
         {
             for(int i = 0; i < players.size(); i++)
@@ -1152,8 +1161,10 @@ public class MainController
             player.setPlacement(0);
         }
         playersTableView.refresh();
+        standingAward.playRestore();
         editingBracket = false;
         clearScoreboard();
+        scoreboardTransition.play(leavingGame, null, null, null);
         startEndTournamentButton.setText("Start Tournament");
         // Setup starts over from the defaults for this roster, whatever the last tournament used.
         updatingPlayers = true;
@@ -1760,6 +1771,8 @@ public class MainController
         updateTournamentControls();
         if(schedule.isEmpty())
         {
+            // The round title fades away with the schedule's own clearing sweep.
+            if(!roundTitleLabel.getText().isEmpty()) textMotion.fadeOut(roundTitleLabel);
             roundTitleLabel.setText("");
             // The model is empty. Keep the outgoing rows laid out until their sweep has finished.
             if(!scheduleReveal.isClearing())

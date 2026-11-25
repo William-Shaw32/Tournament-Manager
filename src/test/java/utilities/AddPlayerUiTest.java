@@ -2102,9 +2102,21 @@ public class AddPlayerUiTest
                 ArrayList<Player> roster = field(controller, "players");
                 var kept = new java.util.IdentityHashMap<Player, Player.Statistics>();
                 for(Player player : roster) kept.put(player, player.statistics());
+                assertTrue("The finished standings hold medals", roster.stream().anyMatch(player -> player.getPlacement() > 0));
                 answerNextDialog(ButtonBar.ButtonData.NO); // Keep Stats.
                 button(controller, "startEndTournamentButton").fire();
                 assertTrue(((Schedule)field(controller, "schedule")).isEmpty());
+                // A finished tournament resets with the same animations as an early end, with no game left to unload.
+                assertFalse("No game is left to unload", (boolean)invoke(field(controller, "scoreboardTransition"), "isPlaying"));
+                javafx.scene.Group textOverlay = field(field(controller, "textMotion"), "overlay");
+                assertTrue("The round title fades away", textOverlay.getChildren().stream().anyMatch(javafx.scene.image.ImageView.class::isInstance));
+                assertTrue(roster.stream().allMatch(player -> player.getPlacement() == 0));
+                letAnimationRun(0.05);
+                Object award = field(controller, "standingAward");
+                assertTrue("Medal rows sweep back to colour", (boolean)invoke(award, "isPlaying"));
+                letAnimationRun(0.8);
+                assertFalse((boolean)invoke(award, "isPlaying"));
+                assertTrue("Nothing is left behind", textOverlay.getChildren().stream().noneMatch(javafx.scene.image.ImageView.class::isInstance));
                 // Setup returns to the defaults for this roster, not the last tournament's choices.
                 assertEquals(Integer.valueOf(roster.size() - 1), spinner(controller, "gamesEachSpinner").getValue());
                 assertEquals(Integer.valueOf(0), spinner(controller, "playersAdvancingSpinner").getValue());
@@ -2633,6 +2645,72 @@ public class AddPlayerUiTest
                 assertTrue("Nothing is left over the cards", diagram.getChildren().stream().noneMatch(javafx.scene.Group.class::isInstance));
                 assertNull("No round animation mid-round", openIntro(stage, "playoffIntro"));
                 diagram.getChildren().removeListener(watchLoads);
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    @Test public void endingEarlyAnimatesEverythingThatResets() throws Exception
+    {
+        onFxThread(40, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                for(int i = 0; i < 5; i++) button(controller, "addPlayerButton").fire();
+                spinner(controller, "gamesEachSpinner").getValueFactory().setValue(0);
+                spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(4);
+                button(controller, "generateScheduleButton").fire();
+                answerNextDialog(ButtonBar.ButtonData.NO); // Preserve seed order.
+                startTournament(stage, controller);
+                skipAndContinuePlayoffIntro(stage, controller);
+                settleScoreboard();
+                letAnimationRun(0.5);
+                ArrayList<Player> roster = field(controller, "players");
+                assertTrue("One player did not qualify", roster.stream().filter(Player::isEliminated).count() == 1);
+                Label heading = field(controller, "scoreboardRoundLabel");
+                assertFalse("A playoff game is on the scoreboard", heading.getText().isEmpty());
+
+                // Answer "end early?" with Yes, then keep the stats.
+                ButtonBar.ButtonData[] answers = {ButtonBar.ButtonData.YES, ButtonBar.ButtonData.NO};
+                int[] answered = {0};
+                javafx.animation.AnimationTimer answerer = new javafx.animation.AnimationTimer()
+                {
+                    DialogPane last;
+                    @Override public void handle(long now)
+                    {
+                        if(answered[0] >= answers.length) { stop(); return; }
+                        for(Window window : Window.getWindows())
+                            if(window.isShowing() && window.getScene() != null && window.getScene().getRoot() instanceof DialogPane pane
+                                && pane != last && pane.getButtonTypes().stream().anyMatch(b -> b.getButtonData() == answers[answered[0]]))
+                            {
+                                last = pane;
+                                ButtonType answer = pane.getButtonTypes().stream()
+                                    .filter(b -> b.getButtonData() == answers[answered[0]]).findFirst().orElseThrow();
+                                answered[0]++;
+                                ((Button)pane.lookupButton(answer)).fire();
+                                return;
+                            }
+                    }
+                };
+                answerer.start();
+                button(controller, "startEndTournamentButton").fire();
+                answerer.stop();
+                assertEquals(2, answered[0]);
+
+                // Everything resets at once, and each change animates.
+                assertTrue("The game unloads from the scoreboard", (boolean)invoke(field(controller, "scoreboardTransition"), "isPlaying"));
+                javafx.scene.Group textOverlay = field(field(controller, "textMotion"), "overlay");
+                assertTrue("The heading fades away", textOverlay.getChildren().stream().anyMatch(javafx.scene.image.ImageView.class::isInstance));
+                assertTrue(roster.stream().noneMatch(Player::isEliminated));
+                Object award = field(controller, "standingAward");
+                letAnimationRun(0.05);
+                assertTrue("Eliminated rows sweep back to colour", (boolean)invoke(award, "isPlaying"));
+                letAnimationRun(0.8);
+                assertFalse((boolean)invoke(award, "isPlaying"));
+                assertFalse((boolean)invoke(field(controller, "scoreboardTransition"), "isPlaying"));
+                assertTrue("Nothing is left behind", textOverlay.getChildren().stream().noneMatch(javafx.scene.image.ImageView.class::isInstance));
             }
             finally { stage.close(); }
         });

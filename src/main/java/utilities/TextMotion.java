@@ -18,6 +18,9 @@ import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.SnapshotParameters;
+import javafx.scene.image.ImageView;
+import javafx.scene.transform.Transform;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.TableCell;
@@ -147,6 +150,36 @@ public final class TextMotion
             double drift = -Math.signum(direction) * distance;
             start(label, before, after, new Motion(drift, 0, drift == 0 ? FADE : SLIDE, area, true), null, null);
         });
+    }
+
+    /**
+     * Leaves a copy of a node fading away where it was, for something about to be hidden or emptied
+     * all at once, such as a heading. Call it just before the node changes.
+     */
+    public void fadeOut(Node node)
+    {
+        Scene scene = node.getScene();
+        if(scene == null || scene.getWindow() == null || !scene.getWindow().isShowing() || !node.isVisible()) return;
+        Bounds bounds = root.sceneToLocal(node.localToScene(node.getLayoutBounds()));
+        if(bounds == null || bounds.getWidth() <= 0 || bounds.getHeight() <= 0) return;
+        double scale = scene.getWindow().getOutputScaleX();
+        SnapshotParameters parameters = new SnapshotParameters();
+        parameters.setFill(Color.TRANSPARENT);
+        parameters.setTransform(Transform.scale(scale, scale));
+        ImageView copy = new ImageView(node.snapshot(parameters, null));
+        copy.setFitWidth(bounds.getWidth());
+        copy.setFitHeight(bounds.getHeight());
+        copy.relocate(bounds.getMinX(), bounds.getMinY());
+        double opacity = 1;
+        for(Node step = node; step != null && step != root; step = step.getParent()) opacity *= step.getOpacity();
+        copy.setOpacity(opacity);
+        overlay.getChildren().add(copy);
+        overlay.toFront();
+        FadeTransition leave = new FadeTransition(APPEAR, copy);
+        leave.setToValue(0);
+        leave.setInterpolator(Interpolator.EASE_IN);
+        leave.setOnFinished(event -> overlay.getChildren().remove(copy));
+        leave.play();
     }
 
     /** Fades a node in from nothing, such as a heading that has just appeared. */
