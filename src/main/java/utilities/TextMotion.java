@@ -22,7 +22,7 @@ import javafx.scene.control.ButtonBase;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
-import javafx.scene.layout.StackPane;
+import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.Paint;
 import javafx.scene.shape.Rectangle;
@@ -46,7 +46,7 @@ public final class TextMotion
     private static final double DRIFT_PER_FONT_SIZE = 0.24;
     private static final double SLIDE_PER_FONT_SIZE = 1.5;
 
-    private final StackPane root;
+    private final Pane root;
     private final Group overlay = new Group();
     private final Map<Text, Change> changes = new IdentityHashMap<>();
     private final Map<Node, FadeTransition> appearances = new IdentityHashMap<>();
@@ -61,7 +61,8 @@ public final class TextMotion
         Motion(double driftX, double driftY, Duration duration, Node clipArea) { this(driftX, driftY, duration, clipArea, false); }
     }
 
-    public TextMotion(StackPane root)
+    /** @param root The window's root, which holds the moving text above everything else */
+    public TextMotion(Pane root)
     {
         this.root = root;
         overlay.setManaged(false);

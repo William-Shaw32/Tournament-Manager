@@ -9,6 +9,10 @@ import java.util.Map;
 import data_classes.Game;
 import data_classes.Player;
 import data_classes.Schedule;
+import javafx.animation.Interpolator;
+import javafx.animation.KeyFrame;
+import javafx.animation.KeyValue;
+import javafx.animation.Timeline;
 import javafx.fxml.FXML;
 import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
@@ -16,6 +20,7 @@ import javafx.geometry.Point2D;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.Background;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.BackgroundFill;
 import javafx.scene.layout.CornerRadii;
 import javafx.scene.layout.Pane;
@@ -26,8 +31,10 @@ import javafx.scene.shape.HLineTo;
 import javafx.scene.shape.MoveTo;
 import javafx.scene.shape.Path;
 import javafx.scene.shape.VLineTo;
+import javafx.util.Duration;
 import utilities.DynamicColouringUtilities;
 import utilities.MainControllerUtilities;
+import utilities.TextMotion;
 
 /**
  * This class displays the existing playoff games in a separate read-only window
@@ -40,15 +47,26 @@ public class BracketController
     private static final double MIN_CARD_WIDTH = 148;
     private static final double MIN_CARD_HEIGHT = 38;
     private static final double MIN_MATCH_GAP = 6;
+    /** A new shape fades the old bracket out completely before the new one fades in. */
+    private static final Duration FADE_OUT = Duration.millis(200);
+    private static final Duration FADE_IN = Duration.millis(300);
     private static final Background PLACEHOLDER_BACKGROUND = new Background(
         new BackgroundFill(Color.web("#243847"), new CornerRadii(4), Insets.EMPTY));
 
+    @FXML private BorderPane bracketRoot;
     @FXML private ScrollPane bracketScrollPane;
     @FXML private Pane bracketPane;
     @FXML private VBox bracketHeader;
     @FXML private Label bracketStatusLabel;
 
     private BracketGames games;
+    private TextMotion textMotion;
+    private BracketAdvance advance;
+    /** The shape last shown, and the fade between shapes while it plays. */
+    private String shownShape;
+    private Timeline reshape;
+    private boolean fadingOut;
+    private Schedule pending;
     private int numPlayers;
 
     private record BracketGames(List<Schedule.Round> rounds, Game championship, Game thirdPlace)
@@ -97,7 +115,14 @@ public class BracketController
     private void initialize()
     {
         bracketHeader.getChildren().addFirst(MainControllerUtilities.createViewerHeading("Playoffs"));
-        bracketScrollPane.viewportBoundsProperty().addListener((obs, oldBounds, newBounds) -> drawBracket());
+        textMotion = new TextMotion(bracketRoot);
+        advance = new BracketAdvance(bracketPane, label -> label.getBackground() == PLACEHOLDER_BACKGROUND, PLACEHOLDER_BACKGROUND);
+        bracketScrollPane.viewportBoundsProperty().addListener((obs, oldBounds, newBounds) -> {
+            // Resizing moves every card, so any slot still loading simply shows its player.
+            if(oldBounds == null || oldBounds.getWidth() != newBounds.getWidth() || oldBounds.getHeight() != newBounds.getHeight())
+                advance.finish();
+            drawBracket();
+        });
     }
 
     /**
@@ -106,6 +131,67 @@ public class BracketController
      */
     public void refreshBracket(Schedule schedule)
     {
+        String shape = shapeOf(schedule);
+        boolean reshaped = shownShape != null && !shape.equals(shownShape);
+        shownShape = shape;
+        if(reshape != null)
+        {
+            // Mid fade, the newest schedule is the one shown once the old bracket has gone.
+            pending = schedule;
+            if(!fadingOut) show(schedule);
+            return;
+        }
+        if(reshaped && bracketPane.getScene() != null && bracketPane.getScene().getWindow() != null
+            && bracketPane.getScene().getWindow().isShowing())
+        {
+            fadeOutThenIn(schedule);
+            return;
+        }
+        show(schedule);
+    }
+
+    /**
+     * The bracket's shape: how many advance, the rounds and their games, and whether there is a
+     * third place game. Results filling in do not change it.
+     */
+    private static String shapeOf(Schedule schedule)
+    {
+        StringBuilder shape = new StringBuilder().append(schedule.getPlayoffPlayerCount());
+        for(Schedule.Round round : schedule.getPlayoffRounds()) shape.append(':').append(round.getGames().size());
+        return shape.append(schedule.getThirdPlaceGame() == null ? "" : ":bronze").toString();
+    }
+
+    /**
+     * Fades the whole bracket out, redraws it in its new shape, then fades it back in. A bracket that
+     * has gone entirely just fades out, leaving its status message to fade in.
+     */
+    private void fadeOutThenIn(Schedule schedule)
+    {
+        pending = schedule;
+        fadingOut = true;
+        reshape = new Timeline(new KeyFrame(FADE_OUT,
+            new KeyValue(bracketPane.opacityProperty(), 0, Interpolator.EASE_IN),
+            new KeyValue(bracketStatusLabel.opacityProperty(), 0, Interpolator.EASE_IN)));
+        reshape.setOnFinished(event -> {
+            fadingOut = false;
+            show(pending);
+            reshape = new Timeline(new KeyFrame(FADE_IN,
+                new KeyValue(bracketPane.opacityProperty(), 1, Interpolator.EASE_OUT),
+                new KeyValue(bracketStatusLabel.opacityProperty(), 1, Interpolator.EASE_OUT)));
+            reshape.setOnFinished(done -> {
+                reshape = null;
+                pending = null;
+            });
+            reshape.play();
+        });
+        reshape.play();
+    }
+
+    /** Draws the bracket for this schedule straight away. */
+    private void show(Schedule schedule)
+    {
+        // A change of shape fades the whole bracket rather than loading single slots.
+        if(reshape != null) advance.finish();
         games = new BracketGames(schedule);
         numPlayers = schedule.getPlayoffPlayerCount();
         if(numPlayers == 0)
@@ -117,9 +203,36 @@ public class BracketController
             Player champion = games.championship().getWinner();
             bracketStatusLabel.setText(champion == null ? "" : "Champion: " + champion.getName());
         }
+        boolean appearing = !bracketStatusLabel.isVisible() && !bracketStatusLabel.getText().isEmpty();
         bracketStatusLabel.setVisible(!bracketStatusLabel.getText().isEmpty());
         bracketStatusLabel.setManaged(bracketStatusLabel.isVisible());
+        // The champion line fades in when the final ends. A change of shape already fades it with the bracket.
+        if(appearing && reshape == null && bracketStatusLabel.getScene() != null)
+            textMotion.fadeIn(bracketStatusLabel);
         drawBracket();
+    }
+
+    /** Whether players are still loading into their slots, which the round animation waits for. */
+    public boolean isAdvancing()
+    {
+        return advance.isPlaying();
+    }
+
+    /** The colour of the player shown in a slot. */
+    private static Color colourInSlot(Label label)
+    {
+        if(!(label.getParent() instanceof VBox card) || !(card.getUserData() instanceof Game game)) return null;
+        Game.Slot slot = card.getChildren().indexOf(label) == 0 ? game.getSlotA() : game.getSlotB();
+        return slot.getPlayer() == null ? null : slot.getPlayer().getColour();
+    }
+
+    /**
+     * Crossfades a renamed player's name in the bracket, the same way the schedule does.
+     * Call it once the bracket has been refreshed with the new name.
+     */
+    public void renamed(String before, String after)
+    {
+        textMotion.fadeText(bracketPane, before, after);
     }
 
     /**
@@ -133,12 +246,16 @@ public class BracketController
         {
             bracketPane.setMinSize(0, 0);
             bracketPane.setPrefSize(0, 0);
+            advance.finish();
+            advance.forget();
             return;
         }
         Bounds viewport = bracketScrollPane.getViewportBounds();
         if(viewport.getWidth() <= 0 || viewport.getHeight() <= 0)
             return;
         drawDiagram(bracketPane, games, viewport.getWidth(), viewport.getHeight(), null);
+        // Every redraw reads the live games, so whichever one shows a player who has just advanced loads them in.
+        advance.redrawn(BracketController::colourInSlot, reshape == null);
     }
 
     private static void drawDiagram(Pane bracketPane, BracketGames games, double viewportWidth,

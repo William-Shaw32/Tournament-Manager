@@ -169,6 +169,12 @@ public class AddPlayerUiTest
     private static void finishCeremony(Stage owner, String rootId)
     {
         Stage intro = showingIntro(owner, rootId);
+        // A bracket-only start shows its seeds first, so the ceremony can arrive a moment later.
+        for(int step = 0; step < 60 && intro == null; step++)
+        {
+            letAnimationRun(0.05);
+            intro = openIntro(owner, rootId);
+        }
         assertNotNull(intro);
         // Settle the ceremony immediately in tests of the tournament actions that follow it.
         Parent ceremony = intro.getScene().getRoot();
@@ -201,6 +207,12 @@ public class AddPlayerUiTest
     private static Stage skipPlayoffIntro(Stage owner, MainController controller)
     {
         Stage intro = showingIntro(owner, "playoffIntro");
+        // An open bracket loads its players first, so the round animation can arrive a moment later.
+        for(int step = 0; step < 40 && intro == null; step++)
+        {
+            letAnimationRun(0.05);
+            intro = openIntro(owner, "playoffIntro");
+        }
         assertNotNull(intro);
         assertEquals(Modality.WINDOW_MODAL, intro.getModality());
         assertTrue(button(controller, "endGameButton").isDisabled());
@@ -2093,10 +2105,14 @@ public class AddPlayerUiTest
                 answerNextDialog(ButtonBar.ButtonData.NO); // Keep Stats.
                 button(controller, "startEndTournamentButton").fire();
                 assertTrue(((Schedule)field(controller, "schedule")).isEmpty());
+                // Setup returns to the defaults for this roster, not the last tournament's choices.
+                assertEquals(Integer.valueOf(roster.size() - 1), spinner(controller, "gamesEachSpinner").getValue());
+                assertEquals(Integer.valueOf(0), spinner(controller, "playersAdvancingSpinner").getValue());
                 assertTrue(log.getItems().isEmpty());
                 assertTrue(button(controller, "viewGameHistoryButton").isDisabled());
                 for(Player player : roster) assertEquals(kept.get(player), player.statistics());
 
+                spinner(controller, "gamesEachSpinner").getValueFactory().setValue(2);
                 button(controller, "generateScheduleButton").fire();
                 assertEquals(4, log.getItems().size());
                 startTournament(stage, controller);
@@ -2373,10 +2389,16 @@ public class AddPlayerUiTest
                 Schedule schedule = field(controller, "schedule");
                 Game first = schedule.getGame(0);
                 Stage ceremony = showingIntro(stage, "openingIntro");
+                for(int step = 0; step < 60 && ceremony == null; step++)
+                {
+                    letAnimationRun(0.05);
+                    ceremony = openIntro(stage, "openingIntro");
+                }
                 assertNotNull(ceremony);
                 assertEquals(Modality.WINDOW_MODAL, ceremony.getModality());
                 assertNull(showingIntro(stage, "playoffIntro"));
-                assertFalse(schedule.playoffsStarted());
+                // The seeds are locked in and shown everywhere before the ceremony introduces the first game.
+                assertTrue(schedule.playoffsStarted());
                 assertTrue(button(controller, "endGameButton").isDisabled());
                 assertTrue(spinner(controller, "player1Spinner").isDisabled());
                 assertTrue(spinner(controller, "player2Spinner").isDisabled());
@@ -2434,6 +2456,183 @@ public class AddPlayerUiTest
                 for(int i = 1; i < table.getItems().size(); i++)
                     assertTrue("Standings are sorted immediately after addition",
                         table.getItems().get(i - 1).compareTo(table.getItems().get(i)) <= 0);
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test public void renamedPlayerCrossfadesInTheOpenBracket() throws Exception
+    {
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                for(int i = 0; i < 4; i++) button(controller, "addPlayerButton").fire();
+                spinner(controller, "gamesEachSpinner").getValueFactory().setValue(0);
+                spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(4);
+                button(controller, "generateScheduleButton").fire();
+                answerNextDialog(ButtonBar.ButtonData.NO); // Preserve seed order.
+                startTournament(stage, controller);
+                skipAndContinuePlayoffIntro(stage, controller);
+                button(controller, "viewBracketButton").fire();
+                letAnimationRun(1.5);
+                Stage bracket = field(controller, "bracketStage");
+                assertTrue(bracket.isShowing());
+
+                TableView<Player> table = field(controller, "playersTableView");
+                Player renamed = table.getItems().getFirst();
+                String before = renamed.getName();
+                assertTrue("The player is named in the bracket", bracket.getScene().getRoot().lookupAll(".bracket-player")
+                    .stream().anyMatch(node -> node instanceof Label label && before.equals(label.getText())));
+                var nameColumn = (javafx.scene.control.TableColumn<Player, String>)table.getColumns().getFirst();
+                var position = new javafx.scene.control.TablePosition<>(table, table.getItems().indexOf(renamed), nameColumn);
+                var commit = new javafx.scene.control.TableColumn.CellEditEvent<>(table, position,
+                    javafx.scene.control.TableColumn.editCommitEvent(), "Nova");
+                try
+                {
+                    var handler = MainController.class.getDeclaredMethod("onNameEditCommit", javafx.scene.control.TableColumn.CellEditEvent.class);
+                    handler.setAccessible(true);
+                    handler.invoke(controller, commit);
+                }
+                catch(ReflectiveOperationException exception) { throw new AssertionError(exception); }
+
+                letAnimationRun(0.05);
+                Object bracketMotion = field(field(controller, "bracketController"), "textMotion");
+                java.util.Map<?, ?> changes = field(bracketMotion, "changes");
+                assertFalse("The bracket crossfades the new name", changes.isEmpty());
+                assertTrue(bracket.getScene().getRoot().lookupAll(".bracket-player")
+                    .stream().anyMatch(node -> node instanceof Label label && "Nova".equals(label.getText())));
+                letAnimationRun(0.5);
+                assertTrue("The crossfade finishes", changes.isEmpty());
+
+                // When the final has a winner, the champion line fades in rather than popping up.
+                Schedule schedule = field(controller, "schedule");
+                for(Schedule.Round round : schedule.getPlayoffRounds())
+                    for(Game game : round.getGames()) if(!game.getPlayed()) game.finish(11, 5);
+                invoke(controller, "refreshBracketView");
+                Label status = field(field(controller, "bracketController"), "bracketStatusLabel");
+                assertTrue(status.getText().startsWith("Champion: "));
+                letAnimationRun(0.08);
+                assertTrue("The champion line fades in", status.getOpacity() > 0.01 && status.getOpacity() < 0.99);
+                letAnimationRun(0.4);
+                assertEquals(1, status.getOpacity(), 0.01);
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    @Test public void bracketFadesOutAndBackInWhenItsShapeChanges() throws Exception
+    {
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                for(int i = 0; i < 4; i++) button(controller, "addPlayerButton").fire();
+                spinner(controller, "gamesEachSpinner").getValueFactory().setValue(2);
+                spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(4);
+                button(controller, "generateScheduleButton").fire();
+                letAnimationRun(1);
+                button(controller, "viewBracketButton").fire();
+                letAnimationRun(1.5);
+                Object bracket = field(controller, "bracketController");
+                javafx.scene.layout.Pane diagram = field(bracket, "bracketPane");
+                assertFalse(diagram.getChildren().isEmpty());
+                assertEquals(1, diagram.getOpacity(), 0.01);
+                int cards = (int)diagram.getChildren().stream().filter(node -> node.getStyleClass().contains("bracket-match")).count();
+
+                // Two advancing instead of four: the old bracket fades out completely before the new one appears.
+                spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(2);
+                button(controller, "generateScheduleButton").fire();
+                letAnimationRun(0.1);
+                assertTrue("The old bracket fades out first", diagram.getOpacity() < 0.99);
+                assertEquals("The old shape stays until it has faded", cards,
+                    diagram.getChildren().stream().filter(node -> node.getStyleClass().contains("bracket-match")).count());
+                letAnimationRun(0.2);
+                long newCards = diagram.getChildren().stream().filter(node -> node.getStyleClass().contains("bracket-match")).count();
+                assertTrue("The new shape is drawn while hidden", newCards < cards);
+                assertTrue("Then it fades back in", diagram.getOpacity() < 0.99);
+                letAnimationRun(0.4);
+                assertEquals(1, diagram.getOpacity(), 0.01);
+
+                // Nobody advancing: the bracket simply fades away and the message appears.
+                spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(0);
+                letAnimationRun(0.1);
+                assertTrue(diagram.getOpacity() < 0.99);
+                letAnimationRun(0.6);
+                assertTrue("The bracket is gone", diagram.getChildren().isEmpty());
+                Label status = field(bracket, "bracketStatusLabel");
+                assertEquals("No playoff bracket", status.getText());
+                assertEquals(1, status.getOpacity(), 0.01);
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    @Test public void advancingPlayersLoadIntoTheOpenBracketBeforeTheRoundAnimation() throws Exception
+    {
+        onFxThread(40, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                for(int i = 0; i < 4; i++) button(controller, "addPlayerButton").fire();
+                spinner(controller, "gamesEachSpinner").getValueFactory().setValue(0);
+                spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(4);
+                button(controller, "generateScheduleButton").fire();
+                letAnimationRun(1);
+                button(controller, "viewBracketButton").fire();
+                letAnimationRun(1.5);
+                Object bracket = field(controller, "bracketController");
+                javafx.scene.layout.Pane diagram = field(bracket, "bracketPane");
+
+                // Note whether players loaded into the bracket, and whether that had finished when the round animation opened.
+                boolean[] loaded = {false};
+                Boolean[] stillLoadingAtIntro = {null};
+                Boolean[] loadedBeforeCeremony = {null};
+                ListChangeListener<Node> watchLoads = change -> {
+                    while(change.next())
+                        for(Node added : change.getAddedSubList())
+                            if(added instanceof javafx.scene.Group) loaded[0] = true;
+                };
+                diagram.getChildren().addListener(watchLoads);
+                ListChangeListener<Window> watchIntro = change -> {
+                    while(change.next())
+                        for(Window window : change.getAddedSubList())
+                            if(window instanceof Stage opened && opened.getScene() != null)
+                            {
+                                String id = opened.getScene().getRoot().getId();
+                                if("playoffIntro".equals(id) && stillLoadingAtIntro[0] == null)
+                                    stillLoadingAtIntro[0] = (boolean)invoke(bracket, "isAdvancing");
+                                if("openingIntro".equals(id) && loadedBeforeCeremony[0] == null)
+                                    loadedBeforeCeremony[0] = loaded[0] && !(boolean)invoke(bracket, "isAdvancing");
+                            }
+                };
+                Window.getWindows().addListener(watchIntro);
+                answerNextDialog(ButtonBar.ButtonData.NO); // Preserve seed order.
+                startTournament(stage, controller);
+                skipAndContinuePlayoffIntro(stage, controller);
+                Window.getWindows().removeListener(watchIntro);
+                assertTrue("The seeds load into the open bracket", loaded[0]);
+                assertEquals("They finish before the round animation opens", Boolean.FALSE, stillLoadingAtIntro[0]);
+                assertEquals("The bracket fills before the opening ceremony", Boolean.TRUE, loadedBeforeCeremony[0]);
+
+                // A game mid-round loads its winner into the next slot, with no round animation.
+                loaded[0] = false;
+                spinner(controller, "player1Spinner").getValueFactory().setValue(11);
+                button(controller, "endGameButton").fire();
+                letAnimationRun(0.05);
+                assertTrue("The winner loads into the final", loaded[0]);
+                letAnimationRun(0.6);
+                assertFalse((boolean)invoke(bracket, "isAdvancing"));
+                assertTrue("Nothing is left over the cards", diagram.getChildren().stream().noneMatch(javafx.scene.Group.class::isInstance));
+                assertNull("No round animation mid-round", openIntro(stage, "playoffIntro"));
+                diagram.getChildren().removeListener(watchLoads);
             }
             finally { stage.close(); }
         });

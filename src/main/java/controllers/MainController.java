@@ -27,6 +27,7 @@ import data_classes.ScheduleFeasibility;
 import data_classes.ScheduleRebuilder;
 import data_classes.TournamentStandings;
 import javafx.application.Platform;
+import javafx.animation.AnimationTimer;
 import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
@@ -188,6 +189,8 @@ public class MainController
     private boolean endGameNeedsScore;
     /** Whether Generate gave up focus while it was disabled for the reveal, to take it back afterwards. */
     private boolean generateFocusResting;
+    /** Whether the opening ceremony of a bracket-only tournament hands straight over to the playoff animation. */
+    private boolean openingLeadsToPlayoffIntro;
 
     /**
      * This is the initialize functiton for the main controller
@@ -834,6 +837,8 @@ public class MainController
         player.setName(e.getNewValue());
         playersTableView.refresh();
         refreshBracketView();
+        // An open bracket crossfades the name just like the schedule.
+        if(bracketController != null) bracketController.renamed(oldName, player.getName());
         if(schedule == null || schedule.isEmpty())
             return;
         displayRound();
@@ -932,7 +937,7 @@ public class MainController
             double cutsceneAt = playAwardsBeforeCutscene(ScoreboardTransition.FLARE_MILLIS);
             scoreboardTransition.play(finishedGame, null, null, () -> {
                 standingAward.finish();
-                showPlayoffIntro(completedRound);
+                showPlayoffIntroAfterBracket(completedRound);
             }, cutsceneAt);
             return;
         }
@@ -1090,6 +1095,15 @@ public class MainController
         // Resolve just this matchup for the ceremony. Assign the bracket when the ceremony ends.
         Player firstPlayer = bracketOnly ? seedOrder.get(currentGame.getSlotA().getSeed() - 1) : currentGame.getPlayerA();
         Player secondPlayer = bracketOnly ? seedOrder.get(currentGame.getSlotB().getSeed() - 1) : currentGame.getPlayerB();
+        if(bracketOnly)
+        {
+            // The schedule, game log, and bracket show the seeded players first. The ceremony then
+            // introduces the first game, and the playoff animation follows it.
+            mainHBox.setDisable(true);
+            openingLeadsToPlayoffIntro = true;
+            lockPlayoffSeeds(() -> afterBracketAdvances(() -> playOpeningIntro(firstPlayer, secondPlayer)));
+            return;
+        }
         playOpeningIntro(firstPlayer, secondPlayer);
     }
 
@@ -1141,9 +1155,18 @@ public class MainController
         editingBracket = false;
         clearScoreboard();
         startEndTournamentButton.setText("Start Tournament");
+        // Setup starts over from the defaults for this roster, whatever the last tournament used.
         updatingPlayers = true;
-        playersAdvancingSpinner.getValueFactory().setValue(0);
-        updatingPlayers = false;
+        try
+        {
+            playersAdvancingSpinner.getValueFactory().setValue(0);
+            if(players.size() >= 2)
+            {
+                gamesEachSpinner.getValueFactory().setValue(players.size() - 1);
+                gamesEachSpinner.getEditor().setText(String.valueOf(players.size() - 1));
+            }
+        }
+        finally { updatingPlayers = false; }
         clearSchedule();
     }
 
@@ -1204,6 +1227,13 @@ public class MainController
         OpeningIntro intro = new OpeningIntro(firstPlayer.getName(), secondPlayer.getName(), () -> {
             openingIntro = null;
             popup.hide();
+            if(openingLeadsToPlayoffIntro)
+            {
+                openingLeadsToPlayoffIntro = false;
+                if(owner.isShowing()) showPlayoffIntro(-1);
+                else mainHBox.setDisable(false);
+                return;
+            }
             mainHBox.setDisable(false);
             if(owner.isShowing())
             {
@@ -1376,6 +1406,15 @@ public class MainController
 
     private void beginPlayoffs()
     {
+        lockPlayoffSeeds(() -> afterBracketAdvances(() -> showPlayoffIntro(-1)));
+    }
+
+    /**
+     * Seeds the playoffs and shows them everywhere at once: the schedule, the game log, and an open
+     * bracket. Anyone who did not qualify drains from the table, and then the next step runs.
+     */
+    private void lockPlayoffSeeds(Runnable then)
+    {
         standingAward.finish();
         ArrayList<Player> qualifiers = new ArrayList<>(gamesEachSpinner.getValue() == 0 ? seedOrder : players);
         Map<Player, Integer> earlierPlacements = new IdentityHashMap<>();
@@ -1393,10 +1432,12 @@ public class MainController
         playersTableView.getItems().setAll(players);
         playersTableView.refresh();
         playersAdvancingSpinner.setDisable(true);
+        displayRound();
+        refreshBracketView();
         Map<Player, Double> eliminated = standingChanges(earlierPlacements, earlierEliminated, true);
         if(eliminated.isEmpty())
         {
-            showPlayoffIntro(-1);
+            then.run();
             return;
         }
         // Non-qualifiers drain from the bottom of the table before the playoffs open.
@@ -1405,8 +1446,38 @@ public class MainController
         standingAward.reveal(0);
         scoreboardTransition.waitThen(cutsceneAt, () -> {
             standingAward.finish();
-            showPlayoffIntro(-1);
+            then.run();
         });
+    }
+
+    /**
+     * Lets an open bracket finish loading the players who have just advanced, then opens the round
+     * animation. With the bracket closed, the round animation opens straight away.
+     */
+    private void showPlayoffIntroAfterBracket(int completedRound)
+    {
+        afterBracketAdvances(() -> showPlayoffIntro(completedRound));
+    }
+
+    /** Runs the next step once an open bracket has finished loading the players who have just advanced. */
+    private void afterBracketAdvances(Runnable next)
+    {
+        refreshBracketView();
+        if(bracketController == null || bracketStage == null || !bracketStage.isShowing() || !bracketController.isAdvancing())
+        {
+            next.run();
+            return;
+        }
+        long giveUpAt = System.nanoTime() + 2_000_000_000L;
+        new AnimationTimer()
+        {
+            @Override public void handle(long now)
+            {
+                if(bracketController.isAdvancing() && now < giveUpAt) return;
+                stop();
+                next.run();
+            }
+        }.start();
     }
 
     /** Shows the completed round, or the opening seeds when no round has been played. */
