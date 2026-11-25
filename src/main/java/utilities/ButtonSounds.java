@@ -24,6 +24,7 @@ import javafx.scene.Scene;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.Pagination;
 import javafx.scene.control.Spinner;
+import javafx.scene.input.InputEvent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
@@ -107,6 +108,7 @@ public final class ButtonSounds
     private final AtomicBoolean pressPending = new AtomicBoolean();
     private final EnumMap<Sound, List<Clip>> clips = new EnumMap<>(Sound.class);
     private final TransitionAudio transitionAudio = new TransitionAudio();
+    private final AudioWake wake = new AudioWake();
     private Cue scheduleCue;
 
     private final EventHandler<ActionEvent> buttonAction = event -> {
@@ -116,6 +118,8 @@ public final class ButtonSounds
             if(sound != null) play(sound);
         }
     };
+    /** Any movement or key wakes the audio output, so the sound for the coming click is heard. */
+    private final EventHandler<InputEvent> activity = event -> wake.activity();
     private final EventHandler<MouseEvent> spinnerPress = this::playSpinnerPress;
     private final EventHandler<KeyEvent> navigationKey = this::playNavigationKey;
     private final EventHandler<SoundRequest> soundRequested = event -> playRequestedSound(event.sound);
@@ -214,6 +218,7 @@ public final class ButtonSounds
         Window.getWindows().removeListener(windowsChanged);
         for(Window window : Window.getWindows()) detach(window.getScene());
         transitionAudio.close();
+        wake.close();
         playback.execute(() -> {
             clips.values().forEach(voices -> voices.forEach(Clip::close));
             playback.shutdown();
@@ -224,6 +229,7 @@ public final class ButtonSounds
     {
         if(scene == null) return;
         scene.getProperties().put(ButtonSounds.class, this);
+        scene.addEventFilter(InputEvent.ANY, activity);
         scene.addEventFilter(ActionEvent.ACTION, buttonAction);
         scene.addEventFilter(MouseEvent.MOUSE_PRESSED, spinnerPress);
         scene.addEventFilter(KeyEvent.KEY_PRESSED, navigationKey);
@@ -234,6 +240,7 @@ public final class ButtonSounds
     {
         if(scene == null) return;
         scene.getProperties().remove(ButtonSounds.class);
+        scene.removeEventFilter(InputEvent.ANY, activity);
         scene.removeEventFilter(ActionEvent.ACTION, buttonAction);
         scene.removeEventFilter(MouseEvent.MOUSE_PRESSED, spinnerPress);
         scene.removeEventFilter(KeyEvent.KEY_PRESSED, navigationKey);
