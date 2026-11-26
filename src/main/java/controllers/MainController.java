@@ -626,6 +626,7 @@ public class MainController
 
         // Build first: cancellation or a construction failure cannot partially change the roster.
         Schedule rebuilt = ScheduleRebuilder.rebuild(expanded, schedule, selected.get());
+        ChangeStart start = beginChange();
         if(cachedColours.isEmpty()) numColoursGenerated++;
         else cachedColours.poll();
         players.add(newcomer);
@@ -656,6 +657,7 @@ public class MainController
         playersTableView.getSelectionModel().select(newcomer);
         playerRowAnimation.added(newcomer);
         ButtonSounds.playPlayerAdded(addPlayerButton);
+        finishChange(start, 0);
         revealRebuiltSchedule();
     }
 
@@ -773,6 +775,7 @@ public class MainController
         Schedule rebuilt = ScheduleRebuilder.rebuild(remaining, preview, selected.get());
         Map<Player, Player.Statistics> standings = TournamentStandings.calculate(remaining, rebuilt, standingsBaseline);
         // Commit only after the schedule and standings have both been calculated successfully.
+        ChangeStart start = beginChange();
         playerRowAnimation.removing(departing);
         players.remove(departing);
         seedOrder.remove(departing);
@@ -807,6 +810,8 @@ public class MainController
         refreshSchedule();
         if(currentGame != null) loadCurrentGame();
         ButtonSounds.playPlayerRemoved(removePlayerButton);
+        // The rest of the table waits for the departing row to go out before closing ranks.
+        finishChange(start, PlayerRowAnimation.DEPARTURE_MILLIS);
         discountSweep.play(discountedInCurrentRound(departing));
         revealRebuiltSchedule();
     }
@@ -1063,11 +1068,14 @@ public class MainController
             if(result.get().getButtonData() == ButtonBar.ButtonData.YES)
             {
                 // Shuffles seed assignments without changing the announced game order or bracket connections
+                List<Player> shownOrder = new ArrayList<>(playersTableView.getItems());
                 Collections.shuffle(seedOrder);
                 players.clear();
                 players.addAll(seedOrder);
                 playersTableView.getItems().setAll(players);
                 playersTableView.refresh();
+                // Every row slides to its new seed at once, like a shuffled deck.
+                standingsReorder.playTogether(shownOrder, players, 0);
             }
         }
         startedPlacementGames.clear();
@@ -1142,7 +1150,6 @@ public class MainController
         standingAward.finish();
         ScoreboardTransition.FinishedGame leavingGame = scoreboardHasGame()
             ? scoreboardTransition.capture(playerA.getColour(), playerB.getColour()) : null;
-        textMotion.fadeOut(scoreboardRoundBanner);
         List<Player> restored = new ArrayList<>();
         for(Player player : players) if(player.isEliminated() || player.getPlacement() > 0) restored.add(player);
         standingAward.prepareRestore(restored);
@@ -1316,12 +1323,116 @@ public class MainController
         for(int i = players.size() - 1; i >= 0; i--)
         {
             Player player = players.get(i);
-            boolean awarded = player.getPlacement() > 0 && player.getPlacement() != earlierPlacements.get(player);
-            boolean eliminated = player.getPlacement() == 0 && player.isEliminated() && !earlierEliminated.get(player);
+            boolean awarded = player.getPlacement() > 0 && player.getPlacement() != earlierPlacements.getOrDefault(player, 0);
+            boolean eliminated = player.getPlacement() == 0 && player.isEliminated() && !earlierEliminated.getOrDefault(player, false);
             if(awarded || eliminated)
                 changes.put(player, inSequence ? step++ * StandingAward.SEQUENCE_STEP_MILLIS : 0.0);
         }
         return changes;
+    }
+
+    /** What the screen showed just before a change made in the middle of a tournament. */
+    private record ChangeStart(ScoreboardTransition.FinishedGame game, Player first, Player second, List<Player> order,
+        Map<Player, Integer> placements, Map<Player, Boolean> eliminated) {}
+
+    /**
+     * Notes how the scoreboard and standings look just before a player is added or removed mid-tournament,
+     * or an edit is confirmed, so the change can animate the same way the end of a game does
+     */
+    private ChangeStart beginChange()
+    {
+        scoreboardTransition.finish();
+        standingsReorder.finish();
+        standingAward.finish();
+        boolean hasGame = scoreboardHasGame();
+        var game = hasGame ? scoreboardTransition.capture(playerA.getColour(), playerB.getColour()) : null;
+        Map<Player, Integer> placements = new IdentityHashMap<>();
+        Map<Player, Boolean> eliminated = new IdentityHashMap<>();
+        for(Player player : players)
+        {
+            placements.put(player, player.getPlacement());
+            eliminated.put(player, player.isEliminated());
+        }
+        return new ChangeStart(game, hasGame ? playerA : null, hasGame ? playerB : null,
+            new ArrayList<>(playersTableView.getItems()), placements, eliminated);
+    }
+
+    /**
+     * Plays everything the change altered: the standings glide to their new order, the scoreboard unloads
+     * the old game and loads the new one, and any medals or eliminations animate. When the change has
+     * finished the tournament, the podium follows, just as it does after the last game.
+     * @param standingsDelay How long the standings wait before moving, such as for a departing row
+     */
+    private void finishChange(ChangeStart start, double standingsDelay)
+    {
+        glideStandings(start.order(), standingsDelay);
+        standingAward.hold(standingChanges(start.placements(), start.eliminated(), true));
+        boolean hasGame = scoreboardHasGame();
+        boolean sameGame = hasGame && playerA == start.first() && playerB == start.second();
+        boolean finished = tournamentIsActive.get() && currentGame == null && !schedule.isEmpty()
+            && schedule.getNumGamesRemaining() == 0;
+        if(finished)
+        {
+            double cutsceneAt = playAwardsBeforeCutscene(0);
+            Runnable podium = () -> {
+                standingsReorder.finish();
+                standingAward.finish();
+                showPodiumIntro();
+            };
+            if(start.game() != null) scoreboardTransition.play(start.game(), null, null, podium, cutsceneAt);
+            else scoreboardTransition.waitThen(cutsceneAt, podium);
+            return;
+        }
+        standingAward.reveal(0);
+        if(sameGame) return;
+        if(start.game() != null)
+            scoreboardTransition.play(start.game(), hasGame ? playerA.getColour() : null,
+                hasGame ? playerB.getColour() : null, null);
+        else
+            revealLoadedGame();
+    }
+
+    /**
+     * Glides the standings from the order they were shown in to the order now on the table. A few rows
+     * lift out one at a time as they do after a game, while a larger re-sort slides every row together.
+     */
+    private void glideStandings(List<Player> before, double delayMillis)
+    {
+        List<Player> after = new ArrayList<>(playersTableView.getItems());
+        List<Player> from = new ArrayList<>(before);
+        from.retainAll(after);
+        List<Player> to = new ArrayList<>(after);
+        to.retainAll(from);
+        if(from.equals(to)) return;
+        List<Player> movers = moversBetween(from, to);
+        if(movers.size() <= 2) standingsReorder.play(from, to, movers, delayMillis);
+        else standingsReorder.playTogether(from, to, delayMillis);
+    }
+
+    /** The fewest rows that need to move to turn one order into the other, in the order they arrive. */
+    private static List<Player> moversBetween(List<Player> from, List<Player> to)
+    {
+        int count = from.size();
+        int[] length = new int[count];
+        int[] previous = new int[count];
+        int best = -1;
+        for(int i = 0; i < count; i++)
+        {
+            length[i] = 1;
+            previous[i] = -1;
+            for(int j = 0; j < i; j++)
+                if(to.indexOf(from.get(j)) < to.indexOf(from.get(i)) && length[j] + 1 > length[i])
+                {
+                    length[i] = length[j] + 1;
+                    previous[i] = j;
+                }
+            if(best < 0 || length[i] > length[best]) best = i;
+        }
+        Set<Player> staying = Collections.newSetFromMap(new IdentityHashMap<>());
+        for(int i = best; i >= 0; i = previous[i]) staying.add(from.get(i));
+        List<Player> movers = new ArrayList<>();
+        for(Player player : to) if(!staying.contains(player)) movers.add(player);
+        return movers;
     }
 
     /** Plays the load animation for a game that was placed on the scoreboard behind a cutscene. */
@@ -1442,7 +1553,8 @@ public class MainController
             qualifiers.get(i).setEliminated(i >= schedule.getPlayoffPlayerCount());
         players.clear();
         players.addAll(qualifiers);
-        playersTableView.getItems().setAll(players);
+        // Refilled only when the order differs, so a seed shuffle still settling is not cut short.
+        if(!playersTableView.getItems().equals(players)) playersTableView.getItems().setAll(players);
         playersTableView.refresh();
         playersAdvancingSpinner.setDisable(true);
         displayRound();
@@ -1476,7 +1588,10 @@ public class MainController
     private void afterBracketAdvances(Runnable next)
     {
         refreshBracketView();
-        if(bracketController == null || bracketStage == null || !bracketStage.isShowing() || !bracketController.isAdvancing())
+        // The standings settling into a new order, such as after a seed shuffle, also finish first.
+        BooleanSupplier moving = () -> standingsReorder.isPlaying() || (bracketController != null && bracketStage != null
+            && bracketStage.isShowing() && bracketController.isAdvancing());
+        if(!moving.getAsBoolean())
         {
             next.run();
             return;
@@ -1486,7 +1601,7 @@ public class MainController
         {
             @Override public void handle(long now)
             {
-                if(bracketController.isAdvancing() && now < giveUpAt) return;
+                if(moving.getAsBoolean() && now < giveUpAt) return;
                 stop();
                 next.run();
             }
@@ -1532,6 +1647,8 @@ public class MainController
      */
      private void clearScoreboard()
     {
+        // The playoff heading fades away rather than vanishing, however the scoreboard comes to be cleared.
+        if(!scoreboardRoundLabel.getText().isEmpty()) textMotion.fadeOut(scoreboardRoundBanner);
         playerA = null;
         playerB = null;
         scoreboardRoundLabel.setText("");
@@ -1618,6 +1735,7 @@ public class MainController
             || thirdPlace != (schedule.getThirdPlaceGame() != null);
         // A confirmed change is acknowledged with a soft pop before anything else moves.
         ButtonSounds.Cue confirmed = regenerated || bracketChanged ? ButtonSounds.playChangesApplied(root.getScene()) : null;
+        ChangeStart start = beginChange();
         Schedule edited = regenerated
             ? ScheduleRebuilder.rebuild(players, schedule, gamesEachSpinner.getValue()) : schedule;
         int nextGameIndex = regenerated ? edited.nextUnplayedIndex(0) : currentGameIndex.get();
@@ -1645,6 +1763,7 @@ public class MainController
                 clearScoreboard();
         }
         updateTournamentControls();
+        finishChange(start, 0);
         if(regenerated)
         {
             // The schedule sound queues behind the pop, and the new games stay hidden until it ends.

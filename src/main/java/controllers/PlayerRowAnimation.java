@@ -30,6 +30,8 @@ final class PlayerRowAnimation
     private static final double DURATION_NANOS = 185_000_000.0;
     private static final double RETREAT_NANOS = 150_000_000.0;
     private static final double COLLAPSE_NANOS = 90_000_000.0;
+    /** How long a removed player's row takes to go out, which the rows around it wait for. */
+    static final double DEPARTURE_MILLIS = (RETREAT_NANOS + COLLAPSE_NANOS) / 1_000_000;
     private static final Color VEIL = Color.web("#111a2b", 0.91);
     private static final Color TABLE_SURFACE = Color.web("#101a2d");
 

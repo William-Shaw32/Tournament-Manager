@@ -56,6 +56,8 @@ final class TableReorder<T>
         }
     };
     private List<T> finalOrder = List.of();
+    /** For rows that all move at once: the order they start from, or null when rows move one at a time. */
+    private List<T> startOrder;
     private Scene pulseScene;
     private long startedAt;
     private double delay;
@@ -135,11 +137,39 @@ final class TableReorder<T>
         return endsAt();
     }
 
+    /**
+     * Slides every row from its old place to its new one at the same time, for a re-sort where many rows
+     * move at once, such as a shuffle. Rows pass each other without lifting out.
+     * @param before The order before the change, of the rows still on the table
+     * @param after The order now on the table, of the same rows
+     * @param delayMillis How long to wait before the rows set off
+     * @return When the rows settle, measured from now, or 0 when nothing moves
+     */
+    double playTogether(List<T> before, List<T> after, double delayMillis)
+    {
+        finish();
+        Scene scene = root.getScene();
+        if(scene == null || scene.getWindow() == null || !scene.getWindow().isShowing() || before.equals(after)
+            || before.size() != after.size() || !before.containsAll(after)) return 0;
+        startOrder = new ArrayList<>(before);
+        finalOrder = new ArrayList<>(after);
+        delay = delayMillis;
+        captureAttempted.clear();
+        playing = true;
+        startedAt = System.nanoTime();
+        pulseScene = scene;
+        pulseScene.addPostLayoutPulseListener(layoutPass);
+        animation.start();
+        Platform.requestNextPulse();
+        return endsAt();
+    }
+
     /** Puts every row in its final place right away. */
     void finish()
     {
         if(!playing) return;
         playing = false;
+        startOrder = null;
         animation.stop();
         if(pulseScene != null) pulseScene.removePostLayoutPulseListener(layoutPass);
         pulseScene = null;
@@ -160,13 +190,19 @@ final class TableReorder<T>
 
     private double startOf(int move) { return delay + move * (MOVE_MILLIS + BETWEEN_MOVES_MILLIS); }
 
-    private double endsAt() { return startOf(moves.size() - 1) + MOVE_MILLIS; }
+    private double endsAt() { return startOrder != null ? delay + MOVE_MILLIS : startOf(moves.size() - 1) + MOVE_MILLIS; }
 
     private static double ease(double progress) { return progress * progress * (3 - 2 * progress); }
 
     /** Where a row is drawn, measured in rows from the top of the table. */
     private double place(T item, double time)
     {
+        if(startOrder != null)
+        {
+            double travel = ease(Math.clamp((time - delay) / MOVE_MILLIS, 0, 1));
+            double from = startOrder.indexOf(item);
+            return from + (finalOrder.indexOf(item) - from) * travel;
+        }
         for(int index = 0; index < moves.size(); index++)
         {
             Move<T> move = moves.get(index);
@@ -237,7 +273,7 @@ final class TableReorder<T>
         Node viewport = flow.lookup(".clipped-container");
         if(viewport == null) return;
         double scale = root.getScene().getWindow().getOutputScaleX();
-        if(!(flow.getVisibleCell(finalOrder.indexOf(move.item())) instanceof TableRow<?> row)
+        if(!(flow.getVisibleCell(table.getItems().indexOf(move.item())) instanceof TableRow<?> row)
             || row.getItem() != move.item()) return;
         SnapshotParameters parameters = new SnapshotParameters();
         parameters.setFill(Color.TRANSPARENT);
@@ -276,7 +312,9 @@ final class TableReorder<T>
             // Rise at the start of the trip and settle at the end.
             double lift = progress < 0.2 ? ease(progress / 0.2) : progress > 0.8 ? ease((1 - progress) / 0.2) : 1;
             floater.setLayoutX(visible.getMinX() + floaterOffsets.get(item));
-            floater.setLayoutY(visible.getMinY() + place(item, time) * rowHeight - scroll);
+            // A row added alongside the moving ones shifts where each place sits in the table.
+            double shift = table.getItems().indexOf(item) - finalOrder.indexOf(item);
+            floater.setLayoutY(visible.getMinY() + (place(item, time) + shift) * rowHeight - scroll);
             floater.setScaleX(1 + LIFT_SCALE * lift);
             floater.setScaleY(1 + LIFT_SCALE * lift);
             DropShadow shadow = (DropShadow)floater.getEffect();

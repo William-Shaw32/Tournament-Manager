@@ -2050,6 +2050,11 @@ public class AddPlayerUiTest
                         assertEquals(0, reduced.getNumGamesRemaining());
                         assertNull(field(controller, "currentGame"));
                         assertTrue(button(controller, "addPlayerButton").isDisabled());
+                        // Finishing by an edit plays the same ending as the last game: the game leaves the
+                        // scoreboard, the medals and eliminations animate, and then the podium opens.
+                        assertTrue("The game unloads", (boolean)invoke(field(controller, "scoreboardTransition"), "isPlaying"));
+                        assertTrue("The medals animate", (boolean)invoke(field(controller, "standingAward"), "isPlaying"));
+                        finishCeremony(stage, "podiumIntro");
                     }
                     else
                     {
@@ -2432,6 +2437,7 @@ public class AddPlayerUiTest
         });
     }
 
+    @SuppressWarnings("unchecked")
     @Test public void bracketOnlyShuffleShowsPlayoffIntroBeforeScoring() throws Exception
     {
         onFxThread(30, () ->
@@ -2457,7 +2463,10 @@ public class AddPlayerUiTest
                 spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(5);
                 button(controller, "generateScheduleButton").fire();
                 answerNextDialog(ButtonBar.ButtonData.YES); // Shuffle seed order.
+                List<Player> unshuffled = new ArrayList<>(((TableView<Player>)field(controller, "playersTableView")).getItems());
                 button(controller, "startEndTournamentButton").fire();
+                if(!unshuffled.equals(((TableView<Player>)field(controller, "playersTableView")).getItems()))
+                    assertTrue("The shuffled seeds slide into place", (boolean)invoke(field(controller, "standingsReorder"), "isPlaying"));
                 Schedule schedule = field(controller, "schedule");
                 Game first = schedule.getGame(0);
                 Stage ceremony = showingIntro(stage, "openingIntro");
@@ -2952,6 +2961,60 @@ public class AddPlayerUiTest
                 for(int wait = 0; wait < 60 && (boolean)invoke(reveal, "isPlaying"); wait++) letAnimationRun(0.05);
                 assertTrue(log.getItems().isEmpty());
                 assertEquals("No Schedule", ((Label)field(view, "roundTitle")).getText());
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    @Test public void removingAPlayerMidTournamentUnloadsTheScoreboardAndGlidesTheStandings() throws Exception
+    {
+        onFxThread(40, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                dragSchedule(controller, 6, 5);
+                startTournament(stage, controller);
+                settleScoreboard();
+                letAnimationRun(0.3);
+                for(int game = 0; game < 3; game++)
+                {
+                    spinner(controller, "player1Spinner").getValueFactory().setValue(11);
+                    button(controller, "endGameButton").fire();
+                    for(int wait = 0; wait < 80 && scoreboardPlaying(controller); wait++) letAnimationRun(0.05);
+                }
+                letAnimationRun(1);
+                TableView<Player> table = field(controller, "playersTableView");
+                Player leader = table.getItems().getFirst();
+                Label firstCard = field(controller, "player1ScoreLabel");
+                String shownBefore = firstCard.getText();
+                List<Player> orderBefore = new ArrayList<>(table.getItems());
+
+                // Removing the leader re-sorts the standings and changes the game on the scoreboard.
+                table.getSelectionModel().select(leader);
+                Platform.runLater(() ->
+                {
+                    DialogPane pane = activeDialog();
+                    ToggleButton choice = java.util.stream.Stream.of("same", "shorter", "longer")
+                        .map(option -> (ToggleButton)pane.lookup("#length-" + option))
+                        .filter(option -> option != null && !option.isDisabled()).findFirst().orElseThrow();
+                    choice.setSelected(true);
+                    ButtonType confirm = pane.getButtonTypes().stream().filter(b -> b != ButtonType.CANCEL).findFirst().orElseThrow();
+                    ((Button)pane.lookupButton(confirm)).fire();
+                });
+                button(controller, "removePlayerButton").fire();
+                if(!shownBefore.equals(firstCard.getText()))
+                    assertTrue("The scoreboard unloads and loads the new game",
+                        (boolean)invoke(field(controller, "scoreboardTransition"), "isPlaying"));
+                List<Player> remainingBefore = new ArrayList<>(orderBefore);
+                remainingBefore.remove(leader);
+                if(!remainingBefore.equals(table.getItems()))
+                    assertTrue("The standings glide to their new order", (boolean)invoke(field(controller, "standingsReorder"), "isPlaying"));
+                for(int wait = 0; wait < 80 && ((boolean)invoke(field(controller, "scoreboardTransition"), "isPlaying")
+                    || (boolean)invoke(field(controller, "standingsReorder"), "isPlaying")); wait++) letAnimationRun(0.05);
+                assertFalse((boolean)invoke(field(controller, "standingsReorder"), "isPlaying"));
+                for(Node row : table.lookupAll(".table-row-cell")) assertEquals(0, row.getTranslateY(), 0.01);
             }
             finally { stage.close(); }
         });
@@ -3519,6 +3582,8 @@ public class AddPlayerUiTest
                 button(controller, "generateScheduleButton").fire();
                 assertNull(field(controller, "currentGame"));
                 assertTrue(button(controller, "endGameButton").isDisabled());
+                // Without playoffs the finished round robin completes the tournament, so the podium follows.
+                finishCeremony(stage, "podiumIntro");
                 button(controller, "generateScheduleButton").fire();
                 spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(2);
                 button(controller, "generateScheduleButton").fire();
