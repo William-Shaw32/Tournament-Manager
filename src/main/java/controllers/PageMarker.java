@@ -25,6 +25,7 @@ import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.scene.text.Text;
 import javafx.util.Duration;
+import utilities.TextMotion;
 
 /**
  * Slides the bright marker on the round pages from the page that was shown to the new one. While it
@@ -56,6 +57,23 @@ final class PageMarker
         root.getChildren().add(overlay);
         pages.currentPageIndexProperty().addListener((property, before, after) ->
             moved(before.intValue(), after.intValue()));
+    }
+
+    /**
+     * Changes how many pages there are. When the row of page numbers is showing, the old numbers fade
+     * away as the new ones fade in, rather than popping in or out.
+     */
+    static void setPageCount(Pagination pages, int count, TextMotion motion)
+    {
+        if(pages.getPageCount() == count) return;
+        Node numbers = pages.lookup(".control-box");
+        boolean showing = numbers != null && pages.getScene() != null && pages.isVisible()
+            && pages.getParent() != null && pages.getParent().isVisible();
+        if(showing) motion.fadeOut(numbers);
+        pages.setPageCount(count);
+        // The pagination can build a fresh row of numbers for the new count, so the one there now fades in.
+        Node fresh = pages.lookup(".control-box");
+        if(showing && fresh != null) motion.fadeIn(fresh);
     }
 
     /** Whether the marker is still on its way to the new page. */

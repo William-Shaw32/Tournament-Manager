@@ -152,3 +152,9 @@
 {
     -fx-background-color: #c0e5ff;
 }
+
+/* The ceremony buttons ease their hover colour like the main screen */
+.playoff-intro-skip,
+.playoff-intro-continue {
+    transition: -fx-background-color 0.16s ease, -fx-border-color 0.16s ease;
+}

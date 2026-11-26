@@ -114,8 +114,13 @@
     -fx-effect: dropshadow(gaussian, #6ebde7, 4, 0.16, 0, 0);
 }
 
-/* Dims and brightens as it is disabled and enabled */
+/* Dims and brightens as it is disabled and enabled, and eases its hover colour like the main screen */
 .space-dialog .button-bar .button {
+    transition: -fx-opacity 0.22s ease, -fx-background-color 0.16s ease, -fx-border-color 0.16s ease;
+}
+
+/* Pressing answers at once, so a click never feels delayed */
+.space-dialog .button-bar .button:pressed {
     transition: -fx-opacity 0.22s ease;
 }
 

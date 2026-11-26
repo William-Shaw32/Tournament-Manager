@@ -17,7 +17,7 @@
 }
 
 .add-player-dialog .length-option {
-    -fx-background-color: linear-gradient(to bottom right, #202f4b, #10192e);
+    -fx-background-color: linear-gradient(to bottom right, #202f4b, #16223a 60%, #10192e);
     -fx-background-insets: 0;
     -fx-background-radius: 10px;
     -fx-border-color: -space-border;
@@ -29,7 +29,7 @@
 }
 
 .add-player-dialog .length-option:hover {
-    -fx-background-color: linear-gradient(to bottom right, #293d60, #19233b);
+    -fx-background-color: linear-gradient(to bottom right, #293d60, #1f2d4a 60%, #19233b);
     -fx-border-color: #6e8eaf;
 }
 
@@ -45,9 +45,10 @@
     -fx-effect: dropshadow(gaussian, rgba(114,177,255,0.40), 8, 0.18, 0, 0);
 }
 
-/* Dims and brightens as it is disabled and enabled */
+/* Dims and brightens as it is disabled and enabled. Hover and selection colours ease like the main screen;
+   every state uses three colour stops so they can blend into each other. */
 .add-player-dialog .length-option {
-    transition: -fx-opacity 0.22s ease;
+    transition: -fx-opacity 0.22s ease, -fx-background-color 0.16s ease, -fx-border-color 0.16s ease;
 }
 
 .add-player-dialog .length-option:disabled {

@@ -83,6 +83,7 @@ import utilities.MainControllerUtilities;
 import utilities.ScheduleDrag;
 import utilities.TextMotion;
 import utilities.VisibilityFade;
+import utilities.ScrollBarFade;
 import utilities.SpinnerMotion;
 
 /**
@@ -290,6 +291,8 @@ public class MainController
         () -> scheduleReveal.slideTo(MainControllerUtilities.getPreferredScheduleHeight(
             scheduleListView, rightVBox, rightTopVBox, roundsPagination, paginationVSpacer)));
         MainControllerUtilities.configurePlayersTable(playersTableView, removePlayerButton, player -> standingAward.isHeld(player));
+        ScrollBarFade.install(playersTableView);
+        ScrollBarFade.installStyled(scheduleListView);
         playerRowAnimation = new PlayerRowAnimation(root, playersTableView);
         // Newly discounted games are struck through only once the removal has fully played out.
         discountSweep = new DiscountSweep(scheduleListView,
@@ -584,8 +587,10 @@ public class MainController
         seedOrder.add(newPlayer);
         updatingPlayers = true;
         MainControllerUtilities.updatePlayersAdvancingSpinner(playersAdvancingSpinner, players.size());
-        playersTableView.getItems().add(newPlayer); 
-        MainControllerUtilities.resizePlayersTable(playersTableView, rightVBox, rightTopVBox); 
+        double tableHeight = playersTableView.getHeight();
+        playersTableView.getItems().add(newPlayer);
+        MainControllerUtilities.resizePlayersTable(playersTableView, rightVBox, rightTopVBox);
+        MainControllerUtilities.easeTableGrowth(playersTableView, tableHeight);
         playerRowAnimation.added(newPlayer);
         if(players.size() >= 2)
         {
@@ -641,8 +646,10 @@ public class MainController
             MainControllerUtilities.updatePlayersAdvancingSpinner(playersAdvancingSpinner, players.size());
         }
         finally { updatingPlayers = false; }
+        double tableHeight = playersTableView.getHeight();
         playersTableView.getItems().setAll(players);
         MainControllerUtilities.resizePlayersTable(playersTableView, rightVBox, rightTopVBox);
+        MainControllerUtilities.easeTableGrowth(playersTableView, tableHeight);
         for(Player player : players)
         {
             player.setEliminated(false);
@@ -1890,7 +1897,7 @@ public class MainController
         int page = roundsPagination.getCurrentPageIndex();
         numGamesRemaining = schedule.getNumGamesRemaining();
         numGamesRemainingLabel.setText(Integer.toString(numGamesRemaining));
-        roundsPagination.setPageCount(Math.max(1, schedule.getNumRounds()));
+        PageMarker.setPageCount(roundsPagination, Math.max(1, schedule.getNumRounds()), textMotion);
         roundsPagination.setCurrentPageIndex(Math.min(page, Math.max(0, schedule.getNumRounds() - 1)));
         if(!tournamentIsActive.get())
             startEndTournamentButton.setDisable(schedule.isEmpty());

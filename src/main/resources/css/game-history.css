@@ -152,8 +152,33 @@
     -fx-font-size: 13px;
 }
 
-/* Scrollbars stay out of the way while the games sweep in or out, as in the schedule */
+/* Scrollbars stay out of the way while the games sweep in or out, as in the schedule: they slip away
+   quickly and fade back in slowly afterwards. */
+.history-root #gameHistoryTable .scroll-bar,
+.history-root #gameHistoryTable .corner {
+    -fx-opacity: 1;
+    transition: -fx-opacity 0.6s ease;
+}
+
 .history-root #gameHistoryTable:hide-scrollbars .scroll-bar,
 .history-root #gameHistoryTable:hide-scrollbars .corner {
     -fx-opacity: 0;
+    transition: -fx-opacity 0.12s ease;
+}
+
+/* A scrollbar that appears outside a sweep, such as on a longer round, starts clear and fades in */
+.history-root #gameHistoryTable .scroll-bar:arriving {
+    -fx-opacity: 0;
+    transition: -fx-opacity 0s;
+}
+
+/* The page arrows ease their hover colour like the main screen. The page numbers are left to the sliding marker. */
+.history-root .pagination .left-arrow-button,
+.history-root .pagination .right-arrow-button {
+    transition: -fx-background-color 0.16s ease, -fx-border-color 0.16s ease;
+}
+
+.history-root .pagination .left-arrow-button:pressed,
+.history-root .pagination .right-arrow-button:pressed {
+    transition: -fx-background-color 0s;
 }

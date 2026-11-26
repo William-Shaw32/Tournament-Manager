@@ -1,6 +1,12 @@
 package utilities;
 
 import java.util.List;
+import javafx.animation.Interpolator;
+import javafx.animation.KeyFrame;
+import javafx.animation.KeyValue;
+import javafx.animation.Timeline;
+import javafx.util.Duration;
+import javafx.scene.shape.Rectangle;
 import java.util.function.IntSupplier;
 
 import data_classes.Game;
@@ -425,6 +431,29 @@ public class MainControllerUtilities
                 - 4;
 
         resizePlayersTableToContent(playersTableView, availableHeight);
+    }
+
+    /**
+     * Eases a table up to its new height after a row has been added, rather than jumping. The table takes its
+     * new height at once, so it never needs a scrollbar on the way, and a mask grows down to uncover it.
+     * Shrinking and window resizes still follow at once.
+     * @param from How tall the table was before the row was added
+     */
+    public static void easeTableGrowth(TableView<?> table, double from)
+    {
+        double to = table.getPrefHeight();
+        if(table.getScene() == null || !table.isVisible() || from <= 0 || to <= from + 0.5) return;
+        Rectangle reveal = new Rectangle();
+        reveal.widthProperty().bind(table.widthProperty());
+        reveal.setHeight(from);
+        table.setClip(reveal);
+        // Quick enough that adding players in a row never feels held up.
+        Timeline grow = new Timeline(new KeyFrame(Duration.millis(50),
+            new KeyValue(reveal.heightProperty(), to, Interpolator.EASE_OUT)));
+        grow.setOnFinished(event -> {
+            if(table.getClip() == reveal) table.setClip(null);
+        });
+        grow.play();
     }
 
     /**

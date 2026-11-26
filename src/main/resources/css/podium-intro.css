@@ -40,3 +40,8 @@
     -fx-border-color: #fff4c9;
     -fx-effect: dropshadow(gaussian, rgba(224, 152, 94, 0.45), 13, 0.2, 0, 0);
 }
+
+/* Eases its hover colour like the main screen */
+.podium-continue {
+    transition: -fx-background-color 0.16s ease, -fx-border-color 0.16s ease;
+}

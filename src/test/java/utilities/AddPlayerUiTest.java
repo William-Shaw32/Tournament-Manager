@@ -3020,6 +3020,137 @@ public class AddPlayerUiTest
         });
     }
 
+    @Test public void tableGrowthPageNumbersAndEmptyRoundsEaseIn() throws Exception
+    {
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                for(int i = 0; i < 2; i++) button(controller, "addPlayerButton").fire();
+                letAnimationRun(0.5);
+
+                // Adding a player eases the table taller rather than jumping.
+                TableView<Player> table = field(controller, "playersTableView");
+                double before = table.getHeight();
+                button(controller, "addPlayerButton").fire();
+                double target = table.getPrefHeight();
+                letAnimationRun(0.05);
+                assertTrue("The table eases taller", table.getPrefHeight() > before - 0.5 && table.getPrefHeight() < target + 60);
+                letAnimationRun(0.4);
+                assertTrue("It settles at its new height", table.getHeight() > before + 1);
+
+                // Generating a schedule crossfades the page numbers to the new count.
+                button(controller, "addPlayerButton").fire();
+                letAnimationRun(0.4);
+                spinner(controller, "gamesEachSpinner").getValueFactory().setValue(9);
+                Pagination pages = field(controller, "roundsPagination");
+                button(controller, "generateScheduleButton").fire();
+                assertTrue(pages.getPageCount() > 1);
+                Node numbers = pages.lookup(".control-box");
+                javafx.scene.Group textOverlay = field(field(controller, "textMotion"), "overlay");
+                assertTrue("The old ones fade away", textOverlay.getChildren().stream().anyMatch(javafx.scene.image.ImageView.class::isInstance));
+                letAnimationRun(0.05);
+                assertTrue("The new page numbers fade in", numbers.getOpacity() < 0.99);
+                letAnimationRun(0.5);
+                assertEquals(1, numbers.getOpacity(), 0.01);
+
+                // The game log's empty-round message fades in once a clear has swept the games away.
+                button(controller, "viewGameHistoryButton").fire();
+                letAnimationRun(1.5);
+                Object view = field(controller, "historyView");
+                Label empty = field(view, "emptyMessage");
+                double[] faintest = {1};
+                empty.opacityProperty().addListener((property, was, now) -> faintest[0] = Math.min(faintest[0], now.doubleValue()));
+                spinner(controller, "gamesEachSpinner").getValueFactory().setValue(3);
+                for(int wait = 0; wait < 60 && (boolean)invoke(field(view, "reveal"), "isPlaying"); wait++) letAnimationRun(0.05);
+                letAnimationRun(0.4);
+                assertTrue("The empty message fades in", faintest[0] < 0.5);
+                assertEquals(1, empty.getOpacity(), 0.01);
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    @Test public void scrollbarsOnlyAppearWhenNeededAndFadeBackAfterEverySweep() throws Exception
+    {
+        onFxThread(40, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                TableView<Player> table = field(controller, "playersTableView");
+                java.util.function.Supplier<javafx.scene.control.ScrollBar> tableBar = () -> table.lookupAll(".scroll-bar").stream()
+                    .filter(node -> node instanceof javafx.scene.control.ScrollBar bar && bar.getOrientation() == javafx.geometry.Orientation.VERTICAL)
+                    .map(javafx.scene.control.ScrollBar.class::cast).findFirst().orElse(null);
+
+                // Growing for each new player never needs a scrollbar on the way.
+                for(int i = 0; i < 4; i++)
+                {
+                    button(controller, "addPlayerButton").fire();
+                    for(int frame = 0; frame < 6; frame++)
+                    {
+                        letAnimationRun(0.03);
+                        var bar = tableBar.get();
+                        assertTrue("No scrollbar while the table grows", bar == null || !bar.isVisible());
+                    }
+                }
+
+                // A schedule long enough to scroll brings its scrollbar back with a fade after every sweep.
+                for(int i = 0; i < 20; i++) button(controller, "addPlayerButton").fire();
+                letAnimationRun(0.5);
+                ListView<Game> list = field(controller, "scheduleListView");
+                Object reveal = field(controller, "scheduleReveal");
+                for(String action : List.of("Generate", "Regenerate"))
+                {
+                    button(controller, "generateScheduleButton").fire();
+                    for(int wait = 0; wait < 120 && (boolean)invoke(reveal, "isPlaying"); wait++) letAnimationRun(0.05);
+                    var bar = list.lookupAll(".scroll-bar").stream()
+                        .filter(node -> node instanceof javafx.scene.control.ScrollBar shown && shown.isVisible()
+                            && shown.getOrientation() == javafx.geometry.Orientation.VERTICAL)
+                        .findFirst().orElse(null);
+                    org.junit.Assume.assumeNotNull(bar);
+                    // Once the sweep ends, the scrollbar only ever brightens: no flicker back down.
+                    List<Double> values = new ArrayList<>();
+                    javafx.beans.value.ChangeListener<Number> record = (property, was, now) -> values.add(now.doubleValue());
+                    bar.opacityProperty().addListener(record);
+                    letAnimationRun(0.03);
+                    assertTrue(action + " fades the scrollbar back in", bar.getOpacity() < 0.99);
+                    letAnimationRun(0.8);
+                    bar.opacityProperty().removeListener(record);
+                    assertEquals(1, bar.getOpacity(), 0.01);
+                    for(int i = 1; i < values.size(); i++)
+                        assertTrue(action + " never flickers: " + values, values.get(i) >= values.get(i - 1) - 0.001);
+                }
+
+                // Paging from a one-game final back to a long round brings the scrollbar back with a fade too.
+                spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(2);
+                button(controller, "generateScheduleButton").fire();
+                for(int wait = 0; wait < 120 && (boolean)invoke(reveal, "isPlaying"); wait++) letAnimationRun(0.05);
+                Pagination pages = field(controller, "roundsPagination");
+                pages.setCurrentPageIndex(pages.getPageCount() - 1);
+                letAnimationRun(1);
+                java.util.function.Supplier<javafx.scene.control.ScrollBar> scheduleBar = () -> list.lookupAll(".scroll-bar").stream()
+                    .filter(node -> node instanceof javafx.scene.control.ScrollBar shown
+                        && shown.getOrientation() == javafx.geometry.Orientation.VERTICAL)
+                    .map(javafx.scene.control.ScrollBar.class::cast).findFirst().orElse(null);
+                org.junit.Assume.assumeTrue(scheduleBar.get() == null || !scheduleBar.get().isVisible());
+                double[] faintest = {1};
+                javafx.scene.control.ScrollBar bar = scheduleBar.get();
+                org.junit.Assume.assumeNotNull(bar);
+                bar.opacityProperty().addListener((property, was, now) -> faintest[0] = Math.min(faintest[0], now.doubleValue()));
+                pages.setCurrentPageIndex(0);
+                letAnimationRun(1);
+                assertTrue(bar.isVisible());
+                assertTrue("A scrollbar appearing on a longer round fades in", faintest[0] < 0.5);
+                assertEquals(1, bar.getOpacity(), 0.01);
+            }
+            finally { stage.close(); }
+        });
+    }
+
     @Test public void rapidViewerRequestsPlayTheirPortalsInOrder() throws Exception
     {
         onFxThread(() ->

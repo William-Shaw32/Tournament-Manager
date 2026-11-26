@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
 import utilities.MainControllerUtilities;
+import utilities.ScrollBarFade;
 import utilities.TextMotion;
 
 /** Read-only, live view of one schedule round at a time. */
@@ -47,6 +48,7 @@ public final class GameHistoryView extends VBox
     private final Label roundTitle = new Label();
     private final HBox heading = MainControllerUtilities.createViewerHeading("Game Log");
     private final TableView<Game> table = new TableView<>();
+    private final Label emptyMessage = new Label("No games in this round");
     private final Pagination pages = new Pagination(1, 0);
     private Schedule schedule = new Schedule();
     /** Results, names, and statuses crossfade in place as they change, just as on the main screen. */
@@ -78,9 +80,12 @@ public final class GameHistoryView extends VBox
         table.setSelectionModel(null);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setFixedCellSize(52);
-        Label empty = new Label("No games in this round");
-        empty.getStyleClass().add("history-empty");
-        table.setPlaceholder(empty);
+        emptyMessage.getStyleClass().add("history-empty");
+        table.setPlaceholder(emptyMessage);
+        // The message fades in when a round turns out empty, rather than popping up.
+        table.getItems().addListener((javafx.collections.ListChangeListener<Game>)change -> {
+            if(table.getItems().isEmpty() && getScene() != null) textMotion.fadeIn(emptyMessage);
+        });
         table.setRowFactory(ignored -> new TableRow<>()
         {
             @Override protected void updateItem(Game game, boolean empty)
@@ -162,6 +167,7 @@ public final class GameHistoryView extends VBox
         });
         new PageMarker(this, pages);
         reorder = new TableReorder<>(this, table);
+        ScrollBarFade.installStyled(table);
         reveal = new ScheduleReveal(table, new ScheduleReveal.Rows()
         {
             @Override public List<Game> items() { return table.getItems(); }
@@ -356,7 +362,7 @@ public final class GameHistoryView extends VBox
         this.schedule = schedule;
         String previousTitle = roundTitle.getText();
         int page = Math.min(pages.getCurrentPageIndex(), Math.max(0, schedule.getNumRounds() - 1));
-        pages.setPageCount(Math.max(1, schedule.getNumRounds()));
+        PageMarker.setPageCount(pages, Math.max(1, schedule.getNumRounds()), textMotion);
         updateControls();
         pages.setCurrentPageIndex(page);
         showRound();

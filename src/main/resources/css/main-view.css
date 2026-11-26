@@ -71,6 +71,11 @@
     -fx-background-color: #302543;
 }
 
+/* Eases its hover colour like the main screen */
+.final-intro .final-intro-continue {
+    transition: -fx-background-color 0.16s ease;
+}
+
 /* Framing shared by the bracket and Game Log. */
 .bracket-root,
 .history-root {
@@ -646,6 +651,12 @@
     -fx-background-color: -screen-accent;
 }
 
+/* The tick fades in and out rather than snapping, from a clear colour it can blend with */
+.tournament-main .schedule-checkbox .mark {
+    -fx-background-color: transparent;
+    transition: -fx-background-color 0.16s ease;
+}
+
 .tournament-main .score-target-label,
 .tournament-main .remaining-label {
     -fx-font-size: 17px;
@@ -1037,8 +1048,22 @@
     -fx-background-radius: 6px;
 }
 
-/* Keep VirtualFlow's layout stable while its scrollbar is visually hidden. */
+/* Keep VirtualFlow's layout stable while its scrollbar is visually hidden. It slips away quickly as a
+   sweep starts and fades back in slowly once it ends, picking up from wherever it is if that flips again. */
+.tournament-main #scheduleListView .scroll-bar,
+.tournament-main #scheduleListView .corner {
+    -fx-opacity: 1;
+    transition: -fx-opacity 0.6s ease;
+}
+
 .tournament-main #scheduleListView:hide-scrollbars .scroll-bar,
 .tournament-main #scheduleListView:hide-scrollbars .corner {
     -fx-opacity: 0;
+    transition: -fx-opacity 0.12s ease;
+}
+
+/* A scrollbar that appears outside a sweep, such as on a longer round, starts clear and fades in */
+.tournament-main #scheduleListView .scroll-bar:arriving {
+    -fx-opacity: 0;
+    transition: -fx-opacity 0s;
 }

@@ -34,6 +34,7 @@ import javafx.scene.shape.VLineTo;
 import javafx.util.Duration;
 import utilities.DynamicColouringUtilities;
 import utilities.MainControllerUtilities;
+import utilities.ScrollBarFade;
 import utilities.TextMotion;
 
 /**
@@ -116,6 +117,7 @@ public class BracketController
     {
         bracketHeader.getChildren().addFirst(MainControllerUtilities.createViewerHeading("Playoffs"));
         textMotion = new TextMotion(bracketRoot);
+        ScrollBarFade.install(bracketScrollPane);
         advance = new BracketAdvance(bracketPane, label -> label.getBackground() == PLACEHOLDER_BACKGROUND, PLACEHOLDER_BACKGROUND);
         bracketScrollPane.viewportBoundsProperty().addListener((obs, oldBounds, newBounds) -> {
             // Resizing moves every card, so any slot still loading simply shows its player.
