@@ -413,6 +413,9 @@ public class MainControllerUtilities
         return Math.max(scheduleListView.getMinHeight(), Math.min(contentHeight, availableHeight));
     }
 
+    /** The gap left below the players table, matching the margin beside it. */
+    private static final double TABLE_BOTTOM_MARGIN = 24;
+
     /**
      * This function is a wrapper function to resize the players table when a new shedule is made or the window size is changed
      * @param playersTableView The players table-view
@@ -424,11 +427,12 @@ public class MainControllerUtilities
         if (playersTableView.getItems().isEmpty())
             return;
 
+        // Leaves the same margin below the table as beside it, so it never runs to the window's edge.
         double availableHeight =
                 leftVBox.getHeight()
                 - leftTopVBox.getHeight()
-                - leftVBox.getSpacing()          
-                - 4;
+                - leftVBox.getSpacing()
+                - TABLE_BOTTOM_MARGIN;
 
         resizePlayersTableToContent(playersTableView, availableHeight);
     }

@@ -304,10 +304,11 @@ public class MainController
         standingsReorder = new TableReorder<>(root, playersTableView);
         MainControllerUtilities.configureNameColumn(nameColumn, player -> standingAward.isHeld(player));
         // Configures the dynamic behaviour of the players table view
-        rightVBox.heightProperty().addListener((obs, o, n) ->
-            MainControllerUtilities.resizePlayersTable(playersTableView, rightVBox, rightTopVBox));
-        rightTopVBox.heightProperty().addListener((obs, o, n) ->
-            MainControllerUtilities.resizePlayersTable(playersTableView, rightVBox, rightTopVBox));
+        // The table fills the players panel below its heading, so it follows that panel's size.
+        leftVBox.heightProperty().addListener((obs, o, n) ->
+            MainControllerUtilities.resizePlayersTable(playersTableView, leftVBox, leftTopVBox));
+        leftTopVBox.heightProperty().addListener((obs, o, n) ->
+            MainControllerUtilities.resizePlayersTable(playersTableView, leftVBox, leftTopVBox));
         // Configures the players table columns (Particularily the refresh maping)
         MainControllerUtilities.configureAllTableColumns(nameColumn, winsColumn, playedColumn, ratioColumn);
         textMotion = new TextMotion(root);
@@ -589,7 +590,7 @@ public class MainController
         MainControllerUtilities.updatePlayersAdvancingSpinner(playersAdvancingSpinner, players.size());
         double tableHeight = playersTableView.getHeight();
         playersTableView.getItems().add(newPlayer);
-        MainControllerUtilities.resizePlayersTable(playersTableView, rightVBox, rightTopVBox);
+        MainControllerUtilities.resizePlayersTable(playersTableView, leftVBox, leftTopVBox);
         MainControllerUtilities.easeTableGrowth(playersTableView, tableHeight);
         playerRowAnimation.added(newPlayer);
         if(players.size() >= 2)
@@ -648,7 +649,7 @@ public class MainController
         finally { updatingPlayers = false; }
         double tableHeight = playersTableView.getHeight();
         playersTableView.getItems().setAll(players);
-        MainControllerUtilities.resizePlayersTable(playersTableView, rightVBox, rightTopVBox);
+        MainControllerUtilities.resizePlayersTable(playersTableView, leftVBox, leftTopVBox);
         MainControllerUtilities.easeTableGrowth(playersTableView, tableHeight);
         for(Player player : players)
         {
@@ -694,7 +695,7 @@ public class MainController
         MainControllerUtilities.updatePlayersAdvancingSpinner(playersAdvancingSpinner, players.size());
         cachedColours.offer(selectedPlayer.getColour());
         playersTableView.getItems().setAll(players);
-        MainControllerUtilities.resizePlayersTable(playersTableView, rightVBox, rightTopVBox);
+        MainControllerUtilities.resizePlayersTable(playersTableView, leftVBox, leftTopVBox);
         followRoster(players.size());
         if(players.size() < 2)
         {
@@ -809,7 +810,7 @@ public class MainController
         finally { updatingPlayers = false; }
         playersTableView.getItems().setAll(players);
         playersTableView.getSelectionModel().clearSelection();
-        MainControllerUtilities.resizePlayersTable(playersTableView, rightVBox, rightTopVBox);
+        MainControllerUtilities.resizePlayersTable(playersTableView, leftVBox, leftTopVBox);
         currentGameIndex.set(schedule.nextUnplayedIndex(0));
         currentGame = schedule.getGame(currentGameIndex.get());
         clearScoreboard();

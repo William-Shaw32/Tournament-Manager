@@ -3151,6 +3151,36 @@ public class AddPlayerUiTest
         });
     }
 
+    @Test public void playersTableFillsThePlayersPanelBeforeScrolling() throws Exception
+    {
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                TableView<Player> table = field(controller, "playersTableView");
+                VBox panel = field(controller, "leftVBox");
+                VBox heading = field(controller, "leftTopVBox");
+                for(int i = 0; i < 30; i++) button(controller, "addPlayerButton").fire();
+                letAnimationRun(0.5);
+                // The table uses all the room in the players panel below its heading, less a small margin.
+                double room = panel.getHeight() - heading.getHeight() - panel.getSpacing() - 24;
+                assertEquals("The table measures the players panel", room, table.getPrefHeight(), 1);
+
+                // With only a few players it is no taller than its rows.
+                for(int i = 0; i < 27; i++)
+                {
+                    table.getSelectionModel().selectFirst();
+                    button(controller, "removePlayerButton").fire();
+                }
+                letAnimationRun(0.5);
+                assertTrue("Three players need no scrolling", table.getPrefHeight() < room);
+            }
+            finally { stage.close(); }
+        });
+    }
+
     @Test public void rapidViewerRequestsPlayTheirPortalsInOrder() throws Exception
     {
         onFxThread(() ->
