@@ -640,6 +640,19 @@
     -fx-font-size: 16px;
 }
 
+/* Faint stage headings and the T between them, labelling which stage each setting shapes */
+.tournament-main .schedule-stage-heading {
+    -fx-font-family: "Gill Sans Ultra Bold";
+    -fx-font-size: 12px;
+    -fx-text-fill: -screen-muted;
+    -fx-opacity: 0.55;
+}
+
+.tournament-main .schedule-stage-rule {
+    -fx-background-color: -screen-muted;
+    -fx-opacity: 0.22;
+}
+
 .tournament-main .schedule-checkbox .box {
     -fx-background-color: -screen-inset;
     -fx-border-color: -screen-edge;

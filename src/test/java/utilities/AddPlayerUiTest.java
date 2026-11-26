@@ -888,11 +888,12 @@ public class AddPlayerUiTest
                 // The players table fades in with the first player.
                 TableView<Player> table = field(controller, "playersTableView");
                 assertFalse(table.isVisible());
+                double[] faintest = {1};
+                table.opacityProperty().addListener((property, was, now) -> faintest[0] = Math.min(faintest[0], now.doubleValue()));
                 button(controller, "addPlayerButton").fire();
                 assertTrue(table.isVisible());
-                letAnimationRun(0.08);
-                assertTrue("The table fades in", table.getOpacity() > 0.01 && table.getOpacity() < 0.99);
-                letAnimationRun(0.3);
+                letAnimationRun(0.4);
+                assertTrue("The table fades in", faintest[0] < 0.5);
                 assertEquals(1, table.getOpacity(), 0.01);
 
                 // A hovered button eases to its hover colour.

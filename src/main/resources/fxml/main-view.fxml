@@ -20,6 +20,8 @@
 <?import javafx.scene.control.cell.TextFieldTableCell?>
 <?import javafx.scene.image.Image?>
 <?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
@@ -164,19 +166,37 @@
                         <Region minHeight="20.0" prefHeight="20.0" prefWidth="321.0" />
                         <VBox fx:id="scheduleConfigVBox" alignment="CENTER" minHeight="-Infinity" spacing="20.0" prefWidth="376.0">
                            <children>
-                              <HBox alignment="TOP_CENTER" fillHeight="false" spacing="16.0" minHeight="-Infinity">
+                              <!-- The two settings belong to different stages, so a faint T labels each one's stage. -->
+                              <GridPane alignment="TOP_CENTER" minHeight="-Infinity" styleClass="schedule-stages">
+                                 <columnConstraints>
+                                    <ColumnConstraints halignment="CENTER" hgrow="NEVER" minWidth="-Infinity" />
+                                    <ColumnConstraints halignment="CENTER" hgrow="NEVER" minWidth="21.0" prefWidth="21.0" maxWidth="21.0" />
+                                    <ColumnConstraints halignment="CENTER" hgrow="NEVER" minWidth="-Infinity" />
+                                 </columnConstraints>
                                  <children>
-                                    <HBox alignment="CENTER" spacing="8.0" minWidth="-Infinity">
+                                    <Label text="Round Robin" styleClass="schedule-stage-heading" GridPane.columnIndex="0" GridPane.rowIndex="0" />
+                                    <Label text="Playoffs" styleClass="schedule-stage-heading" GridPane.columnIndex="2" GridPane.rowIndex="0" />
+                                    <Region minHeight="1.0" prefHeight="1.0" maxHeight="1.0" maxWidth="1.7976931348623157E308" styleClass="schedule-stage-rule" GridPane.columnIndex="0" GridPane.rowIndex="1" GridPane.columnSpan="3">
+                                       <GridPane.margin>
+                                          <Insets top="5.0" bottom="10.0" />
+                                       </GridPane.margin>
+                                    </Region>
+                                    <Region minWidth="1.0" prefWidth="1.0" maxWidth="1.0" maxHeight="1.7976931348623157E308" styleClass="schedule-stage-rule" GridPane.columnIndex="1" GridPane.rowIndex="1" GridPane.rowSpan="2">
+                                       <GridPane.margin>
+                                          <Insets top="5.0" />
+                                       </GridPane.margin>
+                                    </Region>
+                                    <HBox alignment="TOP_CENTER" spacing="8.0" minWidth="-Infinity" GridPane.columnIndex="0" GridPane.rowIndex="2" GridPane.valignment="TOP">
                                        <children>
                                           <Label alignment="CENTER_LEFT" minHeight="52.0" minWidth="-Infinity" text="Games&#10;Each" textAlignment="LEFT" styleClass="schedule-setting-label" />
                                           <Spinner fx:id="gamesEachSpinner" editable="false" minHeight="54.0" prefHeight="54.0" minWidth="96.0" prefWidth="96.0" maxWidth="96.0" styleClass="schedule-spinner" />
                                        </children>
                                     </HBox>
-                                    <VBox alignment="CENTER_LEFT" spacing="10.0" minWidth="-Infinity">
+                                    <VBox alignment="TOP_CENTER" spacing="10.0" minWidth="-Infinity" GridPane.columnIndex="2" GridPane.rowIndex="2" GridPane.valignment="TOP">
                                        <children>
                                           <HBox alignment="CENTER" spacing="8.0" minWidth="-Infinity">
                                              <children>
-                                                <Label alignment="CENTER_LEFT" minHeight="52.0" minWidth="-Infinity" text="Players&#10;Advancing" textAlignment="LEFT" styleClass="schedule-setting-label" />
+                                                <Label alignment="CENTER_LEFT" minHeight="52.0" minWidth="-Infinity" text="Playoff&#10;Spots" textAlignment="LEFT" styleClass="schedule-setting-label" />
                                                 <Spinner fx:id="playersAdvancingSpinner" editable="false" minHeight="54.0" prefHeight="54.0" minWidth="96.0" prefWidth="96.0" maxWidth="96.0" styleClass="schedule-spinner" />
                                              </children>
                                           </HBox>
@@ -184,7 +204,7 @@
                                        </children>
                                     </VBox>
                                  </children>
-                              </HBox>
+                              </GridPane>
                               <Button fx:id="generateScheduleButton" minHeight="54.0" prefHeight="54.0" minWidth="190.0" prefWidth="190.0" mnemonicParsing="false" onAction="#generateSchedule" styleClass="generate-button, main-control" text="Generate" />
                            </children>
                         </VBox>
