@@ -402,6 +402,34 @@ public class Schedule
      * Gets the championship independently of its editable position beside a third place game
      * @return The championship game, or null if no playoff bracket exists
      */
+    /**
+     * The first playoff round a bracket showing at most this many players begins with. A larger bracket
+     * leaves out its opening rounds, which hold more players than fit.
+     * @param maxPlayers The most players the bracket can show at once
+     * @return The index among the playoff rounds, or 0 when every round fits
+     */
+    public int firstShownPlayoffRound(int maxPlayers)
+    {
+        int rounds = getPlayoffRounds().size();
+        int shown = 0;
+        while(rounds - shown > 0 && (1L << (rounds - shown)) > maxPlayers)
+            shown++;
+        return shown;
+    }
+
+    /**
+     * Whether every playoff game before this round has been played, so the bracket from it onwards is settled
+     * @param playoffRound The index among the playoff rounds
+     */
+    public boolean playoffRoundsPlayedBefore(int playoffRound)
+    {
+        List<Round> playoffs = getPlayoffRounds();
+        for(int i = 0; i < Math.min(playoffRound, playoffs.size()); i++)
+            for(Game game : playoffs.get(i).getGames())
+                if(!game.getPlayed()) return false;
+        return true;
+    }
+
     public Game getChampionshipGame()
     {
         if(!hasPlayoffs())

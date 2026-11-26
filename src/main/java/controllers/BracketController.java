@@ -45,6 +45,8 @@ import utilities.TextMotion;
 public class BracketController
 {
     public static final int MAX_PLAYERS = 32;
+    /** Said while a bracket is too large to show, until enough players have been knocked out. */
+    public static final String LIMIT_MESSAGE = "Bracket view opens once " + MAX_PLAYERS + " players remain";
     private static final double MIN_CARD_WIDTH = 148;
     private static final double MIN_CARD_HEIGHT = 38;
     private static final double MIN_MATCH_GAP = 6;
@@ -61,6 +63,7 @@ public class BracketController
     @FXML private Label bracketStatusLabel;
 
     private BracketGames games;
+    private boolean showable;
     private TextMotion textMotion;
     private BracketAdvance advance;
     /** The shape last shown, and the fade between shapes while it plays. */
@@ -70,30 +73,80 @@ public class BracketController
     private Schedule pending;
     private int numPlayers;
 
+    /**
+     * The playoff games the bracket shows. A bracket larger than {@link #MAX_PLAYERS} leaves out its opening
+     * rounds, so it looks as though it began with only the players still in it.
+     */
     private record BracketGames(List<Schedule.Round> rounds, Game championship, Game thirdPlace)
     {
         private BracketGames(Schedule schedule)
         {
-            this(schedule.getPlayoffRounds(), schedule.getChampionshipGame(), schedule.getThirdPlaceGame());
+            this(shownRounds(schedule), schedule.getChampionshipGame(), schedule.getThirdPlaceGame());
         }
+
+        private static List<Schedule.Round> shownRounds(Schedule schedule)
+        {
+            List<Schedule.Round> rounds = schedule.getPlayoffRounds();
+            return rounds.subList(schedule.firstShownPlayoffRound(MAX_PLAYERS), rounds.size());
+        }
+    }
+
+    /**
+     * Whether the bracket can be shown: it has playoffs, and either every round fits or the opening rounds
+     * that do not fit have all been played, leaving at most {@link #MAX_PLAYERS} players in it
+     */
+    public static boolean isShowable(Schedule schedule)
+    {
+        if(schedule.getPlayoffPlayerCount() < 2) return false;
+        int firstShown = schedule.firstShownPlayoffRound(MAX_PLAYERS);
+        return firstShown == 0 || schedule.playoffRoundsPlayedBefore(firstShown);
+    }
+
+    /** The playoff rounds shown, as a number of rounds, for sizing a view of the bracket. */
+    static int shownRoundCount(Schedule schedule)
+    {
+        return schedule.getPlayoffRounds().size() - schedule.firstShownPlayoffRound(MAX_PLAYERS);
     }
 
     record RevealSlot(int order, Player player, Label label) { }
 
     record RevealDiagram(Pane pane, List<RevealSlot> slots) { }
 
-    private record RoundReveal(List<Game> completedGames, List<RevealSlot> slots)
+    /**
+     * Which slots a round animation fills, and in what order
+     * @param completedGames The round just finished, or none for the opening seed reveal
+     * @param openingGames When a large bracket first becomes small enough to show, its first shown round,
+     *     whose players are all placed in seed order as though the bracket began there
+     * @param slots Collects the slots the animation will fill
+     */
+    private record RoundReveal(List<Game> completedGames, List<Game> openingGames, List<RevealSlot> slots)
     {
         int order(Game game, Game.Slot slot, Player player)
         {
             if(player == null) return 0;
             if(completedGames.isEmpty()) return slot.getSeed();
+            if(openingGames.contains(game)) return Math.max(1, originalSeed(slot));
             Game source = slot.getSourceGame();
             int sourceIndex = source == null ? -1 : completedGames.indexOf(source);
             if(sourceIndex < 0) return 0;
             // Fill the final first, followed by the semifinal losers' third-place matchup.
             return sourceIndex + 1 + (game.isThirdPlace() ? completedGames.size() : 0);
         }
+    }
+
+    /**
+     * The seed a player in this slot began the playoffs with, following them back through the games they won
+     * @return The seed, or 0 when the slot is still waiting for its player
+     */
+    private static int originalSeed(Game.Slot slot)
+    {
+        if(slot.getSeed() > 0) return slot.getSeed();
+        Game source = slot.getSourceGame();
+        Player player = slot.getPlayer();
+        if(source == null || player == null) return 0;
+        if(source.getSlotA().getPlayer() == player) return originalSeed(source.getSlotA());
+        if(source.getSlotB().getPlayer() == player) return originalSeed(source.getSlotB());
+        return 0;
     }
 
     /** Leaves only the slots needed for the current reveal empty. */
@@ -103,8 +156,13 @@ public class BracketController
         pane.getStyleClass().add("bracket-diagram");
         List<RevealSlot> slots = new ArrayList<>();
         BracketGames games = new BracketGames(schedule);
+        // The round that leaves a large bracket small enough to show places everyone, byes included.
+        int firstShown = schedule.firstShownPlayoffRound(MAX_PLAYERS);
+        List<Game> openingGames = firstShown > 0 && !completedGames.isEmpty()
+            && schedule.getPlayoffRounds().get(firstShown - 1).getGames().contains(completedGames.get(0))
+            ? games.rounds().get(0).getGames() : List.of();
         if(games.championship() != null)
-            drawDiagram(pane, games, width, height, new RoundReveal(completedGames, slots));
+            drawDiagram(pane, games, width, height, new RoundReveal(completedGames, openingGames, slots));
         slots.sort(Comparator.comparingInt(RevealSlot::order));
         return new RevealDiagram(pane, List.copyOf(slots));
     }
@@ -158,7 +216,8 @@ public class BracketController
      */
     private static String shapeOf(Schedule schedule)
     {
-        StringBuilder shape = new StringBuilder().append(schedule.getPlayoffPlayerCount());
+        StringBuilder shape = new StringBuilder().append(schedule.getPlayoffPlayerCount())
+            .append(isShowable(schedule) ? ":from" + schedule.firstShownPlayoffRound(MAX_PLAYERS) : ":hidden");
         for(Schedule.Round round : schedule.getPlayoffRounds()) shape.append(':').append(round.getGames().size());
         return shape.append(schedule.getThirdPlaceGame() == null ? "" : ":bronze").toString();
     }
@@ -196,10 +255,11 @@ public class BracketController
         if(reshape != null) advance.finish();
         games = new BracketGames(schedule);
         numPlayers = schedule.getPlayoffPlayerCount();
+        showable = isShowable(schedule);
         if(numPlayers == 0)
             bracketStatusLabel.setText("No playoff bracket");
-        else if(numPlayers > MAX_PLAYERS)
-            bracketStatusLabel.setText("Bracket view is available for up to " + MAX_PLAYERS + " players");
+        else if(!showable)
+            bracketStatusLabel.setText(LIMIT_MESSAGE);
         else
         {
             Player champion = games.championship().getWinner();
@@ -244,7 +304,7 @@ public class BracketController
     private void drawBracket()
     {
         bracketPane.getChildren().clear();
-        if(numPlayers < 2 || numPlayers > MAX_PLAYERS)
+        if(numPlayers < 2 || !showable)
         {
             bracketPane.setMinSize(0, 0);
             bracketPane.setPrefSize(0, 0);
@@ -394,6 +454,8 @@ public class BracketController
         double left, double columnWidth, Map<Game, Point2D> positions)
     {
         positions.put(game, new Point2D(left + roundIndex * columnWidth, top + span / 2));
+        // The first shown round's players came from rounds left out of a large bracket.
+        if(roundIndex == 0) return;
         Game first = game.getSlotA().getSourceGame();
         Game second = game.getSlotB().getSourceGame();
         if(first != null)
@@ -418,6 +480,9 @@ public class BracketController
         if(source == null)
             return;
         Point2D start = positions.get(source);
+        // A game left out of a large bracket has no card to connect from.
+        if(start == null)
+            return;
         double startX = start.getX() + cardWidth;
         double middleX = (startX + destination.getX()) / 2;
         Path connection = new Path(new MoveTo(startX, start.getY()), new HLineTo(middleX),
@@ -442,7 +507,7 @@ public class BracketController
         Player player = slot.getPlayer();
         int revealOrder = reveal == null ? 0 : reveal.order(game, slot, player);
         boolean showPlayer = revealOrder == 0 && player != null;
-        int seed = slot.getSeed();
+        int seed = reveal != null && reveal.openingGames().contains(game) ? originalSeed(slot) : slot.getSeed();
         String name = seed > 0 ? "Seed " + seed : "TBD";
         if(showPlayer)
             name = player.getName();

@@ -42,6 +42,7 @@ import javafx.event.ActionEvent;
 // Javafx imports
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
+import javafx.geometry.Bounds;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -83,6 +84,7 @@ import utilities.MainControllerUtilities;
 import utilities.ScheduleDrag;
 import utilities.TextMotion;
 import utilities.VisibilityFade;
+import utilities.FloatingNotice;
 import utilities.ScrollBarFade;
 import utilities.SpinnerMotion;
 
@@ -156,6 +158,7 @@ public class MainController
     private ScheduleSlide scheduleSlide;
     private Timeline scheduleFade;
     private PageMarker pageMarker;
+    private FloatingNotice bracketLimitNotice;
     private Schedule shownSchedule;
     private Queue<Color> cachedColours = new ArrayDeque<>();
     private Game currentGame;
@@ -292,6 +295,16 @@ public class MainController
             scheduleListView, rightVBox, rightTopVBox, roundsPagination, paginationVSpacer)));
         MainControllerUtilities.configurePlayersTable(playersTableView, removePlayerButton, player -> standingAward.isHeld(player));
         ScrollBarFade.install(playersTableView);
+        // The bracket button stays disabled for a bracket too large to show. Clicking it anyway explains why,
+        // with the same notice as a locked game.
+        bracketLimitNotice = new FloatingNotice(root, BracketController.LIMIT_MESSAGE);
+        root.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
+            if(!viewBracketButton.isDisabled() || schedule.getPlayoffPlayerCount() <= BracketController.MAX_PLAYERS
+                || BracketController.isShowable(schedule) || !viewBracketButton.isVisible()) return;
+            Bounds button = viewBracketButton.localToScene(viewBracketButton.getLayoutBounds());
+            if(button == null || !button.contains(event.getSceneX(), event.getSceneY())) return;
+            bracketLimitNotice.show(button, button.getCenterX(), true);
+        });
         ScrollBarFade.installStyled(scheduleListView);
         playerRowAnimation = new PlayerRowAnimation(root, playersTableView);
         // Newly discounted games are struck through only once the removal has fully played out.
@@ -400,8 +413,7 @@ public class MainController
     @FXML
     private void viewBracket(ActionEvent e)
     {
-        int numAdvancing = schedule.getPlayoffPlayerCount();
-        if(numAdvancing < 2 || numAdvancing > BracketController.MAX_PLAYERS)
+        if(!BracketController.isShowable(schedule))
             return;
         if(bracketStage == null)
         {
@@ -421,8 +433,9 @@ public class MainController
                 window.setMinHeight(400);
                 Rectangle2D screen = Screen.getScreensForRectangle(owner.getX(), owner.getY(),
                     owner.getWidth(), owner.getHeight()).get(0).getVisualBounds();
-                int capacity = Integer.highestOneBit(numAdvancing - 1) * 2;
-                int numRounds = Integer.numberOfTrailingZeros(capacity);
+                // A large bracket opens sized for only the rounds it shows.
+                int numRounds = BracketController.shownRoundCount(schedule);
+                int capacity = 1 << numRounds;
                 window.setWidth(Math.min(screen.getWidth() * 0.92, Math.max(760, numRounds * 240 + 80)));
                 double minimumHeight = schedule.getThirdPlaceGame() == null ? 500 : 540;
                 window.setHeight(Math.min(screen.getHeight() * 0.92, Math.max(minimumHeight, capacity / 2 * 82 + 130)));
@@ -1620,6 +1633,21 @@ public class MainController
     private void showPlayoffIntro(int completedRound)
     {
         Window owner = root.getScene().getWindow();
+        // A bracket too large to show has no round animation; the next game simply loads in.
+        if(!BracketController.isShowable(schedule))
+        {
+            playoffIntro = null;
+            clearScoreboard();
+            loadCurrentGame();
+            mainHBox.setDisable(false);
+            if(owner.isShowing())
+            {
+                revealLoadedGame();
+                if(player1Spinner.isDisabled()) endGameButton.requestFocus();
+                else player1Spinner.requestFocus();
+            }
+            return;
+        }
         Stage popup = createIntroPopup(owner, "Playoffs", 1280.0 / 900, 1320, 0.91);
         PlayoffIntro intro = new PlayoffIntro(schedule, completedRound, () -> {
             playoffIntro = null;
@@ -1852,9 +1880,9 @@ public class MainController
             editScheduleToggle.setSelected(false);
         editScheduleToggle.setDisable(editingBracket || schedule.isEmpty());
         int playoffPlayers = schedule.getPlayoffPlayerCount();
-        viewBracketButton.setDisable(playoffPlayers < 2 || playoffPlayers > BracketController.MAX_PLAYERS);
-        viewBracketButton.getTooltip().setText(playoffPlayers > BracketController.MAX_PLAYERS ?
-            "Bracket view supports up to " + BracketController.MAX_PLAYERS + " advancing players" : "View Bracket");
+        boolean tooLarge = playoffPlayers > BracketController.MAX_PLAYERS && !BracketController.isShowable(schedule);
+        viewBracketButton.setDisable(playoffPlayers < 2 || tooLarge);
+        viewBracketButton.getTooltip().setText(tooLarge ? BracketController.LIMIT_MESSAGE : "View Bracket");
         refreshBracketView();
         dragDropEnabled.set(!editScheduleToggle.isDisabled() && editScheduleToggle.isSelected());
         playersTableView.setEditable(!editingBracket && !showingCeremony);

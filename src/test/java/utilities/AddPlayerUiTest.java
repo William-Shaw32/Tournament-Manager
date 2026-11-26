@@ -3182,6 +3182,84 @@ public class AddPlayerUiTest
         });
     }
 
+    @Test public void clickingTheDisabledBracketButtonExplainsTheSpotLimit() throws Exception
+    {
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                for(int i = 0; i < 34; i++) button(controller, "addPlayerButton").fire();
+                spinner(controller, "gamesEachSpinner").getValueFactory().setValue(0);
+                spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(33);
+                button(controller, "generateScheduleButton").fire();
+                letAnimationRun(1);
+                Button bracket = button(controller, "viewBracketButton");
+                assertTrue("The bracket button stays disabled", bracket.isDisabled());
+                assertNull(stage.getScene().getRoot().lookup(".schedule-lock-text"));
+
+                // Clicking it anyway shows the same notice as a locked game, saying why.
+                var bounds = bracket.localToScene(bracket.getLayoutBounds());
+                javafx.event.Event.fireEvent(bracket, new MouseEvent(MouseEvent.MOUSE_PRESSED, bounds.getCenterX(), bounds.getCenterY(),
+                    bounds.getCenterX(), bounds.getCenterY(), MouseButton.PRIMARY, 1,
+                    false, false, false, false, true, false, false, false, false, true, null));
+                letAnimationRun(0.2);
+                var message = (Label)stage.getScene().getRoot().lookup(".schedule-lock-text");
+                assertNotNull("A notice explains why", message);
+                assertEquals("Bracket view opens once 32 players remain", message.getText());
+                assertTrue(bracket.isDisabled());
+                letAnimationRun(2.5);
+                assertNull("The notice closes itself", stage.getScene().getRoot().lookup(".schedule-lock-text"));
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    @Test public void aLargeBracketOpensOnceThirtyTwoPlayersRemain() throws Exception
+    {
+        onFxThread(40, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                for(int i = 0; i < 34; i++) button(controller, "addPlayerButton").fire();
+                spinner(controller, "gamesEachSpinner").getValueFactory().setValue(0);
+                spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(33);
+                button(controller, "generateScheduleButton").fire();
+                letAnimationRun(1);
+                answerNextDialog(ButtonBar.ButtonData.NO); // Preserve seed order.
+                startTournament(stage, controller);
+
+                // Too many players to show, so the playoffs begin with no round animation.
+                letAnimationRun(1.5);
+                assertNull("No round animation for a bracket too large to show", openIntro(stage, "playoffIntro"));
+                Button bracket = button(controller, "viewBracketButton");
+                assertTrue(bracket.isDisabled());
+                assertFalse("The opening game can be scored", spinner(controller, "player1Spinner").isDisabled());
+
+                // Playing the one opening game leaves 32 players, so the round animation and bracket return.
+                spinner(controller, "player1Spinner").getValueFactory().setValue(11);
+                button(controller, "endGameButton").fire();
+                Stage intro = skipPlayoffIntro(stage, controller);
+                assertEquals("The round animation shows the bracket from the round of 32", 5,
+                    intro.getScene().getRoot().lookupAll(".bracket-round-title").size());
+                assertEquals("Every player left is placed, byes included", 32,
+                    intro.getScene().getRoot().lookupAll(".bracket-seed-slot").size());
+                continuePlayoffIntro(stage, intro);
+                assertFalse("The bracket can be viewed now", bracket.isDisabled());
+                bracket.fire();
+                letAnimationRun(1.5);
+                Object view = field(controller, "bracketController");
+                javafx.scene.layout.Pane diagram = field(view, "bracketPane");
+                assertEquals("Only the rounds left are shown", 5, diagram.lookupAll(".bracket-round-title").size());
+                assertEquals(31, diagram.lookupAll(".bracket-match").size());
+            }
+            finally { stage.close(); }
+        });
+    }
+
     @Test public void rapidViewerRequestsPlayTheirPortalsInOrder() throws Exception
     {
         onFxThread(() ->

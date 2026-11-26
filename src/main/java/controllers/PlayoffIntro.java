@@ -88,7 +88,8 @@ final class PlayoffIntro extends BorderPane
     PlayoffIntro(Schedule schedule, int completedRound, Runnable onFinished)
     {
         this.onFinished = onFinished;
-        int rounds = schedule.getPlayoffRounds().size();
+        // A large bracket only shows the rounds left once enough players are out.
+        int rounds = BracketController.shownRoundCount(schedule);
         int openingMatches = 1 << Math.max(0, rounds - 1);
         double logicalWidth = Math.max(680, rounds * 220 + 20);
         double logicalHeight = Math.max(380, openingMatches * (openingMatches >= 16 ? 44 : 56) + 98);

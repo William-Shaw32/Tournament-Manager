@@ -102,8 +102,7 @@ public final class ScheduleDrag
     private double pressX;
     private double pressY;
     private StackPane floater;
-    private HBox notice;
-    private Timeline noticeTimeline;
+    private FloatingNotice notice;
     private Timeline shake;
     private Node shakenRow;
     private Scene dragScene;
@@ -542,51 +541,12 @@ public final class ScheduleDrag
     private void showBlocked(int row)
     {
         if(!(list.lookup(".virtual-flow") instanceof VirtualFlow<?> flow)) return;
-        if(notice == null) notice = createNotice();
-        if(noticeTimeline != null) noticeTimeline.stop();
-        if(!overlay.getChildren().contains(notice)) overlay.getChildren().addFirst(notice);
-        overlay.toFront();
-        notice.applyCss();
-        double width = notice.prefWidth(-1);
-        double height = notice.prefHeight(width);
-        notice.resize(width, height);
-        notice.layout();
-
+        if(notice == null) notice = new FloatingNotice(root, BLOCKED_MESSAGE);
         Node cell = flow.getVisibleCell(row);
         Bounds anchor = (cell != null ? cell : list).localToScene((cell != null ? cell : list).getLayoutBounds());
         Bounds listBounds = list.localToScene(list.getLayoutBounds());
-        Bounds area = root.localToScene(root.getLayoutBounds());
-        boolean below = cell != null && row == 0;
-        double y = below ? anchor.getMaxY() + 5 : anchor.getMinY() - height - 5;
-        double x = listBounds.getMinX() + (listBounds.getWidth() - width) / 2;
-        Point2D local = root.sceneToLocal(Math.clamp(x, area.getMinX() + 6, Math.max(area.getMinX() + 6, area.getMaxX() - width - 6)),
-            Math.clamp(y, area.getMinY() + 6, Math.max(area.getMinY() + 6, area.getMaxY() - height - 6)));
-        notice.relocate(local.getX(), local.getY());
-        double rise = below ? -5 : 5;
-        noticeTimeline = new Timeline(
-            new KeyFrame(Duration.ZERO, new KeyValue(notice.opacityProperty(), notice.getOpacity()),
-                new KeyValue(notice.translateYProperty(), rise)),
-            new KeyFrame(Duration.millis(130), new KeyValue(notice.opacityProperty(), 1, Interpolator.EASE_OUT),
-                new KeyValue(notice.translateYProperty(), 0, Interpolator.EASE_OUT)),
-            new KeyFrame(Duration.millis(2030), new KeyValue(notice.opacityProperty(), 1)),
-            new KeyFrame(Duration.millis(2250), new KeyValue(notice.opacityProperty(), 0, Interpolator.EASE_IN)));
-        noticeTimeline.setOnFinished(event -> overlay.getChildren().remove(notice));
-        noticeTimeline.play();
+        notice.show(anchor, listBounds.getCenterX(), cell != null && row == 0);
         shakeRow(cell);
-    }
-
-    private HBox createNotice()
-    {
-        Region spark = new Region();
-        spark.getStyleClass().add("schedule-lock-spark");
-        Label message = new Label(BLOCKED_MESSAGE);
-        message.getStyleClass().add("schedule-lock-text");
-        HBox box = new HBox(8, spark, message);
-        box.setAlignment(Pos.CENTER);
-        box.getStyleClass().add("schedule-lock-notice");
-        box.setManaged(false);
-        box.setOpacity(0);
-        return box;
     }
 
     private void shakeRow(Node row)
