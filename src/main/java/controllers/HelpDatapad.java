@@ -109,8 +109,45 @@ final class HelpDatapad extends StackPane
                     + "\n\n**A higher ratio doesn't guarantee a higher standing. It only breaks ties between "
                     + "players with the same number of wins.**"))),
         PLAYOFFS("Playoffs", MusicianSprite.KEYTAR, true,
-            "Vestibulum ante ipsum primis in faucibus orci luctus et ultrices posuere cubilia "
-            + "curae. Quisque suscipit nibh sed elit hendrerit, ac cursus lacus fermentum.", DRAFT_SECTIONS),
+            "Playoffs mode is a single elimination bracket that decides a champion. The top players in the round "
+            + "robin standings advance into it, and **a single loss knocks a player out.** Winners move on round "
+            + "by round until the last two players meet in the final. Setting Playoff Spots to 0 skips playoffs "
+            + "mode, so the round robin standings decide the final placings.",
+            List.of(new Section("Playoff Spots",
+                "Playoff Spots sets how many players advance from the round robin standings into the bracket. The "
+                + "top players fill the spots, so with 4 spots, the top 4 players advance and everyone else is "
+                + "eliminated. **It can be set anywhere from 2 up to the number of players in the tournament**, or "
+                + "to 0 for no playoffs. A bracket needs at least two players, so it skips 1. Setting it to the "
+                + "number of players sends everyone into playoffs mode."
+                + "\n\nPlayoff Spots and the 3rd Place Game can still be changed during round robin play by pressing "
+                + "Modify, changing the settings, then pressing Confirm. Once playoffs start, they're locked."),
+                new Section("Seeding",
+                    "When round robin play ends, each player in a playoff spot is given a seed from their place in the "
+                    + "standings, so the top player is seed 1. **The bracket pairs high seeds against low seeds**, with "
+                    + "seed 1 matched against the lowest seed, seed 2 against the second lowest, and so on. Top seeds "
+                    + "are kept apart, so seeds 1 and 2 can only meet in the final."
+                    + "\n\nWith Games Each set to 0, there are no standings to seed from. When the tournament starts, "
+                    + "you're asked whether to shuffle the seeds randomly or keep the players in their current "
+                    + "order."),
+                new Section("Byes",
+                    "A bracket is only complete when the number of Playoff Spots is a power of 2, such as 2, 4, 8, 16, "
+                    + "etc. For any other number, the bracket is built partially for the next power of 2 up, and the "
+                    + "extra spots are left empty. **Top seeds matched against an empty spot get a bye, moving straight "
+                    + "into the next round without playing.** The resulting bracket looks the same as if the lowest "
+                    + "seeds had forfeited their first-round games. For example, with 6 Playoff Spots, a bracket for 8 "
+                    + "is built partially, so seeds 1 and 2 get byes while seeds 3 to 6 play the first round."),
+                new Section("3rd Place Game",
+                    "The 3rd Place Game is an extra match between the two players knocked out in the semifinals, played "
+                    + "in the final round alongside the championship. **The option appears once there are at least 4 "
+                    + "Playoff Spots.** Without it, no one is awarded third place in tournaments with 4 or more Playoff "
+                    + "Spots."),
+                new Section("Playoff Rounds",
+                    "**A playoff round corresponds to one column of the playoff bracket.** Playoff rounds share some "
+                    + "basic properties with round robin rounds, such as no repeated matchups within a round and the "
+                    + "ability to reorder unplayed games by dragging them in the schedule. Each player still in the "
+                    + "bracket plays at most once per round, and the winners move on to the next column. Unlike a "
+                    + "round robin round, a playoff round's length is fixed by the bracket: each round has half as many "
+                    + "games as the one before, down to the final."))),
         ROSTER_CHANGES("Roster Changes", MusicianSprite.SINGER, false,
             "Donec vitae neque posuere, porttitor lacus nec, dictum enim. Cras interdum "
             + "posuere felis quis feugiat. Aliquam erat volutpat.", DRAFT_SECTIONS);
