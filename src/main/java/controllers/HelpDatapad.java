@@ -1,6 +1,8 @@
 package controllers;
 
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.regex.Matcher;
 import javafx.animation.Animation;
@@ -12,6 +14,7 @@ import javafx.beans.binding.Bindings;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.geometry.Rectangle2D;
+import javafx.scene.CacheHint;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -137,7 +140,9 @@ final class HelpDatapad extends StackPane
     private final Timeline pageTurn;
     private final Timeline wheelScroll = new Timeline();
     private double wheelTarget;
-    private final VBox article = new VBox(34);
+    // Each topic's article is built once and kept, so a page turn only swaps it in.
+    private final Map<Topic, VBox> articles = new EnumMap<>(Topic.class);
+    private VBox article;
     private final StackPane topicIndex = createTopicIndex();
     // A page with no selected topic displays the index.
     private Topic visibleTopic;
@@ -153,7 +158,6 @@ final class HelpDatapad extends StackPane
         Region divider = new Region();
         divider.getStyleClass().add("datapad-divider");
 
-        article.getStyleClass().add("datapad-copy");
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.getStyleClass().add("datapad-scroll");
@@ -168,6 +172,9 @@ final class HelpDatapad extends StackPane
         beam.getStyleClass().add("datapad-page-beam");
         beam.setMouseTransparent(true);
         beam.setOpacity(0);
+        // The beam only stretches, so its glow is drawn once and reused.
+        beam.setCache(true);
+        beam.setCacheHint(CacheHint.SCALE);
         StackPane display = new StackPane(page, beam);
         display.getStyleClass().add("datapad-screen");
         StackPane screen = new StackPane(finishLayer("datapad-glass"), display);
@@ -295,6 +302,7 @@ final class HelpDatapad extends StackPane
         if(pageTurn.getStatus() == Animation.Status.RUNNING || visibleTopic == topic) return;
         wheelScroll.stop();
         page.setMouseTransparent(true);
+        holdPageImage(true);
         // The datapad hums as the page folds into the beam and opens again.
         ButtonSounds.playDatapadPage(this);
         pageTurn.playFromStart();
@@ -328,6 +336,7 @@ final class HelpDatapad extends StackPane
                 new KeyValue(page.opacityProperty(), 1)));
         turn.setOnFinished(event -> {
             page.setMouseTransparent(false);
+            holdPageImage(false);
             navigate(nextTopic);
         });
         return turn;
@@ -344,7 +353,19 @@ final class HelpDatapad extends StackPane
         page.setScaleY(1);
         page.setOpacity(1);
         page.setMouseTransparent(false);
+        holdPageImage(false);
         beam.setOpacity(0);
+    }
+
+    /**
+     * While the page squashes and opens, it is drawn from a held image rather than redrawing every line of
+     * text at each new size, which kept the turn from running smoothly. The live page returns once it settles,
+     * so the text stays crisp for reading.
+     */
+    private void holdPageImage(boolean hold)
+    {
+        page.setCache(hold);
+        page.setCacheHint(hold ? CacheHint.SCALE : CacheHint.DEFAULT);
     }
 
     /** Displays the index or a topic's article from the top of the scrolling area. */
@@ -361,9 +382,7 @@ final class HelpDatapad extends StackPane
         else
         {
             title.setText(topic.title);
-            article.getChildren().setAll(copy(topic.intro));
-            for(Section section : topic.sections)
-                article.getChildren().add(section(section.heading(), section.text()));
+            article = articles.computeIfAbsent(topic, HelpDatapad::createArticle);
             scroll.setFitToHeight(false);
             scroll.setContent(article);
             scroll.requestFocus();
@@ -374,7 +393,7 @@ final class HelpDatapad extends StackPane
     /** Eases discrete wheel ticks while letting touch and precision input use the native scroll behaviour. */
     private void scrollWheel(ScrollEvent event)
     {
-        if(scroll.getContent() != article || event.isDirect() || event.isInertia() ||
+        if(article == null || scroll.getContent() != article || event.isDirect() || event.isInertia() ||
             event.getTextDeltaYUnits() == ScrollEvent.VerticalTextScrollUnits.NONE || event.getDeltaY() == 0)
         {
             wheelScroll.stop();
@@ -396,6 +415,16 @@ final class HelpDatapad extends StackPane
             wheelScroll.playFromStart();
         }
         event.consume();
+    }
+
+    /** Builds a topic's intro and sections as one scrolling article. */
+    private static VBox createArticle(Topic topic)
+    {
+        VBox built = new VBox(34, copy(topic.intro));
+        built.getStyleClass().add("datapad-copy");
+        for(Section section : topic.sections)
+            built.getChildren().add(section(section.heading(), section.text()));
+        return built;
     }
 
     /** Keeps the glass and case shadows on static layers while the article scrolls. */
