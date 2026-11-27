@@ -39,6 +39,7 @@ import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.css.PseudoClass;
 import javafx.event.ActionEvent;
+
 // Javafx imports
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;

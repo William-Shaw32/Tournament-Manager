@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.regex.Matcher;
 import javafx.animation.Animation;
+import javafx.application.Platform;
 import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
@@ -98,7 +99,19 @@ final class HelpDatapad extends StackPane
                     + "which is the total points they've scored divided by the total points scored against them "
                     + "across all games."
                     + "\n\n**A higher ratio doesn't guarantee a higher standing. It only breaks ties between "
-                    + "players with the same number of wins.**"))),
+                    + "players with the same number of wins.**"),
+                new Section("Changing Games Each",
+                    "Games Each can still be changed during round robin play by pressing schedule Modify, then the "
+                    + "Games Each spinner. **When the change is confirmed, the schedule is regenerated from the current "
+                    + "game onwards.** Games already played are preserved, and every game still to be played is "
+                    + "regenerated to fit the new Games Each."
+                    + "\n\n**Once the tournament has started, Games Each can't be stepped freely with the spinner.** "
+                    + "Which values are possible depends on exactly which games have been played so far, so each value "
+                    + "has to be checked individually. Instead, clicking the spinner opens the "
+                    + "[Fewer, Same, More](Roster Changes#Fewer, Same, More) choice."
+                    + "\n\n**Choosing Same is not the same as cancelling.** Games Each stays the same, but the schedule "
+                    + "is still regenerated from the current game onwards, giving a fresh set of upcoming matchups. To "
+                    + "leave the schedule as it is, cancel instead."))),
         PLAYOFFS("Playoffs", MusicianSprite.KEYTAR, true,
             "Playoffs mode is a single elimination bracket that decides a champion. The top players in the round "
             + "robin standings advance into it, and **a single loss knocks a player out.** Winners move on round "
@@ -230,6 +243,8 @@ final class HelpDatapad extends StackPane
     private Topic nextTopic;
     // The section a followed link scrolls to once its page is showing
     private String pendingAnchor;
+    // The section a linked page keeps at the top of the screen until the page has finished opening
+    private String settlingAnchor;
 
     /** Builds the case and screen, with room for the musician beside the reading area. */
     private HelpDatapad(Window owner)
@@ -317,6 +332,7 @@ final class HelpDatapad extends StackPane
         window.addEventFilter(WindowEvent.WINDOW_CLOSE_REQUEST, event -> settlePageTurn());
         window.addEventHandler(WindowEvent.WINDOW_HIDDEN, event -> settlePageTurn());
         ViewerPortal.enableClosing(window);
+        scene.addPostLayoutPulseListener(this::holdAnchor);
     }
 
     /** Shares a datapad between the info buttons in the same owner window. */
@@ -422,6 +438,8 @@ final class HelpDatapad extends StackPane
         turn.setOnFinished(event -> {
             page.setMouseTransparent(false);
             holdPageImage(false);
+            holdAnchor();
+            settlingAnchor = null;
             navigate(nextTopic);
         });
         return turn;
@@ -440,6 +458,7 @@ final class HelpDatapad extends StackPane
         page.setMouseTransparent(false);
         holdPageImage(false);
         beam.setOpacity(0);
+        settlingAnchor = null;
     }
 
     /**
@@ -472,16 +491,21 @@ final class HelpDatapad extends StackPane
             scroll.setContent(article);
             scroll.requestFocus();
         }
-        double start = 0;
-        if(topic != null && pendingAnchor != null)
-        {
-            // A followed link opens its page already scrolled to the section it names.
-            scroll.applyCss();
-            scroll.layout();
-            start = anchorPosition(pendingAnchor);
-        }
+        // A followed link opens its page scrolled to the section it names. The article's height is only final
+        // once its text has wrapped at the screen's width, so the position is kept up to date after each layout
+        // until the page has opened.
+        settlingAnchor = topic == null ? null : pendingAnchor;
         pendingAnchor = null;
-        scroll.setVvalue(start);
+        scroll.setVvalue(0);
+        if(settlingAnchor != null && getScene() != null) Platform.requestNextPulse();
+    }
+
+    /** Keeps a linked section at the top of the screen while the page it opened on is still settling. */
+    private void holdAnchor()
+    {
+        if(settlingAnchor == null || scroll.getContent() != article) return;
+        double target = anchorPosition(settlingAnchor);
+        if(Math.abs(scroll.getVvalue() - target) > 1e-4) scroll.setVvalue(target);
     }
 
     /**

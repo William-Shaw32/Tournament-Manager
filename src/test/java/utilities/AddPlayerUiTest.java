@@ -3579,6 +3579,24 @@ public class AddPlayerUiTest
                 assertEquals("Round Robin", ((Label)mainInfo.getScene().lookup(".datapad-title")).getText());
                 var scroller = (javafx.scene.control.ScrollPane)mainInfo.getScene().lookup(".datapad-scroll");
                 assertTrue("The page opens at the linked section", scroller.getVvalue() > 0.3);
+                var heading = mainInfo.getScene().getRoot().lookupAll(".datapad-subheading").stream().map(Label.class::cast)
+                    .filter(label -> "The Parity Rule".equals(label.getText())).findFirst().orElseThrow();
+                double viewportTop = scroller.localToScene(scroller.getLayoutBounds()).getMinY();
+                double headingTop = heading.localToScene(heading.getLayoutBounds()).getMinY();
+                assertTrue("The linked heading sits at the top of the screen, not cut off: " + (headingTop - viewportTop),
+                    headingTop >= viewportTop - 1 && headingTop <= viewportTop + 30);
+                // The link back to Fewer, Same, More does the same, unless the section is too near the end to reach the top.
+                var back = (javafx.scene.text.Text)mainInfo.getScene().getRoot().lookupAll(".datapad-link").stream()
+                    .filter(node -> "Fewer, Same, More".equals(((javafx.scene.text.Text)node).getText())).findFirst().orElseThrow();
+                javafx.event.Event.fireEvent(back, new MouseEvent(MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0, MouseButton.PRIMARY, 1,
+                    false, false, false, false, true, false, false, false, false, true, null));
+                letAnimationRun(0.45);
+                assertEquals("Roster Changes", ((Label)mainInfo.getScene().lookup(".datapad-title")).getText());
+                var choices = mainInfo.getScene().getRoot().lookupAll(".datapad-subheading").stream().map(Label.class::cast)
+                    .filter(label -> "Fewer, Same, More".equals(label.getText())).findFirst().orElseThrow();
+                double choicesTop = choices.localToScene(choices.getLayoutBounds()).getMinY();
+                assertTrue("The Fewer, Same, More heading is not cut off: " + (choicesTop - viewportTop),
+                    choicesTop >= viewportTop - 1 && (choicesTop <= viewportTop + 30 || scroller.getVvalue() == 1));
                 ((Button)mainInfo.getScene().lookup(".datapad-home")).fire();
                 letAnimationRun(0.45);
                 assertEquals(3, mainInfo.getScene().getRoot().lookupAll(".datapad-topic").size());
