@@ -3548,7 +3548,19 @@ public class AddPlayerUiTest
                 Rectangle2D saxophone = new Rectangle2D(1024, 0, 512, 512);
                 assertEquals(saxophone, guide.getViewport());
                 assertTrue(mainInfo.getScene().getRoot().lookupAll(".datapad-subheading").stream().map(Label.class::cast)
-                    .anyMatch(heading -> "Standings and Ratio".equals(heading.getText()) && heading.isVisible()));
+                    .anyMatch(heading -> "Games Each".equals(heading.getText()) && heading.isVisible()));
+                // Text between double asterisks is set in bold, and the markers themselves never show.
+                var bold = mainInfo.getScene().getRoot().lookupAll(".datapad-strong").stream()
+                    .map(node -> ((javafx.scene.text.Text)node).getText()).toList();
+                assertTrue(bold.contains("A round is a stretch of play in which no matchup repeats."));
+                assertTrue(mainInfo.getScene().getRoot().lookupAll(".datapad-text").stream()
+                    .noneMatch(node -> ((javafx.scene.text.Text)node).getText().contains("*")));
+                // The total games formula is set with a stacked fraction, and its variables are italic in the text too.
+                var formula = mainInfo.getScene().getRoot().lookup(".datapad-formula");
+                assertNotNull("The formula is set on its own line", formula);
+                assertTrue("The fraction bar spans its parts", formula.lookup(".datapad-fraction-bar").getLayoutBounds().getWidth() > 8);
+                assertTrue(mainInfo.getScene().getRoot().lookupAll(".datapad-variable").stream()
+                    .anyMatch(node -> "pg".equals(((javafx.scene.text.Text)node).getText())));
                 ((Button)mainInfo.getScene().lookup(".datapad-home")).fire();
                 letAnimationRun(0.45);
                 assertEquals(3, mainInfo.getScene().getRoot().lookupAll(".datapad-topic").size());

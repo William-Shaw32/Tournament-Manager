@@ -64,6 +64,51 @@
     -fx-line-spacing: 4px;
 }
 
+.datapad-copy .datapad-paragraph {
+    -fx-line-spacing: 4px;
+}
+
+.datapad-copy .datapad-text {
+    -fx-font-family: "Segoe UI";
+    -fx-font-size: 18px;
+    -fx-fill: #e1f6ff;
+}
+
+/* Key ideas stand out through a heavy weight alone, in the body text's own colour */
+.datapad-copy .datapad-strong {
+    -fx-font-family: "Segoe UI Black";
+}
+
+/* Maths variables read like a textbook's, in an italic serif */
+.datapad-copy .datapad-variable {
+    -fx-font-family: "Cambria";
+    -fx-font-style: italic;
+    -fx-font-size: 19px;
+}
+
+/* A displayed formula sits centred on its own line with a stacked fraction */
+.datapad-copy .datapad-formula {
+    -fx-padding: 4px 0 4px 0;
+}
+
+.datapad-copy .datapad-math,
+.datapad-copy .datapad-math-variable {
+    -fx-font-family: "Cambria";
+    -fx-font-size: 26px;
+    -fx-fill: #8ff8ff;
+    -fx-effect: dropshadow(gaussian, rgba(80, 235, 255, 0.3), 6, 0.1, 0, 0);
+}
+
+.datapad-copy .datapad-math-variable {
+    -fx-font-style: italic;
+}
+
+.datapad-copy .datapad-fraction-bar {
+    -fx-background-color: #8ff8ff;
+    -fx-background-radius: 1px;
+    -fx-effect: dropshadow(gaussian, rgba(80, 235, 255, 0.3), 6, 0.1, 0, 0);
+}
+
 .datapad-copy .datapad-subheading {
     -fx-font-family: "Segoe UI Semibold";
     -fx-font-size: 21px;

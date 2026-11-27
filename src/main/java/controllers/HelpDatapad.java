@@ -1,10 +1,14 @@
 package controllers;
 
+import java.util.List;
+import java.util.regex.Pattern;
+import java.util.regex.Matcher;
 import javafx.animation.Animation;
 import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
 import javafx.animation.Timeline;
+import javafx.beans.binding.Bindings;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.geometry.Rectangle2D;
@@ -26,6 +30,8 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
+import javafx.scene.text.Text;
+import javafx.scene.text.TextFlow;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -35,30 +41,89 @@ import javafx.util.Duration;
 /** A help viewer with a topic index and a physical Home button beside the screen. */
 final class HelpDatapad extends StackPane
 {
+    /**
+     * A subheading and the text beneath it on a topic's page. A blank line starts a new paragraph,
+     * and text between double asterisks is bold.
+     */
+    private record Section(String heading, String text) { }
+
+    // Placeholder sections for the pages still being written
+    private static final List<Section> DRAFT_SECTIONS = List.of(
+        new Section("Praesent vitae metus",
+            "Praesent vitae metus sed arcu lacinia placerat. Sed a risus at libero condimentum ultricies. "
+            + "Maecenas nec velit eu urna volutpat pretium sit amet vitae est."),
+        new Section("Lorem nec pulvinar",
+            "Nam suscipit, lorem nec pulvinar porta, turpis ante tempus turpis, et vehicula lorem est "
+            + "at magna. Suspendisse potenti. Aenean ut lacus id nunc dignissim faucibus."),
+        new Section("Nulla facilisi",
+            "Fusce vitae consectetur enim, at commodo libero. Nulla facilisi. In vel odio mauris. "
+            + "Vivamus nec massa sit amet libero laoreet ultricies."));
+
     /** Help pages and the musicians paired with their external shortcuts. */
     enum Topic
     {
         ROUND_ROBIN("Round Robin", MusicianSprite.SAX, true,
-            "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer tincidunt felis a risus "
-            + "rhoncus, at commodo erat fermentum. Curabitur blandit sem non augue malesuada."),
+            "Round robin play pairs players into games and builds the standings as results come in. "
+            + "**Every player plays the same number of games.** It can run on its own as a full tournament, "
+            + "or decide who qualifies for the playoffs. Setting Games Each to 0 skips round robin play and goes "
+            + "straight to the playoffs.",
+            List.of(new Section("Games Each",
+                "Games Each sets how many games every player plays in round robin play. The schedule only "
+                + "repeats a matchup once every pair of players has met. **When Games Each is set to one fewer "
+                + "than the number of players, the schedule creates a full round robin where everyone plays "
+                + "everyone exactly once.** This is the default. Set it lower and some players won't meet. Set it higher and some "
+                + "matchups repeat. For example, in a tournament with 5 players, setting Games Each to 4 would "
+                + "create a full round robin where everyone plays everyone."),
+                new Section("Round Robin Rounds",
+                    "**A round is a stretch of play in which no matchup repeats.** It can be anything from a single "
+                    + "game up until a full round robin where everyone plays everyone exactly once. The schedule "
+                    + "spills over into a new round at the point where matchups would have to repeat for everyone "
+                    + "to reach the required number of games each. With a few players, that happens after only a "
+                    + "handful of games. With many players, a round can grow very large without ever spilling over."
+                    + "\n\n**Round robin rounds have no fixed length. Their length depends on the number of players "
+                    + "in the tournament.**"
+                    + "\n\nUnplayed games can be reordered within their round by dragging them in the schedule. "
+                    + "Games can't be created by hand, but regenerating the schedule before the tournament starts "
+                    + "gives a different set of matchups."),
+                new Section("The Parity Rule",
+                    "**If the number of players in the tournament is odd, then the number of games each needs to "
+                    + "be even.** In other words, the number of players and the number of games each cannot both "
+                    + "be odd. This is a fundamental mathematical rule that is required for everyone to play the "
+                    + "same number of games. Every game takes up two players' spots, so the total number of spots "
+                    + "has to be even."
+                    + "\n\nThe total number of games can be calculated from the following formula, where *p* is "
+                    + "the number of players, *g* is the number of games each, and *T* is the total number of "
+                    + "round robin games:"
+                    + "\n\n$T = pg / 2$"
+                    + "\n\nIf *p* and *g* are both odd, then *pg* is odd and *T* is not a whole number, so no "
+                    + "schedule exists."),
+                new Section("Standings and Ratio",
+                    "**Standings in round robin play are decided first by number of wins.** There are no ties, so "
+                    + "every game has a winner. Players with the same number of wins are ranked by their ratio, "
+                    + "which is the total points they've scored divided by the total points scored against them "
+                    + "across all games."
+                    + "\n\n**A higher ratio doesn't guarantee a higher standing. It only breaks ties between "
+                    + "players with the same number of wins.**"))),
         PLAYOFFS("Playoffs", MusicianSprite.KEYTAR, true,
             "Vestibulum ante ipsum primis in faucibus orci luctus et ultrices posuere cubilia "
-            + "curae. Quisque suscipit nibh sed elit hendrerit, ac cursus lacus fermentum."),
+            + "curae. Quisque suscipit nibh sed elit hendrerit, ac cursus lacus fermentum.", DRAFT_SECTIONS),
         ROSTER_CHANGES("Roster Changes", MusicianSprite.SINGER, false,
             "Donec vitae neque posuere, porttitor lacus nec, dictum enim. Cras interdum "
-            + "posuere felis quis feugiat. Aliquam erat volutpat.");
+            + "posuere felis quis feugiat. Aliquam erat volutpat.", DRAFT_SECTIONS);
 
         private final String title;
         private final MusicianSprite guide;
         private final boolean mirrorGuide;
-        private final String draftIntro;
+        private final String intro;
+        private final List<Section> sections;
 
-        Topic(String title, MusicianSprite guide, boolean mirrorGuide, String draftIntro)
+        Topic(String title, MusicianSprite guide, boolean mirrorGuide, String intro, List<Section> sections)
         {
             this.title = title;
             this.guide = guide;
             this.mirrorGuide = mirrorGuide;
-            this.draftIntro = draftIntro;
+            this.intro = intro;
+            this.sections = sections;
         }
     }
 
@@ -71,21 +136,7 @@ final class HelpDatapad extends StackPane
     private final Timeline pageTurn;
     private final Timeline wheelScroll = new Timeline();
     private double wheelTarget;
-    private final Label intro = paragraph("");
-    private final VBox standingsSection = section("Standings and Ratio",
-        "Morbi elementum augue vitae purus ullamcorper, ac mattis nisi congue. Pellentesque "
-        + "lacinia nibh non nulla egestas, vitae blandit magna ornare.");
-    private final VBox article = new VBox(20, intro,
-        section("Praesent vitae metus",
-            "Praesent vitae metus sed arcu lacinia placerat. Sed a risus at libero condimentum ultricies. "
-            + "Maecenas nec velit eu urna volutpat pretium sit amet vitae est."),
-        section("Lorem nec pulvinar",
-            "Nam suscipit, lorem nec pulvinar porta, turpis ante tempus turpis, et vehicula lorem est "
-            + "at magna. Suspendisse potenti. Aenean ut lacus id nunc dignissim faucibus."),
-        section("Nulla facilisi",
-            "Fusce vitae consectetur enim, at commodo libero. Nulla facilisi. In vel odio mauris. "
-            + "Vivamus nec massa sit amet libero laoreet ultricies."),
-        standingsSection);
+    private final VBox article = new VBox(34);
     private final StackPane topicIndex = createTopicIndex();
     // A page with no selected topic displays the index.
     private Topic visibleTopic;
@@ -102,7 +153,6 @@ final class HelpDatapad extends StackPane
         divider.getStyleClass().add("datapad-divider");
 
         article.getStyleClass().add("datapad-copy");
-        standingsSection.managedProperty().bind(standingsSection.visibleProperty());
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.getStyleClass().add("datapad-scroll");
@@ -294,7 +344,7 @@ final class HelpDatapad extends StackPane
         beam.setOpacity(0);
     }
 
-    /** Displays the index or a draft article from the top of the scrolling area. */
+    /** Displays the index or a topic's article from the top of the scrolling area. */
     private void showPage(Topic topic)
     {
         wheelScroll.stop();
@@ -308,8 +358,9 @@ final class HelpDatapad extends StackPane
         else
         {
             title.setText(topic.title);
-            intro.setText(topic.draftIntro);
-            standingsSection.setVisible(topic == Topic.ROUND_ROBIN);
+            article.getChildren().setAll(copy(topic.intro));
+            for(Section section : topic.sections)
+                article.getChildren().add(section(section.heading(), section.text()));
             scroll.setFitToHeight(false);
             scroll.setContent(article);
             scroll.requestFocus();
@@ -362,11 +413,95 @@ final class HelpDatapad extends StackPane
         return label;
     }
 
-    /** Keeps a subheading close to its paragraph within the scrolling article. */
+    /** Keeps a subheading close to its paragraphs within the scrolling article. */
     private static VBox section(String heading, String text)
     {
         Label subheading = paragraph(heading);
         subheading.getStyleClass().add("datapad-subheading");
-        return new VBox(5, subheading, paragraph(text));
+        return new VBox(5, subheading, copy(text));
     }
+
+    /**
+     * Builds article text. A blank line starts a paragraph, text between double asterisks is bold, text
+     * between single asterisks is a maths variable, and a paragraph written as {@code $T = pg / 2$} is a
+     * displayed formula with a stacked fraction.
+     */
+    private static VBox copy(String text)
+    {
+        VBox paragraphs = new VBox(10);
+        for(String paragraph : text.split("\n\n"))
+        {
+            if(paragraph.startsWith("$") && paragraph.endsWith("$"))
+            {
+                paragraphs.getChildren().add(formula(paragraph.substring(1, paragraph.length() - 1)));
+                continue;
+            }
+            TextFlow flow = new TextFlow();
+            flow.getStyleClass().add("datapad-paragraph");
+            boolean bold = false;
+            boolean variable = false;
+            Matcher marker = MARKER.matcher(paragraph);
+            int start = 0;
+            while(true)
+            {
+                boolean found = marker.find();
+                int end = found ? marker.start() : paragraph.length();
+                if(end > start)
+                    flow.getChildren().add(run(paragraph.substring(start, end), bold, variable));
+                if(!found) break;
+                if(marker.group().length() == 2) bold = !bold;
+                else variable = !variable;
+                start = marker.end();
+            }
+            paragraphs.getChildren().add(flow);
+        }
+        return paragraphs;
+    }
+
+    /** One stretch of article text in its bold or variable style. */
+    private static Text run(String text, boolean bold, boolean variable)
+    {
+        Text run = new Text(text);
+        run.getStyleClass().add("datapad-text");
+        if(bold) run.getStyleClass().add("datapad-strong");
+        if(variable) run.getStyleClass().add("datapad-variable");
+        return run;
+    }
+
+    /**
+     * Sets a formula such as {@code T = pg / 2} the way a textbook would, with italic variables and the
+     * fraction stacked over a bar, centred on its own line
+     */
+    private static HBox formula(String source)
+    {
+        String[] sides = source.split("=", 2);
+        String[] fraction = sides[1].split("/", 2);
+        Text numerator = mathText(fraction[0].trim(), true);
+        Text denominator = mathText(fraction[1].trim(), false);
+        Region bar = new Region();
+        bar.getStyleClass().add("datapad-fraction-bar");
+        VBox stacked = new VBox(3, numerator, bar, denominator);
+        stacked.setAlignment(Pos.CENTER);
+        stacked.setFillWidth(false);
+        // The bar reaches a little past the wider of the two parts.
+        bar.prefWidthProperty().bind(Bindings.createDoubleBinding(() -> Math.max(numerator.getLayoutBounds().getWidth(),
+            denominator.getLayoutBounds().getWidth()) + 8, numerator.layoutBoundsProperty(), denominator.layoutBoundsProperty()));
+        bar.setMinHeight(2);
+        bar.setPrefHeight(2);
+        bar.setMaxHeight(2);
+        HBox line = new HBox(10, mathText(sides[0].trim(), true), mathText("=", false), stacked);
+        line.setAlignment(Pos.CENTER);
+        line.getStyleClass().add("datapad-formula");
+        return line;
+    }
+
+    /** Formula text, italic for variables and upright for numbers and signs. */
+    private static Text mathText(String text, boolean variable)
+    {
+        Text math = new Text(text);
+        math.getStyleClass().add(variable ? "datapad-math-variable" : "datapad-math");
+        return math;
+    }
+
+    private static final Pattern MARKER = Pattern.compile("\\*\\*|\\*");
 }
