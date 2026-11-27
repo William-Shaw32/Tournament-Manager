@@ -1,4 +1,6 @@
 /* This is the css file for the main-view fxml file */
+@import "info-button.css";
+
 .opening-intro {
     -fx-background-color: #08091d;
     -fx-border-color: #665184;

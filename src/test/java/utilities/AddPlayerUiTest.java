@@ -20,6 +20,7 @@ import javafx.application.Platform;
 import javafx.collections.ListChangeListener;
 import javafx.event.Event;
 import javafx.fxml.FXMLLoader;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -37,6 +38,7 @@ import javafx.scene.control.Spinner;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.TableView;
 import javafx.scene.control.ListCell;
+import javafx.scene.image.ImageView;
 import javafx.scene.control.skin.VirtualFlow;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
@@ -3524,6 +3526,95 @@ public class AddPlayerUiTest
             }
             finally { stage.close(); }
         });
+    }
+
+    @Test public void infoButtonsOpenTheirTopicsWithoutApplyingRosterChanges() throws Exception
+    {
+        onFxThread(35, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                for(int index = 0; index < 4; index++) button(controller, "addPlayerButton").fire();
+                spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(4);
+                button(controller, "generateScheduleButton").fire();
+                letAnimationRun(0.25);
+                assertNull(stage.getScene().lookup("#statsInfoButton"));
+                ((Button)stage.getScene().lookup("#gamesEachInfoButton")).fire();
+                Stage mainInfo = openDatapad(stage);
+                assertEquals("Round Robin", ((Label)mainInfo.getScene().lookup(".datapad-title")).getText());
+                ImageView guide = (ImageView)mainInfo.getScene().lookup(".datapad-musician");
+                Rectangle2D saxophone = new Rectangle2D(1024, 0, 512, 512);
+                assertEquals(saxophone, guide.getViewport());
+                assertTrue(mainInfo.getScene().getRoot().lookupAll(".datapad-subheading").stream().map(Label.class::cast)
+                    .anyMatch(heading -> "Standings and Ratio".equals(heading.getText()) && heading.isVisible()));
+                ((Button)mainInfo.getScene().lookup(".datapad-home")).fire();
+                letAnimationRun(0.45);
+                assertEquals(3, mainInfo.getScene().getRoot().lookupAll(".datapad-topic").size());
+                assertEquals(saxophone, guide.getViewport());
+                mainInfo.getScene().getRoot().lookupAll(".datapad-topic").stream().map(Button.class::cast)
+                    .filter(topic -> "Playoffs".equals(topic.getText())).findFirst().orElseThrow().fire();
+                letAnimationRun(0.45);
+                assertEquals("Playoffs", ((Label)mainInfo.getScene().lookup(".datapad-title")).getText());
+                assertEquals("Browsing a different page keeps the entry-point musician", saxophone, guide.getViewport());
+                ((Button)stage.getScene().lookup("#playoffSpotsInfoButton")).fire();
+                assertSame(mainInfo, openDatapad(stage));
+                assertEquals(new Rectangle2D(1024, 512, 512, 512), guide.getViewport());
+
+                startTournament(stage, controller);
+                Schedule original = field(controller, "schedule");
+                TableView<Player> players = field(controller, "playersTableView");
+                players.getSelectionModel().selectFirst();
+                for(String buttonName : List.of("addPlayerButton", "removePlayerButton"))
+                {
+                    var checkDialog = new FutureTask<Void>(() ->
+                    {
+                        DialogPane pane = activeDialog();
+                        Stage dialog = (Stage)pane.getScene().getWindow();
+                        try
+                        {
+                            for(int step = 0; step < 60 && dialog.getOpacity() < 1; step++) letAnimationRun(0.05);
+                            ToggleButton choice = pane.lookupAll(".length-option").stream().map(ToggleButton.class::cast)
+                                .filter(ToggleButton::isSelected).findFirst().orElseThrow();
+                            Button info = (Button)pane.lookup("#rosterChangesInfoButton");
+                            assertNotNull(info);
+                            assertEquals(23, info.getPrefWidth(), 0);
+                            info.fire();
+                            Stage roster = openDatapad(dialog);
+                            assertEquals("Roster Changes", ((Label)roster.getScene().lookup(".datapad-title")).getText());
+                            ImageView rosterGuide = (ImageView)roster.getScene().lookup(".datapad-musician");
+                            assertEquals(new Rectangle2D(512, 512, 512, 512), rosterGuide.getViewport());
+                            assertFalse("The main screen datapad closes when the dialog opens its own help", mainInfo.isShowing());
+                            Event.fireEvent(roster, new WindowEvent(roster, WindowEvent.WINDOW_CLOSE_REQUEST));
+                            for(int step = 0; step < 60 && roster.isShowing(); step++) letAnimationRun(0.05);
+                            assertFalse(roster.isShowing());
+                            assertTrue(dialog.isShowing());
+                            assertTrue(choice.isSelected());
+                        }
+                        finally { ((Button)pane.lookupButton(ButtonType.CANCEL)).fire(); }
+                    }, null);
+                    Platform.runLater(checkDialog);
+                    button(controller, buttonName).fire();
+                    assertTrue("Expected a roster confirmation for " + buttonName, checkDialog.isDone());
+                    try { checkDialog.get(); }
+                    catch(Exception failure) { throw new AssertionError(failure); }
+                    assertSame(original, field(controller, "schedule"));
+                    assertEquals(4, players.getItems().size());
+                }
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    /** Finds an Info window owned by the main screen or by the active dialog. */
+    private static Stage openDatapad(Window owner)
+    {
+        Stage datapad = Window.getWindows().stream().filter(Stage.class::isInstance).map(Stage.class::cast)
+            .filter(window -> window.getOwner() == owner && "Info".equals(window.getTitle())).findFirst().orElseThrow();
+        for(int step = 0; step < 80 && datapad.getOpacity() < 1; step++) letAnimationRun(0.05);
+        assertEquals(1, datapad.getOpacity(), 0);
+        return datapad;
     }
 
     @Test public void repeatedRemovalStopsAtTwoPlayersAndAddingStillWorks() throws Exception

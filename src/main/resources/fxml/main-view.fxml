@@ -174,8 +174,16 @@
                                     <ColumnConstraints halignment="CENTER" hgrow="NEVER" minWidth="-Infinity" />
                                  </columnConstraints>
                                  <children>
-                                    <Label text="Round Robin" styleClass="schedule-stage-heading" GridPane.columnIndex="0" GridPane.rowIndex="0" />
-                                    <Label text="Playoffs" styleClass="schedule-stage-heading" GridPane.columnIndex="2" GridPane.rowIndex="0" />
+                                    <HBox alignment="CENTER" spacing="7.0" GridPane.columnIndex="0" GridPane.rowIndex="0">
+                                       <Label text="Round Robin" styleClass="schedule-stage-heading" />
+                                       <Button id="gamesEachInfoButton" text="i" styleClass="info-button" accessibleText="About Games Each"
+                                               onAction="#viewGamesEachHelp" />
+                                    </HBox>
+                                    <HBox alignment="CENTER" spacing="7.0" GridPane.columnIndex="2" GridPane.rowIndex="0">
+                                       <Label text="Playoffs" styleClass="schedule-stage-heading" />
+                                       <Button id="playoffSpotsInfoButton" text="i" styleClass="info-button" accessibleText="About Playoff Spots"
+                                               onAction="#viewPlayoffSpotsHelp" />
+                                    </HBox>
                                     <Region minHeight="1.0" prefHeight="1.0" maxHeight="1.0" maxWidth="1.7976931348623157E308" styleClass="schedule-stage-rule" GridPane.columnIndex="0" GridPane.rowIndex="1" GridPane.columnSpan="3">
                                        <GridPane.margin>
                                           <Insets top="5.0" bottom="10.0" />

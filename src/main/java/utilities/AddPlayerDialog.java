@@ -1,16 +1,20 @@
 package utilities;
 
 import java.util.OptionalInt;
+import java.util.function.Consumer;
 import data_classes.ScheduleFeasibility;
 import javafx.geometry.Pos;
+import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
+import javafx.stage.Window;
 
 /** Three stable choices, including visible unavailable options, before adding a live player. */
 public final class AddPlayerDialog extends Dialog<Integer>
@@ -54,6 +58,19 @@ public final class AddPlayerDialog extends Dialog<Integer>
         getDialogPane().lookupButton(add).disableProperty().bind(choices.selectedToggleProperty().isNull());
         setResultConverter(button -> button == add && choices.getSelectedToggle() != null
             ? (Integer)choices.getSelectedToggle().getUserData() : null);
+    }
+
+    /** Places help in the header and gives it the dialog as its owner. */
+    public void setRosterInfoAction(Consumer<Window> openInfo)
+    {
+        Button info = new Button("i");
+        info.setId("rosterChangesInfoButton");
+        info.getStyleClass().add("info-button");
+        info.setAccessibleText("About roster changes");
+        info.setTooltip(new Tooltip("About roster changes"));
+        info.setOnAction(event -> openInfo.accept(info.getScene().getWindow()));
+        getDialogPane().getStylesheets().add(getClass().getResource("/css/info-button.css").toExternalForm());
+        setGraphic(info);
     }
 
     private VBox column(String title, ToggleButton card)

@@ -374,6 +374,20 @@ public class MainController
     // Event Handlers (Called through fxml)
     // ===========================================================================================================================================
 
+    /** Opens the Round Robin page from the Games Each info button. */
+    @FXML
+    private void viewGamesEachHelp()
+    {
+        HelpDatapad.show(root.getScene().getWindow(), HelpDatapad.Topic.ROUND_ROBIN);
+    }
+
+    /** Opens the Playoffs page from its info button. */
+    @FXML
+    private void viewPlayoffSpotsHelp()
+    {
+        HelpDatapad.show(root.getScene().getWindow(), HelpDatapad.Topic.PLAYOFFS);
+    }
+
     /**
      * Opens the read-only history window or brings the existing window to the front
      * @param e The action-event that triggered the handler
@@ -639,8 +653,7 @@ public class MainController
         int completedGames = schedule.getCountedGamesPlayed();
         AddPlayerDialog dialog = new AddPlayerDialog(options, gamesEachSpinner.getValue(), expanded.size(),
             playoffGames, completedGames);
-        dialog.initOwner(root.getScene().getWindow());
-        Optional<Integer> selected = ViewerPortal.showAndWait(dialog);
+        Optional<Integer> selected = showRosterDialog(dialog);
         if(selected.isEmpty()) return;
 
         // Build first: cancellation or a construction failure cannot partially change the roster.
@@ -775,6 +788,18 @@ public class MainController
         endGameButton.setDisable(disable);
     }
 
+    /** Adds the roster info shortcut to a live Add or Remove confirmation. */
+    private Optional<Integer> showRosterDialog(AddPlayerDialog dialog)
+    {
+        Window owner = root.getScene().getWindow();
+        dialog.initOwner(owner);
+        dialog.setRosterInfoAction(dialogWindow -> {
+            HelpDatapad.close(owner);
+            HelpDatapad.show(dialogWindow, HelpDatapad.Topic.ROSTER_CHANGES);
+        });
+        return ViewerPortal.showAndWait(dialog);
+    }
+
     private void removePlayerDuringTournament()
     {
         Player departing = selectedPlayer;
@@ -789,8 +814,7 @@ public class MainController
         for(Schedule.Round round : preview.getPlayoffRounds()) playoffGames += round.getGames().size();
         AddPlayerDialog dialog = new AddPlayerDialog(options, gamesEachSpinner.getValue(), remaining.size(),
             playoffGames, preview.getCountedGamesPlayed(), true);
-        dialog.initOwner(root.getScene().getWindow());
-        Optional<Integer> selected = ViewerPortal.showAndWait(dialog);
+        Optional<Integer> selected = showRosterDialog(dialog);
         if(selected.isEmpty()) return;
 
         Schedule rebuilt = ScheduleRebuilder.rebuild(remaining, preview, selected.get());

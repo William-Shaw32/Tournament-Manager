@@ -12,7 +12,6 @@ import javafx.animation.Timeline;
 import javafx.beans.property.DoubleProperty;
 import javafx.beans.property.SimpleDoubleProperty;
 import javafx.geometry.Point2D;
-import javafx.geometry.Rectangle2D;
 import javafx.scene.Group;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -59,13 +58,14 @@ final class PodiumIntro extends Pane
     // The artwork is in three atlases with corresponding 512×512 tiles.
     private enum Musician
     {
-        BASS(230, 29, 237, 160, 478, 42, 31, 13, 17, 220, 32, Style.HOVERBOARD, 248, 468),
-        GUITAR(247, 26, 249, 161, 477, 3, 24, 0, 25, 234, 32, Style.GUITAR, 244, 292),
-        SAX(227, 26, 227, 157, 478, -52, 23, -29, 11, 191, 32, Style.SAX, 359, 129),
-        DRUMS(256, 28, 251, 162, 486, 0, 13, -3, 16, 226, 30, Style.DRUMS, 410, 229),
-        SINGER(258, 24, 259, 155, 489, -76, 13, -59, 8, 210, 27, Style.SINGER, 402, 52),
-        KEYTAR(246, 24, 249, 154, 485, 8, 21, 0, 22, 231, 28, Style.KEYTAR, 256, 276);
+        BASS(MusicianSprite.BASS, 230, 29, 237, 160, 478, 42, 31, 13, 17, 220, 32, Style.HOVERBOARD, 248, 468),
+        GUITAR(MusicianSprite.GUITAR, 247, 26, 249, 161, 477, 3, 24, 0, 25, 234, 32, Style.GUITAR, 244, 292),
+        SAX(MusicianSprite.SAX, 227, 26, 227, 157, 478, -52, 23, -29, 11, 191, 32, Style.SAX, 359, 129),
+        DRUMS(MusicianSprite.DRUMS, 256, 28, 251, 162, 486, 0, 13, -3, 16, 226, 30, Style.DRUMS, 410, 229),
+        SINGER(MusicianSprite.SINGER, 258, 24, 259, 155, 489, -76, 13, -59, 8, 210, 27, Style.SINGER, 402, 52),
+        KEYTAR(MusicianSprite.KEYTAR, 246, 24, 249, 154, 485, 8, 21, 0, 22, 231, 28, Style.KEYTAR, 256, 276);
 
+        final MusicianSprite sprite;
         final double headX;
         final double headY;
         final double collarX;
@@ -81,10 +81,11 @@ final class PodiumIntro extends Pane
         final double accentX;
         final double accentY;
 
-        Musician(double headX, double headY, double collarX, double collarY, double baseY,
+        Musician(MusicianSprite sprite, double headX, double headY, double collarX, double collarY, double baseY,
             double headDx, double headDy, double collarDx, double collarDy,
             double midHeadX, double midHeadY, Style effect, double accentX, double accentY)
         {
+            this.sprite = sprite;
             this.headX = headX;
             this.headY = headY;
             this.collarX = collarX;
@@ -145,7 +146,7 @@ final class PodiumIntro extends Pane
     private static final class Art
     {
         static final Image ARENA = image("podium-arena.png");
-        static final Image MUSICIANS = image("podium-musicians.png");
+        static final Image MUSICIANS = MusicianSprite.portraits();
         static final Image TRANSITION_POSES = image("podium-transition-poses.png");
         static final Image EMOTES = image("podium-emotes.png");
 
@@ -458,8 +459,7 @@ final class PodiumIntro extends Pane
         private SpriteLayer sprite(Image image, Musician musician)
         {
             ImageView view = new ImageView(image);
-            int index = musician.ordinal();
-            view.setViewport(new Rectangle2D(index % 3 * 512, index / 3 * 512, 512, 512));
+            view.setViewport(musician.sprite.viewport());
             view.setFitWidth(SPRITE_SIZE);
             view.setFitHeight(SPRITE_SIZE);
             view.setX(-SPRITE_SIZE / 2);
