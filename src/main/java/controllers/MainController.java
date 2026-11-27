@@ -389,6 +389,13 @@ public class MainController
         HelpDatapad.show(root.getScene().getWindow(), HelpDatapad.Topic.PLAYOFFS);
     }
 
+    /** Opens the Scoring page from the info button beside the score to win. */
+    @FXML
+    private void viewScoringHelp()
+    {
+        HelpDatapad.show(root.getScene().getWindow(), HelpDatapad.Topic.SCORING);
+    }
+
     /**
      * Opens the read-only history window or brings the existing window to the front
      * @param e The action-event that triggered the handler

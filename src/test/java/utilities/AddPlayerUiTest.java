@@ -3599,7 +3599,7 @@ public class AddPlayerUiTest
                     choicesTop >= viewportTop - 1 && (choicesTop <= viewportTop + 30 || scroller.getVvalue() == 1));
                 ((Button)mainInfo.getScene().lookup(".datapad-home")).fire();
                 letAnimationRun(0.45);
-                assertEquals(3, mainInfo.getScene().getRoot().lookupAll(".datapad-topic").size());
+                assertEquals(4, mainInfo.getScene().getRoot().lookupAll(".datapad-topic").size());
                 assertEquals(saxophone, guide.getViewport());
                 mainInfo.getScene().getRoot().lookupAll(".datapad-topic").stream().map(Button.class::cast)
                     .filter(topic -> "Playoffs".equals(topic.getText())).findFirst().orElseThrow().fire();
@@ -3609,6 +3609,9 @@ public class AddPlayerUiTest
                 ((Button)stage.getScene().lookup("#playoffSpotsInfoButton")).fire();
                 assertSame(mainInfo, openDatapad(stage));
                 assertEquals(new Rectangle2D(1024, 512, 512, 512), guide.getViewport());
+                ((Button)stage.getScene().lookup("#scoringInfoButton")).fire();
+                letAnimationRun(0.45);
+                assertEquals("Scoring", ((Label)mainInfo.getScene().lookup(".datapad-title")).getText());
 
                 startTournament(stage, controller);
                 Schedule original = field(controller, "schedule");

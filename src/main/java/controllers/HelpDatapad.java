@@ -207,7 +207,32 @@ final class HelpDatapad extends StackPane
                     + "both scores back to 0 first. Changes are also paused while schedule Modify is open, until the "
                     + "changes there are confirmed. Removing a player needs at least three players in the tournament, "
                     + "since a tournament can't run with fewer than two. Once every game has been played in a "
-                    + "tournament with no playoffs, the tournament is over and the roster is closed.")));
+                    + "tournament with no playoffs, the tournament is over and the roster is closed."))),
+        SCORING("Scoring", MusicianSprite.DRUMS, false,
+            "Each game is generally played to a fixed Score To Win. Scores are entered with the two spinners, and End "
+            + "Game records the result. **Games cannot end in a tie.**",
+            List.of(new Section("Ending a Game",
+                "**End Game becomes available once one player is ahead of the other and at least one of them has "
+                + "reached the Score To Win.** Without a Score To Win, it's available for any score that isn't a tie. "
+                + "Pressing it ends the game, records the scores, updates the standings and starts the next game. "
+                + "**Ending a game cannot be undone**, so check the scores before pressing it."),
+                new Section("Score To Win",
+                    "**The Score To Win is optional.** Leaving it empty lets players decide when a game is over. That "
+                    + "suits timed games, a set number of rallies, or games played to varying scores without changing "
+                    + "the Score To Win between every game. It can be changed at any point during the tournament, and the new "
+                    + "value applies from the current moment onwards. Games already played keep their results, and "
+                    + "every game counts toward the ratio, whatever score it was played to."),
+                new Section("Win By 2 Rule",
+                    "In many games it's common to require the winner to be ahead by 2, so a game tied at 10–10 carries "
+                    + "on until someone leads by two, such as 12–10. The Win By 2 Rule isn't enforced, **but there's no "
+                    + "need to raise the Score To Win every time the score climbs past it during a game.** No one needs "
+                    + "to finish exactly on the Score To Win. The only rule is that the winner is at or above it, so a "
+                    + "game played to 11 can end at 14–12 with the Score To Win still set to 11."),
+                new Section("Entering Scores Quickly",
+                    "Holding a spinner's up arrow, or the Up key, counts up quickly. **When counting up from below the "
+                    + "Score To Win, it stops at the Score To Win**, so the winner's score can be entered with a single "
+                    + "hold. Holding again continues past it for extended games. With no Score To Win set, holding "
+                    + "simply keeps counting.")));
 
         private final String title;
         private final MusicianSprite guide;

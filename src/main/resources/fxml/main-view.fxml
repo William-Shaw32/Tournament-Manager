@@ -126,7 +126,9 @@
                      <children>
                         <Button fx:id="endGameButton" minHeight="66.0" minWidth="165.0" mnemonicParsing="false" onAction="#endGame" prefHeight="66.0" prefWidth="195.0" styleClass="main-control" text="END GAME" />
                         <Region prefHeight="109.0" prefWidth="60.0" />
-                        <Label fx:id="statsLabel1" alignment="CENTER" minHeight="66.0" minWidth="-Infinity" prefHeight="66.0" prefWidth="180.0" text="SCORE TO WIN" styleClass="score-target-label" />
+                        <Label fx:id="statsLabel1" alignment="CENTER" minHeight="66.0" minWidth="-Infinity" prefHeight="66.0" text="SCORE TO WIN" styleClass="score-target-label" />
+                        <Region prefWidth="8.0" />
+                        <Button id="scoringInfoButton" text="i" styleClass="info-button" accessibleText="About scoring" onAction="#viewScoringHelp" />
                         <Region prefHeight="110.0" prefWidth="11.0" />
                         <TextField fx:id="scoreToWinTextField" alignment="CENTER" minHeight="66.0" minWidth="90.0" prefHeight="66.0" prefWidth="90.0" styleClass="score-target-field" />
                      </children>
