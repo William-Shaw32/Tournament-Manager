@@ -109,6 +109,26 @@
     -fx-effect: dropshadow(gaussian, rgba(80, 235, 255, 0.3), 6, 0.1, 0, 0);
 }
 
+/* List items sit slightly in from the text, each marked by a small teal diamond */
+.datapad-copy .datapad-list-item {
+    -fx-padding: 0 0 0 8px;
+}
+
+.datapad-copy .datapad-bullet {
+    -fx-background-color: #9beee5;
+    -fx-shape: "M 0 5 L 5 0 L 10 5 L 5 10 Z";
+}
+
+/* Links to other sections read as underlined teal, brightening under the pointer */
+.datapad-copy .datapad-link {
+    -fx-fill: #9beee5;
+    -fx-underline: true;
+}
+
+.datapad-copy .datapad-link:hover {
+    -fx-fill: #d2fff9;
+}
+
 .datapad-copy .datapad-subheading {
     -fx-font-family: "Segoe UI Semibold";
     -fx-font-size: 21px;

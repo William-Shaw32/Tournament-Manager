@@ -3561,6 +3561,24 @@ public class AddPlayerUiTest
                 assertTrue("The fraction bar spans its parts", formula.lookup(".datapad-fraction-bar").getLayoutBounds().getWidth() > 8);
                 assertTrue(mainInfo.getScene().getRoot().lookupAll(".datapad-variable").stream()
                     .anyMatch(node -> "pg".equals(((javafx.scene.text.Text)node).getText())));
+                // Lines starting with a dash become bullets, and the dash itself never shows.
+                ((Button)mainInfo.getScene().lookup(".datapad-home")).fire();
+                letAnimationRun(0.45);
+                mainInfo.getScene().getRoot().lookupAll(".datapad-topic").stream().map(Button.class::cast)
+                    .filter(topic -> "Roster Changes".equals(topic.getText())).findFirst().orElseThrow().fire();
+                letAnimationRun(0.45);
+                assertEquals(10, mainInfo.getScene().getRoot().lookupAll(".datapad-bullet").size());
+                assertTrue(mainInfo.getScene().getRoot().lookupAll(".datapad-text").stream()
+                    .noneMatch(node -> ((javafx.scene.text.Text)node).getText().startsWith("- ")));
+                // A link turns to the section it names, already scrolled down to it.
+                var link = (javafx.scene.text.Text)mainInfo.getScene().getRoot().lookupAll(".datapad-link").stream()
+                    .filter(node -> "Parity Rule".equals(((javafx.scene.text.Text)node).getText())).findFirst().orElseThrow();
+                javafx.event.Event.fireEvent(link, new MouseEvent(MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0, MouseButton.PRIMARY, 1,
+                    false, false, false, false, true, false, false, false, false, true, null));
+                letAnimationRun(0.45);
+                assertEquals("Round Robin", ((Label)mainInfo.getScene().lookup(".datapad-title")).getText());
+                var scroller = (javafx.scene.control.ScrollPane)mainInfo.getScene().lookup(".datapad-scroll");
+                assertTrue("The page opens at the linked section", scroller.getVvalue() > 0.3);
                 ((Button)mainInfo.getScene().lookup(".datapad-home")).fire();
                 letAnimationRun(0.45);
                 assertEquals(3, mainInfo.getScene().getRoot().lookupAll(".datapad-topic").size());

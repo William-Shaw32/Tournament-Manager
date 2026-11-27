@@ -1,5 +1,6 @@
 package controllers;
 
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +16,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.CacheHint;
+import javafx.scene.Cursor;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -51,18 +53,6 @@ final class HelpDatapad extends StackPane
      */
     private record Section(String heading, String text) { }
 
-    // Placeholder sections for the pages still being written
-    private static final List<Section> DRAFT_SECTIONS = List.of(
-        new Section("Praesent vitae metus",
-            "Praesent vitae metus sed arcu lacinia placerat. Sed a risus at libero condimentum ultricies. "
-            + "Maecenas nec velit eu urna volutpat pretium sit amet vitae est."),
-        new Section("Lorem nec pulvinar",
-            "Nam suscipit, lorem nec pulvinar porta, turpis ante tempus turpis, et vehicula lorem est "
-            + "at magna. Suspendisse potenti. Aenean ut lacus id nunc dignissim faucibus."),
-        new Section("Nulla facilisi",
-            "Fusce vitae consectetur enim, at commodo libero. Nulla facilisi. In vel odio mauris. "
-            + "Vivamus nec massa sit amet libero laoreet ultricies."));
-
     /** Help pages and the musicians paired with their external shortcuts. */
     enum Topic
     {
@@ -82,7 +72,7 @@ final class HelpDatapad extends StackPane
                     "**A round is a stretch of play in which no matchup repeats.** It can be anything from a single "
                     + "game up until a full round robin where everyone plays everyone exactly once. The schedule "
                     + "spills over into a new round at the point where matchups would have to repeat for everyone "
-                    + "to reach the required number of games each. With a few players, that happens after only a "
+                    + "to reach the required number of Games Each. With a few players, that happens after only a "
                     + "handful of games. With many players, a round can grow very large without ever spilling over."
                     + "\n\n**Round robin rounds have no fixed length. Their length depends on the number of players "
                     + "in the tournament.**"
@@ -90,17 +80,17 @@ final class HelpDatapad extends StackPane
                     + "Games can't be created by hand, but regenerating the schedule before the tournament starts "
                     + "gives a different set of matchups."),
                 new Section("The Parity Rule",
-                    "**If the number of players in the tournament is odd, then the number of games each needs to "
-                    + "be even.** In other words, the number of players and the number of games each cannot both "
+                    "**If the number of players in the tournament is odd, then the number of Games Each needs to "
+                    + "be even.** In other words, the number of players and the number of Games Each cannot both "
                     + "be odd. This is a fundamental mathematical rule that is required for everyone to play the "
                     + "same number of games. Every game takes up two players' spots, so the total number of spots "
                     + "has to be even."
                     + "\n\nThe total number of games can be calculated from the following formula, where *p* is "
-                    + "the number of players, *g* is the number of games each, and *T* is the total number of "
+                    + "the number of players, *g* is the number of Games Each, and *T* is the total number of "
                     + "round robin games:"
                     + "\n\n$T = pg / 2$"
                     + "\n\nIf *p* and *g* are both odd, then *pg* is odd and *T* is not a whole number, so no "
-                    + "schedule exists. For example, with 5 players and 3 games each, the total comes out to 7.5 games, "
+                    + "schedule exists. For example, with 5 players and 3 Games Each, the total comes out to 7.5 games, "
                     + "and half a game can't be played."),
                 new Section("Standings and Ratio",
                     "**Standings in round robin play are decided first by number of wins.** There are no ties, so "
@@ -112,7 +102,9 @@ final class HelpDatapad extends StackPane
         PLAYOFFS("Playoffs", MusicianSprite.KEYTAR, true,
             "Playoffs mode is a single elimination bracket that decides a champion. The top players in the round "
             + "robin standings advance into it, and **a single loss knocks a player out.** Winners move on round "
-            + "by round until the last two players meet in the final. Setting Playoff Spots to 0 skips playoffs "
+            + "by round until the last two players meet in the final. Once playoffs start, the stats in the players "
+            + "table are frozen, so playoff results don't change anyone's wins or ratio. Setting Playoff Spots to 0 "
+            + "skips playoffs "
             + "mode, so the round robin standings decide the final placings.",
             List.of(new Section("Playoff Spots",
                 "Playoff Spots sets how many players advance from the round robin standings into the bracket. The "
@@ -150,8 +142,59 @@ final class HelpDatapad extends StackPane
                     + "round robin round, a playoff round's length is fixed by the bracket: each round has half as many "
                     + "games as the one before, down to the final."))),
         ROSTER_CHANGES("Roster Changes", MusicianSprite.SINGER, false,
-            "Donec vitae neque posuere, porttitor lacus nec, dictum enim. Cras interdum "
-            + "posuere felis quis feugiat. Aliquam erat volutpat.", DRAFT_SECTIONS);
+            "Players can be added or removed during round robin play. This is because there are enough possible ways to "
+            + "reconfigure the schedule to accommodate the change. **Once playoffs start, the roster is locked.** "
+            + "Changing the roster would leave the bracket's shape broken. However, removing a player during the "
+            + "playoffs can be as simple as having them forfeit their game.",
+            List.of(new Section("Regenerating the Schedule",
+                "**Whenever the roster changes, the unplayed games are regenerated.** When a new player joins partway "
+                + "through, everyone else already has enough games planned to reach Games Each. If those games were "
+                + "kept, the newcomer would have no one to play. Removing a player causes the opposite problem: the "
+                + "players they were due to play would fall short of Games Each, so new games have to be found for "
+                + "them."),
+                new Section("What's Guaranteed",
+                    "**Guaranteed:**"
+                    + "\n- Every player still plays an equal number of Games Each."
+                    + "\n- Games already played between two players still in the roster are preserved."
+                    + "\n- No matchup repeats within a round."
+                    + "\n- More Games Each is always available."
+                    + "\n\n**Not guaranteed:**"
+                    + "\n- Scheduled games remain in the schedule."
+                    + "\n- The number of Games Each stays the same."
+                    + "\n- The total number of games stays the same."
+                    + "\n- Wins and points scored against a removed player still count."
+                    + "\n- Completed rounds remain complete."
+                    + "\n- Fewer Games Each is always available."),
+                new Section("Changing Games Each",
+                    "There are a couple of reasons you might want or need to change Games Each when making a roster "
+                    + "change. **The first is that the change can make the current Games Each impossible.** The most "
+                    + "common cause is the [Parity Rule](Round Robin#The Parity Rule). Adding or removing a player can "
+                    + "make the roster odd, which is an issue if Games Each is already odd."
+                    + "\n\nThe second is that even when the current Games Each still works, keeping it changes the "
+                    + "total number of games, since a different number of players playing the same number of Games "
+                    + "Each means a different number of total games. If you're aiming for a tournament of a certain "
+                    + "length, Fewer or More may get you closer to it."),
+                new Section("Fewer, Same, More",
+                    "Which values of Games Each are possible depends on exactly which games have been played so far, "
+                    + "so each value has to be checked individually. That's why every change to Games Each during a "
+                    + "tournament offers a choice of Fewer, Same and More, which does the checking for you. Fewer and "
+                    + "More offer the nearest Games Each below and above the current one that still works, and Same "
+                    + "keeps the current Games Each. **More is always available, but Fewer is not guaranteed to be.** "
+                    + "Same is always available when only Games Each is changing, and after some roster changes, but "
+                    + "a roster change can also rule it out."),
+                new Section("Removing a Player",
+                    "**Games a removed player has already played are kept as history, but no longer count.** They stay "
+                    + "in their original rounds, faded and struck through in the schedule, and they're taken out of "
+                    + "everyone's wins, points and ratio. Since those games no longer count toward Games Each either, "
+                    + "the players who played them are given new games to make up the difference. If fewer players "
+                    + "remain than there are Playoff Spots, the spots are reduced to fit."),
+                new Section("When Changes Are Blocked",
+                    "**Players can't be added or removed while the current game has a score entered.** The current game "
+                    + "is treated as an unfinished game, which is subject to regeneration, so finish the game or set "
+                    + "both scores back to 0 first. Changes are also paused while schedule Modify is open, until the "
+                    + "changes there are confirmed. Removing a player needs at least three players in the tournament, "
+                    + "since a tournament can't run with fewer than two. Once every game has been played in a "
+                    + "tournament with no playoffs, the tournament is over and the roster is closed.")));
 
         private final String title;
         private final MusicianSprite guide;
@@ -185,6 +228,8 @@ final class HelpDatapad extends StackPane
     // A page with no selected topic displays the index.
     private Topic visibleTopic;
     private Topic nextTopic;
+    // The section a followed link scrolls to once its page is showing
+    private String pendingAnchor;
 
     /** Builds the case and screen, with room for the musician beside the reading area. */
     private HelpDatapad(Window owner)
@@ -337,6 +382,8 @@ final class HelpDatapad extends StackPane
     private void navigate(Topic topic)
     {
         nextTopic = topic;
+        // A link sets its section after asking for the page; any other way of turning starts at the top.
+        pendingAnchor = null;
         if(pageTurn.getStatus() == Animation.Status.RUNNING || visibleTopic == topic) return;
         wheelScroll.stop();
         page.setMouseTransparent(true);
@@ -420,12 +467,52 @@ final class HelpDatapad extends StackPane
         else
         {
             title.setText(topic.title);
-            article = articles.computeIfAbsent(topic, HelpDatapad::createArticle);
+            article = articles.computeIfAbsent(topic, this::createArticle);
             scroll.setFitToHeight(false);
             scroll.setContent(article);
             scroll.requestFocus();
         }
-        scroll.setVvalue(0);
+        double start = 0;
+        if(topic != null && pendingAnchor != null)
+        {
+            // A followed link opens its page already scrolled to the section it names.
+            scroll.applyCss();
+            scroll.layout();
+            start = anchorPosition(pendingAnchor);
+        }
+        pendingAnchor = null;
+        scroll.setVvalue(start);
+    }
+
+    /**
+     * Follows a link to a section of a topic, turning the page if the topic is not showing,
+     * or gliding down to the section if it is
+     */
+    private void follow(Topic topic, String heading)
+    {
+        if(topic == visibleTopic && pageTurn.getStatus() != Animation.Status.RUNNING)
+        {
+            double target = anchorPosition(heading);
+            wheelScroll.stop();
+            wheelTarget = target;
+            wheelScroll.getKeyFrames().setAll(new KeyFrame(Duration.ZERO, new KeyValue(scroll.vvalueProperty(), scroll.getVvalue())),
+                new KeyFrame(Duration.millis(320), new KeyValue(scroll.vvalueProperty(), target, Interpolator.EASE_BOTH)));
+            wheelScroll.playFromStart();
+            return;
+        }
+        navigate(topic);
+        pendingAnchor = heading;
+    }
+
+    /** Where the scroll bar sits for a section's heading to reach the top of the screen. */
+    private double anchorPosition(String heading)
+    {
+        double excess = article.getLayoutBounds().getHeight() - scroll.getViewportBounds().getHeight();
+        if(excess <= 0) return 0;
+        for(var child : article.getChildren())
+            if(heading.equals(child.getUserData()))
+                return Math.clamp(child.getBoundsInParent().getMinY() / excess, 0, 1);
+        return 0;
     }
 
     /** Eases discrete wheel ticks while letting touch and precision input use the native scroll behaviour. */
@@ -456,7 +543,7 @@ final class HelpDatapad extends StackPane
     }
 
     /** Builds a topic's intro and sections as one scrolling article. */
-    private static VBox createArticle(Topic topic)
+    private VBox createArticle(Topic topic)
     {
         VBox built = new VBox(34, copy(topic.intro));
         built.getStyleClass().add("datapad-copy");
@@ -484,19 +571,22 @@ final class HelpDatapad extends StackPane
     }
 
     /** Keeps a subheading close to its paragraphs within the scrolling article. */
-    private static VBox section(String heading, String text)
+    private VBox section(String heading, String text)
     {
         Label subheading = paragraph(heading);
         subheading.getStyleClass().add("datapad-subheading");
-        return new VBox(5, subheading, copy(text));
+        VBox section = new VBox(5, subheading, copy(text));
+        // Links find the section by its heading.
+        section.setUserData(heading);
+        return section;
     }
 
     /**
      * Builds article text. A blank line starts a paragraph, text between double asterisks is bold, text
      * between single asterisks is a maths variable, and a paragraph written as {@code $T = pg / 2$} is a
-     * displayed formula with a stacked fraction.
+     * displayed formula with a stacked fraction. A link is written as {@code [text](Topic#Section heading)}.
      */
-    private static VBox copy(String text)
+    private VBox copy(String text)
     {
         VBox paragraphs = new VBox(10);
         for(String paragraph : text.split("\n\n"))
@@ -506,26 +596,76 @@ final class HelpDatapad extends StackPane
                 paragraphs.getChildren().add(formula(paragraph.substring(1, paragraph.length() - 1)));
                 continue;
             }
-            TextFlow flow = new TextFlow();
-            flow.getStyleClass().add("datapad-paragraph");
-            boolean bold = false;
-            boolean variable = false;
-            Matcher marker = MARKER.matcher(paragraph);
-            int start = 0;
-            while(true)
+            if(!paragraph.contains("\n"))
             {
-                boolean found = marker.find();
-                int end = found ? marker.start() : paragraph.length();
-                if(end > start)
-                    flow.getChildren().add(run(paragraph.substring(start, end), bold, variable));
-                if(!found) break;
-                if(marker.group().length() == 2) bold = !bold;
-                else variable = !variable;
-                start = marker.end();
+                paragraphs.getChildren().add(textFlow(paragraph));
+                continue;
             }
-            paragraphs.getChildren().add(flow);
+            // A paragraph of several lines holds a list, each line starting with a dash becoming a bullet.
+            VBox lines = new VBox(4);
+            for(String line : paragraph.split("\n"))
+                lines.getChildren().add(line.startsWith("- ") ? bullet(line.substring(2)) : textFlow(line));
+            paragraphs.getChildren().add(lines);
         }
         return paragraphs;
+    }
+
+    /**
+     * Sets one stretch of article text, bolding text between double asterisks, italicising variables,
+     * and turning links into text that turns to the section they name
+     */
+    private TextFlow textFlow(String text)
+    {
+        TextFlow flow = new TextFlow();
+        flow.getStyleClass().add("datapad-paragraph");
+        boolean bold = false;
+        boolean variable = false;
+        Matcher marker = MARKER.matcher(text);
+        int start = 0;
+        while(true)
+        {
+            boolean found = marker.find();
+            int end = found ? marker.start() : text.length();
+            if(end > start)
+                flow.getChildren().add(run(text.substring(start, end), bold, variable));
+            if(!found) break;
+            if(marker.group(1) != null)
+                flow.getChildren().add(link(marker.group(1), marker.group(2), marker.group(3), bold, variable));
+            else if(marker.group().length() == 2) bold = !bold;
+            else variable = !variable;
+            start = marker.end();
+        }
+        return flow;
+    }
+
+    /** Text that turns the datapad to another section when clicked. */
+    private Text link(String text, String topicTitle, String heading, boolean bold, boolean variable)
+    {
+        Topic topic = Arrays.stream(Topic.values()).filter(candidate -> candidate.title.equals(topicTitle))
+            .findFirst().orElseThrow(() -> new IllegalArgumentException("No info topic called " + topicTitle));
+        Text link = run(text, bold, variable);
+        link.getStyleClass().add("datapad-link");
+        link.setCursor(Cursor.HAND);
+        link.setOnMouseClicked(event -> follow(topic, heading));
+        return link;
+    }
+
+    /** One item of a list, its text wrapping beside a small glowing marker. */
+    private HBox bullet(String text)
+    {
+        Region marker = new Region();
+        marker.getStyleClass().add("datapad-bullet");
+        marker.setMinSize(7, 7);
+        marker.setPrefSize(7, 7);
+        marker.setMaxSize(7, 7);
+        // Centres the marker on the first line of text.
+        HBox.setMargin(marker, new Insets(10, 0, 0, 0));
+        TextFlow flow = textFlow(text);
+        flow.setMinWidth(0);
+        HBox.setHgrow(flow, Priority.ALWAYS);
+        HBox item = new HBox(11, marker, flow);
+        item.getStyleClass().add("datapad-list-item");
+        return item;
     }
 
     /** One stretch of article text in its bold or variable style. */
@@ -573,5 +713,5 @@ final class HelpDatapad extends StackPane
         return math;
     }
 
-    private static final Pattern MARKER = Pattern.compile("\\*\\*|\\*");
+    private static final Pattern MARKER = Pattern.compile("\\[([^\\]]+)\\]\\(([^)#]+)#([^)]+)\\)|\\*\\*|\\*");
 }

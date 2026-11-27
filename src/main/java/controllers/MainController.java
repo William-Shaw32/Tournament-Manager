@@ -21,7 +21,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 // Custom imports
 import data_classes.Game;
 import data_classes.Player;
-import data_classes.Schedule;
+import data_classes.Schedule;   
 import data_classes.ScheduleBuilder;
 import data_classes.ScheduleFeasibility;
 import data_classes.ScheduleRebuilder;
