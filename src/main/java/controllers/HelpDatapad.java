@@ -105,7 +105,8 @@ final class HelpDatapad extends StackPane
                     "Games Each can still be changed during round robin play by pressing schedule Modify, then the "
                     + "Games Each spinner. **When the change is confirmed, the schedule is regenerated from the current "
                     + "game onwards.** Games already played are preserved, and every game still to be played is "
-                    + "regenerated to fit the new Games Each."
+                    + "regenerated to fit the new Games Each. The current game is treated as an unfinished game, which is "
+                    + "subject to regeneration, so finish the game or set both scores back to 0 first."
                     + "\n\n**Once the tournament has started, Games Each can't be stepped freely with the spinner.** "
                     + "Which values are possible depends on exactly which games have been played so far, so each value "
                     + "has to be checked individually. Instead, clicking the spinner opens the "
@@ -161,7 +162,7 @@ final class HelpDatapad extends StackPane
             + "Changing the roster would leave the bracket's shape broken. However, removing a player during the "
             + "playoffs can be as simple as having them forfeit their game.",
             List.of(new Section("Regenerating the Schedule",
-                "**Whenever the roster changes, the unplayed games are regenerated.** When a new player joins partway "
+                "**Whenever the roster changes, the schedule is regenerated from the current game onwards.** When a new player joins partway "
                 + "through, everyone else already has enough games planned to reach Games Each. If those games were "
                 + "kept, the newcomer would have no one to play. Removing a player causes the opposite problem: the "
                 + "players they were due to play would fall short of Games Each, so new games have to be found for "
