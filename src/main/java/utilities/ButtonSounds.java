@@ -52,6 +52,7 @@ public final class ButtonSounds
         PLAYOFF_CARD_LAND("/audio/playoff-card-land.wav"),
         WARNING_ALERT("/audio/warning-alert.wav"),
         EDIT_CONFIRMED("/audio/edit-confirmed.wav"),
+        DATAPAD_PAGE("/audio/datapad-page.wav"),
         SCHEDULE_PICKUP("/audio/button-press.wav", -14f),
         SCHEDULE_DROP("/audio/button-press-down.wav", -8f);
 
@@ -203,6 +204,12 @@ public final class ButtonSounds
     public static void playPlayoffCardLand(Node source)
     {
         Event.fireEvent(source, new SoundRequest(Sound.PLAYOFF_CARD_LAND));
+    }
+
+    /** Plays the low power hum of the info datapad folding one page away and opening the next. */
+    public static void playDatapadPage(Node source)
+    {
+        Event.fireEvent(source, new SoundRequest(Sound.DATAPAD_PAGE));
     }
 
     public static void playSchedulePickup(Node source)

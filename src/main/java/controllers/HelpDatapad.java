@@ -37,6 +37,7 @@ import javafx.stage.Stage;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
 import javafx.util.Duration;
+import utilities.ButtonSounds;
 
 /** A help viewer with a topic index and a physical Home button beside the screen. */
 final class HelpDatapad extends StackPane
@@ -294,6 +295,8 @@ final class HelpDatapad extends StackPane
         if(pageTurn.getStatus() == Animation.Status.RUNNING || visibleTopic == topic) return;
         wheelScroll.stop();
         page.setMouseTransparent(true);
+        // The datapad hums as the page folds into the beam and opens again.
+        ButtonSounds.playDatapadPage(this);
         pageTurn.playFromStart();
     }
 
