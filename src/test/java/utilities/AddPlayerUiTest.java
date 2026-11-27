@@ -3600,12 +3600,14 @@ public class AddPlayerUiTest
                 ((Button)mainInfo.getScene().lookup(".datapad-home")).fire();
                 letAnimationRun(0.45);
                 assertEquals(4, mainInfo.getScene().getRoot().lookupAll(".datapad-topic").size());
-                assertEquals(saxophone, guide.getViewport());
+                assertEquals("The bassist guides the index", new Rectangle2D(0, 0, 512, 512), guide.getViewport());
+                assertEquals(1, guide.getOpacity(), 1e-9);
+                assertEquals(0, guide.getTranslateX(), 1e-9);
                 mainInfo.getScene().getRoot().lookupAll(".datapad-topic").stream().map(Button.class::cast)
                     .filter(topic -> "Playoffs".equals(topic.getText())).findFirst().orElseThrow().fire();
                 letAnimationRun(0.45);
                 assertEquals("Playoffs", ((Label)mainInfo.getScene().lookup(".datapad-title")).getText());
-                assertEquals("Browsing a different page keeps the entry-point musician", saxophone, guide.getViewport());
+                assertEquals("Each page brings its own guide", new Rectangle2D(1024, 512, 512, 512), guide.getViewport());
                 ((Button)stage.getScene().lookup("#playoffSpotsInfoButton")).fire();
                 assertSame(mainInfo, openDatapad(stage));
                 assertEquals(new Rectangle2D(1024, 512, 512, 512), guide.getViewport());

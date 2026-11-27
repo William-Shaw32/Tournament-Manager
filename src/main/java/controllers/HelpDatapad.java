@@ -256,6 +256,8 @@ final class HelpDatapad extends StackPane
     private final ScrollPane scroll = new ScrollPane();
     private final VBox page = new VBox(11);
     private final ImageView guide = new ImageView(MusicianSprite.portraits());
+    /** How far a guide flies to the right as it leaves or arrives with a page. */
+    private static final double GUIDE_FLIGHT = 46;
     private final Region beam = new Region();
     private final Timeline pageTurn;
     private final Timeline wheelScroll = new Timeline();
@@ -343,6 +345,8 @@ final class HelpDatapad extends StackPane
         guide.setPreserveRatio(true);
         guide.setFitHeight(116);
         guide.setMouseTransparent(true);
+        // Drawn once and reused while it flies in and out with each page turn
+        guide.setCache(true);
         StackPane.setAlignment(guide, Pos.BOTTOM_RIGHT);
         StackPane.setMargin(guide, new Insets(0, 20, 16, 0));
         getChildren().addAll(frame, guide);
@@ -394,11 +398,9 @@ final class HelpDatapad extends StackPane
         if(owner.getProperties().get(HelpDatapad.class) instanceof HelpDatapad datapad) datapad.close();
     }
 
-    /** Selects the guide at the external entry point, then opens the requested topic. */
+    /** Opens the requested topic, turning the page if the datapad is already showing. */
     private void show(Topic topic, String heading)
     {
-        guide.setViewport(topic.guide.viewport());
-        guide.setScaleX(topic.mirrorGuide ? -1 : 1);
         if(window.isShowing())
         {
             if(heading == null) navigate(topic);
@@ -480,23 +482,30 @@ final class HelpDatapad extends StackPane
             new KeyFrame(Duration.ZERO,
                 new KeyValue(page.scaleXProperty(), 1), new KeyValue(page.scaleYProperty(), 1),
                 new KeyValue(page.opacityProperty(), 1), new KeyValue(beam.opacityProperty(), 0),
-                new KeyValue(beam.scaleXProperty(), 0.72)),
+                new KeyValue(beam.scaleXProperty(), 0.72),
+                new KeyValue(guide.translateXProperty(), 0), new KeyValue(guide.opacityProperty(), 1)),
             new KeyFrame(Duration.millis(105),
                 new KeyValue(page.opacityProperty(), 0.9), new KeyValue(beam.opacityProperty(), 0.14)),
             new KeyFrame(Duration.millis(166),
                 new KeyValue(page.scaleXProperty(), 0.86, gather), new KeyValue(page.scaleYProperty(), 0.008, gather),
                 new KeyValue(page.opacityProperty(), 0, gather), new KeyValue(beam.opacityProperty(), 1, gather),
-                new KeyValue(beam.scaleXProperty(), 0.95, gather)),
+                new KeyValue(beam.scaleXProperty(), 0.95, gather),
+                // The page's guide flies off to the right as the page folds away.
+                new KeyValue(guide.translateXProperty(), GUIDE_FLIGHT, gather),
+                new KeyValue(guide.opacityProperty(), 0, gather)),
             new KeyFrame(Duration.millis(177), event -> showPage(nextTopic)),
             new KeyFrame(Duration.millis(225),
                 new KeyValue(page.scaleXProperty(), 0.86), new KeyValue(page.scaleYProperty(), 0.008),
                 new KeyValue(page.opacityProperty(), 0), new KeyValue(beam.opacityProperty(), 0.88),
-                new KeyValue(beam.scaleXProperty(), 1)),
+                new KeyValue(beam.scaleXProperty(), 1),
+                new KeyValue(guide.translateXProperty(), GUIDE_FLIGHT), new KeyValue(guide.opacityProperty(), 0)),
             new KeyFrame(Duration.millis(295),
                 new KeyValue(page.opacityProperty(), 0.95, open), new KeyValue(beam.opacityProperty(), 0, open)),
             new KeyFrame(Duration.millis(390),
                 new KeyValue(page.scaleXProperty(), 1, open), new KeyValue(page.scaleYProperty(), 1, open),
-                new KeyValue(page.opacityProperty(), 1)));
+                new KeyValue(page.opacityProperty(), 1),
+                // The new page's guide fades in and glides back into place from the right.
+                new KeyValue(guide.translateXProperty(), 0, open), new KeyValue(guide.opacityProperty(), 1, open)));
         turn.setOnFinished(event -> {
             page.setMouseTransparent(false);
             holdPageImage(false);
@@ -520,6 +529,8 @@ final class HelpDatapad extends StackPane
         page.setMouseTransparent(false);
         holdPageImage(false);
         beam.setOpacity(0);
+        guide.setTranslateX(0);
+        guide.setOpacity(1);
         settlingAnchor = null;
     }
 
@@ -539,6 +550,10 @@ final class HelpDatapad extends StackPane
     {
         wheelScroll.stop();
         visibleTopic = topic;
+        // Each page has its own guide, and the bassist looks after the index.
+        MusicianSprite musician = topic == null ? MusicianSprite.BASS : topic.guide;
+        guide.setViewport(musician.viewport());
+        guide.setScaleX(topic != null && topic.mirrorGuide ? -1 : 1);
         if(topic == null)
         {
             title.setText("Info Topics");
