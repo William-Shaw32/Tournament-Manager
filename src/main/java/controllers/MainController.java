@@ -1154,7 +1154,7 @@ public class MainController
             beginPlayoffs();
             return;
         }
-        // The first knockout game uses seeded slots, including when other players received byes.
+        // The first playoff game uses seeded slots, including when other players received byes.
         // Resolve just this matchup for the ceremony. Assign the bracket when the ceremony ends.
         Player firstPlayer = bracketOnly ? seedOrder.get(currentGame.getSlotA().getSeed() - 1) : currentGame.getPlayerA();
         Player secondPlayer = bracketOnly ? seedOrder.get(currentGame.getSlotB().getSeed() - 1) : currentGame.getPlayerB();

@@ -53,7 +53,7 @@ public class PlayoffBuilder
         ArrayList<Game.Slot> slots = new ArrayList<>();
         for(int seed : createSeedOrder(capacity))
             slots.add(seed <= numAdvancing ? new Game.Slot(seed, rankings) : null);
-        int knockout = 1;
+        int playoffRound = 1;
         Game previousLastGame = null;
         while(slots.size() > 1)
         {
@@ -74,7 +74,7 @@ public class PlayoffBuilder
                 games.add(game);
                 nextSlots.add(new Game.Slot(game));
             }
-            String name = "Knockout Round " + knockout;
+            String name = "Playoff Round " + playoffRound;
             if(complete)
             {
                 if(slots.size() == 8) name = "Quarterfinals";
@@ -95,7 +95,7 @@ public class PlayoffBuilder
             rounds.add(new Schedule.Round(name, true, games));
             previousLastGame = games.get(games.size() - 1);
             slots = nextSlots;
-            knockout++;
+            playoffRound++;
         }
         return rounds;
     }
@@ -103,8 +103,8 @@ public class PlayoffBuilder
     /**
      * This function shuffles the play order without changing bracket connections
      * It gives the previous round's last winner a game of rest whenever another matchup is available
-     * @param games The games in the new knockout round
-     * @param previousLastGame The final game in the preceding knockout round, or null for the opening round
+     * @param games The games in the new playoff round
+     * @param previousLastGame The final game in the preceding playoff round, or null for the opening round
      */
     private void orderGames(ArrayList<Game> games, Game previousLastGame)
     {
