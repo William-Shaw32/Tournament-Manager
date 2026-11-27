@@ -9,6 +9,7 @@ import java.util.regex.Matcher;
 import javafx.animation.Animation;
 import javafx.application.Platform;
 import javafx.animation.Interpolator;
+import javafx.animation.PauseTransition;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
 import javafx.animation.Timeline;
@@ -284,9 +285,19 @@ final class HelpDatapad extends StackPane
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.getStyleClass().add("datapad-scroll");
-        scroll.addEventFilter(ScrollEvent.SCROLL, this::scrollWheel);
-        scroll.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> wheelScroll.stop());
-        scroll.addEventFilter(KeyEvent.KEY_PRESSED, event -> wheelScroll.stop());
+        // Any scrolling of the reader's own lets go of a linked section being held in view.
+        scroll.addEventFilter(ScrollEvent.SCROLL, event -> {
+            settlingAnchor = null;
+            scrollWheel(event);
+        });
+        scroll.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
+            settlingAnchor = null;
+            wheelScroll.stop();
+        });
+        scroll.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            settlingAnchor = null;
+            wheelScroll.stop();
+        });
         scroll.widthProperty().addListener(ignored -> wheelScroll.stop());
         scroll.heightProperty().addListener(ignored -> wheelScroll.stop());
         VBox.setVgrow(scroll, Priority.ALWAYS);
@@ -363,9 +374,18 @@ final class HelpDatapad extends StackPane
     /** Shares a datapad between the info buttons in the same owner window. */
     static void show(Window owner, Topic topic)
     {
+        show(owner, topic, null);
+    }
+
+    /**
+     * Opens a topic scrolled to one of its sections, for an info button about something a page explains further down
+     * @param heading The section's heading, or null for the top of the page
+     */
+    static void show(Window owner, Topic topic, String heading)
+    {
         var datapad = (HelpDatapad)owner.getProperties().computeIfAbsent(HelpDatapad.class,
             key -> new HelpDatapad(owner));
-        datapad.show(topic);
+        datapad.show(topic, heading);
     }
 
     /** Closes any datapad open for this owner before help opens from another window. */
@@ -375,12 +395,29 @@ final class HelpDatapad extends StackPane
     }
 
     /** Selects the guide at the external entry point, then opens the requested topic. */
-    private void show(Topic topic)
+    private void show(Topic topic, String heading)
     {
         guide.setViewport(topic.guide.viewport());
         guide.setScaleX(topic.mirrorGuide ? -1 : 1);
-        if(window.isShowing()) navigate(topic);
-        else showPage(topic);
+        if(window.isShowing())
+        {
+            if(heading == null) navigate(topic);
+            else follow(topic, heading);
+        }
+        else
+        {
+            pendingAnchor = heading;
+            showPage(topic);
+            // The section stays in view while the window opens, then scrolling is the reader's again.
+            if(heading != null)
+            {
+                PauseTransition release = new PauseTransition(Duration.millis(900));
+                release.setOnFinished(event -> {
+                    if(pageTurn.getStatus() != Animation.Status.RUNNING) settlingAnchor = null;
+                });
+                release.play();
+            }
+        }
         ViewerPortal.show(window);
         window.toFront();
         window.requestFocus();

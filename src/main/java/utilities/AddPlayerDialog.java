@@ -63,11 +63,21 @@ public final class AddPlayerDialog extends Dialog<Integer>
     /** Places help in the header and gives it the dialog as its owner. */
     public void setRosterInfoAction(Consumer<Window> openInfo)
     {
+        setInfoAction("rosterChangesInfoButton", "About roster changes", openInfo);
+    }
+
+    /**
+     * Places an info button in the header that opens help with the dialog as its owner
+     * @param id The button's id
+     * @param about What the help is about, for its tooltip and screen readers
+     */
+    public void setInfoAction(String id, String about, Consumer<Window> openInfo)
+    {
         Button info = new Button("i");
-        info.setId("rosterChangesInfoButton");
+        info.setId(id);
         info.getStyleClass().add("info-button");
-        info.setAccessibleText("About roster changes");
-        info.setTooltip(new Tooltip("About roster changes"));
+        info.setAccessibleText(about);
+        info.setTooltip(new Tooltip(about));
         info.setOnAction(event -> openInfo.accept(info.getScene().getWindow()));
         getDialogPane().getStylesheets().add(getClass().getResource("/css/info-button.css").toExternalForm());
         setGraphic(info);

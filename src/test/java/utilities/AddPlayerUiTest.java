@@ -3653,6 +3653,39 @@ public class AddPlayerUiTest
                     assertSame(original, field(controller, "schedule"));
                     assertEquals(4, players.getItems().size());
                 }
+
+                // Adjusting Games Each during schedule Modify opens the Round Robin page at its last section.
+                button(controller, "generateScheduleButton").fire();
+                var checkAdjust = new FutureTask<Void>(() ->
+                {
+                    DialogPane pane = activeDialog();
+                    Stage dialog = (Stage)pane.getScene().getWindow();
+                    try
+                    {
+                        for(int step = 0; step < 60 && dialog.getOpacity() < 1; step++) letAnimationRun(0.05);
+                        ((Button)pane.lookup("#adjustGamesEachInfoButton")).fire();
+                        Stage help = openDatapad(dialog);
+                        letAnimationRun(0.5);
+                        assertEquals("Round Robin", ((Label)help.getScene().lookup(".datapad-title")).getText());
+                        assertEquals(new Rectangle2D(1024, 0, 512, 512),
+                            ((ImageView)help.getScene().lookup(".datapad-musician")).getViewport());
+                        var helpScroll = (javafx.scene.control.ScrollPane)help.getScene().lookup(".datapad-scroll");
+                        var section = help.getScene().getRoot().lookupAll(".datapad-subheading").stream().map(Label.class::cast)
+                            .filter(label -> "Changing Games Each".equals(label.getText())).findFirst().orElseThrow();
+                        var view = helpScroll.localToScene(helpScroll.getLayoutBounds());
+                        double top = section.localToScene(section.getLayoutBounds()).getMinY();
+                        assertTrue("The Changing Games Each heading is in view: " + (top - view.getMinY()),
+                            top >= view.getMinY() - 1 && top < view.getMaxY() - 20);
+                        Event.fireEvent(help, new WindowEvent(help, WindowEvent.WINDOW_CLOSE_REQUEST));
+                        for(int step = 0; step < 60 && help.isShowing(); step++) letAnimationRun(0.05);
+                    }
+                    finally { ((Button)pane.lookupButton(ButtonType.CANCEL)).fire(); }
+                }, null);
+                Platform.runLater(checkAdjust);
+                invoke(controller, "showGamesEachAdjustment");
+                assertTrue("Expected the Adjust Games Each dialog", checkAdjust.isDone());
+                try { checkAdjust.get(); }
+                catch(Exception failure) { throw new AssertionError(failure); }
             }
             finally { stage.close(); }
         });

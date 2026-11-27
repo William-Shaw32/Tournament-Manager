@@ -1770,7 +1770,13 @@ public class MainController
         for(Schedule.Round round : schedule.getPlayoffRounds()) playoffGames += round.getGames().size();
         AddPlayerDialog dialog = new AddPlayerDialog(options, gamesEachSpinner.getValue(), players.size(),
             playoffGames, schedule.getCountedGamesPlayed(), "Adjust Games Each");
-        dialog.initOwner(root.getScene().getWindow());
+        Window owner = root.getScene().getWindow();
+        dialog.initOwner(owner);
+        // Help opens on the Round Robin page, already down at the section on changing Games Each.
+        dialog.setInfoAction("adjustGamesEachInfoButton", "About changing Games Each", dialogWindow -> {
+            HelpDatapad.close(owner);
+            HelpDatapad.show(dialogWindow, HelpDatapad.Topic.ROUND_ROBIN, "Changing Games Each");
+        });
         Optional<Integer> selected = ViewerPortal.showAndWait(dialog);
         if(selected.isEmpty()) return;
         updatingPlayers = true;
