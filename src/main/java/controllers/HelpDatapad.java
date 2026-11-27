@@ -100,7 +100,8 @@ final class HelpDatapad extends StackPane
                     + "round robin games:"
                     + "\n\n$T = pg / 2$"
                     + "\n\nIf *p* and *g* are both odd, then *pg* is odd and *T* is not a whole number, so no "
-                    + "schedule exists."),
+                    + "schedule exists. For example, with 5 players and 3 games each, the total comes out to 7.5 games, "
+                    + "and half a game can't be played."),
                 new Section("Standings and Ratio",
                     "**Standings in round robin play are decided first by number of wins.** There are no ties, so "
                     + "every game has a winner. Players with the same number of wins are ranked by their ratio, "
