@@ -13,13 +13,9 @@ import javafx.scene.paint.Paint;
 import javafx.scene.paint.RadialGradient;
 import javafx.scene.paint.Stop;
 
-/** Assigns player colours and lights the scoreboard, standings, and bracket surfaces. */
+/** Lights the scoreboard, standings, and bracket surfaces in each player's colour. */
 public class DynamicColouringUtilities 
 {
-    private static final double[] ANCHOR_HUES = {25, 54, 133, 183, 218, 258, 312, 352};
-    // Space the first four hues widely, then fill the gaps as the roster grows.
-    private static final int[] HUE_ORDER = {3, 6, 0, 5, 2, 7, 4, 1};
-    private static final double WHITE_TEXT_LUMINANCE_LIMIT = 0.18;
     private static final CornerRadii SCORE_CARD_RADIUS = new CornerRadii(11);
     private static final CornerRadii SCORE_CARD_FACE_RADIUS = new CornerRadii(10);
     private static final Insets SCORE_CARD_INSET = new Insets(1);
@@ -28,23 +24,6 @@ public class DynamicColouringUtilities
     private static final Background EMPTY_SCORE_CARD = scoreCard(
         Color.web("#36506f"), gradient(Color.web("#19273f"), Color.web("#10192e")));
     
-    /**
-     * Assigns distinct colour families first, then subdivides the gaps between them.
-     * @param n The number of colour generated so far
-     * @param firstHue The random starting hue for this roster
-     * @return The next colour in the sequence
-     */
-    public static Color generateNextColour(int n, double firstHue)
-    {
-        int anchor = HUE_ORDER[n % HUE_ORDER.length];
-        double start = ANCHOR_HUES[anchor];
-        double end = anchor + 1 == ANCHOR_HUES.length ? ANCHOR_HUES[0] + 360 : ANCHOR_HUES[anchor + 1];
-        // Reverse the bits to visit each gap at its midpoint, quarter points, then eighth points.
-        double fraction = Integer.toUnsignedLong(Integer.reverse(n / HUE_ORDER.length)) / (double) (1L << 32);
-        double hue = firstHue + start - ANCHOR_HUES[HUE_ORDER[0]] + (end - start) * fraction;
-        return limitLuminance(Color.hsb(hue, 0.76, 0.74), WHITE_TEXT_LUMINANCE_LIMIT);
-    }
-
     public static Background emptyScoreCardBackground()
     {
         return EMPTY_SCORE_CARD;

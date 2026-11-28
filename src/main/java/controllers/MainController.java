@@ -3,7 +3,6 @@ package controllers;
 // Java imports
 import java.io.IOException;
 import java.util.function.BooleanSupplier;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -13,7 +12,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -81,6 +79,7 @@ import utilities.ButtonSounds;
 import utilities.DiscountSweep;
 import utilities.DragDropUtilities;
 import utilities.DynamicColouringUtilities;
+import utilities.PlayerColours;
 import utilities.MainControllerUtilities;
 import utilities.ScheduleDrag;
 import utilities.TextMotion;
@@ -161,7 +160,6 @@ public class MainController
     private PageMarker pageMarker;
     private FloatingNotice bracketLimitNotice;
     private Schedule shownSchedule;
-    private Queue<Color> cachedColours = new ArrayDeque<>();
     private Game currentGame;
     private final Set<Game> startedPlacementGames = Collections.newSetFromMap(new IdentityHashMap<>());
     private OpeningIntro openingIntro;
@@ -189,7 +187,6 @@ public class MainController
     private boolean lengthRegenerationPending;
     private BooleanProperty tournamentIsActive = new SimpleBooleanProperty(false);
     private int numGamesRemaining = 0;
-    private int numColoursGenerated;
     private double firstPlayerHue;
     private int scoreToWin;
     /** Whether End Game could be pressed apart from the score, and whether it is waiting on a valid score. */
@@ -607,21 +604,10 @@ public class MainController
         VisibilityFade.show(playersTableView, true);
         VisibilityFade.show(statsLabel, true);
         String name = nextPlayerName();
+        // Each new roster starts from a random hue, and every colour after it fills the biggest gap left.
         if(players.isEmpty())
-        {
             firstPlayerHue = Math.random() * 360;
-            numColoursGenerated = 0;
-            cachedColours.clear();
-        }
-        Color colour = null;
-        if(!cachedColours.isEmpty())
-            colour = cachedColours.poll();
-        else
-        {
-            colour = DynamicColouringUtilities.generateNextColour(numColoursGenerated, firstPlayerHue);
-            numColoursGenerated++;
-        }
-        Player newPlayer = new Player(name, colour);
+        Player newPlayer = new Player(name, nextPlayerColour());
         players.add(newPlayer);
         seedOrder.add(newPlayer);
         updatingPlayers = true;
@@ -641,6 +627,12 @@ public class MainController
         clearSchedule();
     }
 
+    /** The colour that stands apart most from everyone on the roster, which a removed player's gap can supply. */
+    private Color nextPlayerColour()
+    {
+        return PlayerColours.next(players.stream().map(Player::getColour).toList(), firstPlayerHue);
+    }
+
     /** Temporary names reflect the new roster size and may be duplicated. */
     private String nextPlayerName()
     {
@@ -652,9 +644,7 @@ public class MainController
     {
         if(editingBracket || playerEntryClosed()) return;
         if(blockPlayerChangeForActiveScore()) return;
-        Color colour = cachedColours.isEmpty()
-            ? DynamicColouringUtilities.generateNextColour(numColoursGenerated, firstPlayerHue) : cachedColours.peek();
-        Player newcomer = new Player(nextPlayerName(), colour);
+        Player newcomer = new Player(nextPlayerName(), nextPlayerColour());
         ArrayList<Player> expanded = new ArrayList<>(players);
         expanded.add(newcomer);
         ScheduleFeasibility.Options options = new ScheduleFeasibility(expanded, schedule)
@@ -670,8 +660,6 @@ public class MainController
         // Build first: cancellation or a construction failure cannot partially change the roster.
         Schedule rebuilt = ScheduleRebuilder.rebuild(expanded, schedule, selected.get());
         ChangeStart start = beginChange();
-        if(cachedColours.isEmpty()) numColoursGenerated++;
-        else cachedColours.poll();
         players.add(newcomer);
         seedOrder.add(newcomer);
         standingsBaseline.put(newcomer, newcomer.statistics());
@@ -730,7 +718,6 @@ public class MainController
         seedOrder.remove(selectedPlayer);
         updatingPlayers = true;
         MainControllerUtilities.updatePlayersAdvancingSpinner(playersAdvancingSpinner, players.size());
-        cachedColours.offer(selectedPlayer.getColour());
         playersTableView.getItems().setAll(players);
         MainControllerUtilities.resizePlayersTable(playersTableView, leftVBox, leftTopVBox);
         followRoster(players.size());
@@ -835,7 +822,6 @@ public class MainController
         playerRowAnimation.removing(departing);
         players.remove(departing);
         seedOrder.remove(departing);
-        cachedColours.offer(departing.getColour());
         schedule = rebuilt;
         for(Player player : players)
         {

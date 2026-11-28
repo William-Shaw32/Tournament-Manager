@@ -3859,13 +3859,13 @@ public class AddPlayerUiTest
                 {
                     spinner(controller, "player1Spinner").getValueFactory().setValue(score[0]);
                     spinner(controller, "player2Spinner").getValueFactory().setValue(score[1]);
-                    int coloursBefore = field(controller, "numColoursGenerated");
+                    var coloursBefore = ((ArrayList<Player>)field(controller, "players")).stream().map(Player::getColour).toList();
                     closeActiveScoreWarning();
                     button(controller, "addPlayerButton").fire();
                     assertSame(previous, field(controller, "schedule"));
                     assertSame(current, field(controller, "currentGame"));
                     assertEquals(4, ((ArrayList<?>)field(controller, "players")).size());
-                    assertEquals(coloursBefore, (int)field(controller, "numColoursGenerated"));
+                    assertEquals(coloursBefore, ((ArrayList<Player>)field(controller, "players")).stream().map(Player::getColour).toList());
                     assertEquals(Integer.valueOf(score[0]), spinner(controller, "player1Spinner").getValue());
                     assertEquals(Integer.valueOf(score[1]), spinner(controller, "player2Spinner").getValue());
                 }
