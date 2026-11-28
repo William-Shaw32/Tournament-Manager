@@ -128,7 +128,8 @@ final class HelpDatapad extends StackPane
                 + "to 0 for no playoffs. A bracket needs at least two players, so it skips 1. Setting it to the "
                 + "number of players sends everyone into playoffs mode."
                 + "\n\nPlayoff Spots and the 3rd Place Game can still be changed during round robin play by pressing "
-                + "Modify, changing the settings, then pressing Confirm. Once playoffs start, they're locked."),
+                + "Modify, changing the settings, then pressing Confirm. Once playoffs start, they're locked. If the "
+                + "round robin finishes with no playoffs, they can still be added until Award Victors is pressed."),
                 new Section("Seeding",
                     "When round robin play ends, each player in a playoff spot is given a seed from their place in the "
                     + "standings, so the top player is seed 1. **The bracket pairs high seeds against low seeds**, with "
@@ -208,8 +209,8 @@ final class HelpDatapad extends StackPane
                     + "is treated as an unfinished game, which is subject to regeneration, so finish the game or set "
                     + "both scores back to 0 first. Changes are also paused while schedule Modify is open, until the "
                     + "changes there are confirmed. Removing a player needs at least three players in the tournament, "
-                    + "since a tournament can't run with fewer than two. Once every game has been played in a "
-                    + "tournament with no playoffs, the tournament is over and the roster is closed."))),
+                    + "since a tournament can't run with fewer than two. In a tournament with no playoffs, the roster "
+                    + "stays open after the last game until Award Victors is pressed, which ends the tournament."))),
         SCORING("Scoring", MusicianSprite.DRUMS, false,
             "Each game is generally played to a fixed Score To Win. Scores are entered with the two spinners, and End "
             + "Game records the result. **Games cannot end in a tie.**",

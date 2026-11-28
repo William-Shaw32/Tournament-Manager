@@ -181,6 +181,9 @@ public class MainController
     private AtomicInteger displayedRoundStart = new AtomicInteger(0);
     private ArrayList<Player> seedOrder = new ArrayList<>();
     private Map<Player, Player.Statistics> standingsBaseline = new IdentityHashMap<>();
+    // A round robin with no playoffs waits after its last game until Award Victors is pressed, so playoffs
+    // or more games can still be added. Pressing it awards the placings and ends the tournament.
+    private boolean victorsAwarded;
     private boolean updatingPlayers;
     private boolean editingBracket;
     private boolean lengthRegenerationPending;
@@ -923,6 +926,11 @@ public class MainController
     private void endGame(ActionEvent e)
     {
         scoreboardTransition.finish();
+        if(awaitingVictors() && !editingBracket && !isIntroPlaying())
+        {
+            awardVictors();
+            return;
+        }
         if(currentGame == null || editingBracket || isIntroPlaying())
             return;
         if(awaitingPlayoffs())
@@ -999,6 +1007,16 @@ public class MainController
                 standingAward.finish();
                 showPlayoffIntroAfterBracket(completedRound);
             }, cutsceneAt);
+            return;
+        }
+        if(currentGame == null && awaitingVictors())
+        {
+            // The round robin is complete, but the tournament waits for Award Victors in case playoffs
+            // or more games are wanted. The game leaves the scoreboard and the standings settle.
+            clearScoreboard();
+            updateTournamentControls();
+            scoreboardTransition.play(finishedGame, null, null, null);
+            standingAward.reveal(ScoreboardTransition.FLARE_MILLIS);
             return;
         }
         if(currentGame == null)
@@ -1135,6 +1153,7 @@ public class MainController
         playerRowAnimation.clear();
         scheduleReveal.stop();
         tournamentIsActive.set(true);
+        victorsAwarded = false;
         standingsBaseline.clear();
         for(Player player : players) standingsBaseline.put(player, player.statistics());
         startEndTournamentButton.setText("End Tournament");
@@ -1216,6 +1235,7 @@ public class MainController
             
         } 
         tournamentIsActive.set(false);
+        victorsAwarded = false;
         // Restores all player rows for setup regardless of whether stats are kept
         for(Player player : players)
         {
@@ -1423,7 +1443,7 @@ public class MainController
         boolean hasGame = scoreboardHasGame();
         boolean sameGame = hasGame && playerA == start.first() && playerB == start.second();
         boolean finished = tournamentIsActive.get() && currentGame == null && !schedule.isEmpty()
-            && schedule.getNumGamesRemaining() == 0;
+            && schedule.getNumGamesRemaining() == 0 && !awaitingVictors();
         if(finished)
         {
             double cutsceneAt = playAwardsBeforeCutscene(0);
@@ -1792,7 +1812,8 @@ public class MainController
     /** Pauses play for bracket editing and applies the new bracket on confirmation. */
     private void editBracket()
     {
-        if(schedule.playoffsStarted())
+        // Covers both a started bracket and a round robin with no playoffs that has finished.
+        if(playerEntryClosed())
             return;
         scheduleReveal.stop();
         if(!editingBracket)
@@ -1892,8 +1913,9 @@ public class MainController
         playersTableView.pseudoClassStateChanged(PseudoClass.getPseudoClass("stats-frozen"), schedule.playoffsStarted());
         boolean waitingForPlayoffs = awaitingPlayoffs();
         boolean finalPending = finalIntroPending();
+        boolean victorsPending = awaitingVictors();
         boolean showingCeremony = openingIntro != null || playoffIntro != null || finalIntro != null;
-        boolean waiting = waitingForPlayoffs || finalPending || showingCeremony;
+        boolean waiting = waitingForPlayoffs || finalPending || victorsPending || showingCeremony;
         boolean playing = active && currentGame != null && currentGame.isReady() && !editingBracket && !waiting;
         gamesEachSpinner.setDisable(players.size() < 2 || (active && (!editingBracket || playerEntryClosed())));
         playersAdvancingSpinner.setDisable(players.size() < 2 || (active && !editingBracket));
@@ -1905,8 +1927,11 @@ public class MainController
         removePlayerButton.setDisable(playersTableView.getSelectionModel().getSelectedItem() == null
             || (active && (editingBracket || players.size() <= 2 || playerEntryClosed())));
         startEndTournamentButton.setDisable(editingBracket || (!active && schedule.isEmpty()));
-        endGameButton.setText(finalPending ? "Start Final" : waitingForPlayoffs ? "Start Playoffs" : "End Game");
-        endGameButton.pseudoClassStateChanged(PseudoClass.getPseudoClass("awaiting-playoffs"), waitingForPlayoffs);
+        endGameButton.setText(finalPending ? "Start Final" : waitingForPlayoffs ? "Start Playoffs"
+            : victorsPending ? "Award Victors" : "End Game");
+        // Award Victors is a step the players take, styled like Start Playoffs.
+        endGameButton.pseudoClassStateChanged(PseudoClass.getPseudoClass("awaiting-playoffs"),
+            waitingForPlayoffs || victorsPending);
         endGameAvailable = !showingCeremony && (playing || (waiting && !editingBracket));
         endGameNeedsScore = playing;
         updateEndGameButton();
@@ -1934,7 +1959,8 @@ public class MainController
         if(tournamentIsActive.get())
         {
             generateScheduleButton.setText(editingBracket ? "Confirm" : "Modify");
-            generateScheduleButton.setDisable(schedule.playoffsStarted());
+            // A finished tournament, with or without playoffs, can no longer be modified.
+            generateScheduleButton.setDisable(playerEntryClosed());
             return;
         }
         generateScheduleButton.setText(schedule.isEmpty() ? "Generate" : "Regenerate");
@@ -2009,11 +2035,48 @@ public class MainController
         return true;
     }
 
-    /** Closes entry when playoffs start or a preliminary-only tournament finishes. */
+    /**
+     * Closes entry and schedule changes when playoffs start, or once the victors of a tournament with no
+     * playoffs have been awarded
+     */
     private boolean playerEntryClosed()
     {
         return schedule.playoffsStarted() || (!schedule.isEmpty() && !schedule.hasPlayoffs()
-            && schedule.getNumGamesRemaining() == 0);
+            && schedule.getNumGamesRemaining() == 0 && victorsAwarded);
+    }
+
+    /** Whether a round robin with no playoffs has played every game and is waiting for Award Victors. */
+    private boolean awaitingVictors()
+    {
+        return tournamentIsActive.get() && !victorsAwarded && !schedule.isEmpty() && !schedule.hasPlayoffs()
+            && schedule.getNumGamesRemaining() == 0;
+    }
+
+    /**
+     * Ends a tournament with no playoffs: the top three take their places with the usual climbing award,
+     * then the podium opens. Nothing can be changed afterwards.
+     */
+    private void awardVictors()
+    {
+        standingsReorder.finish();
+        standingAward.finish();
+        Map<Player, Integer> earlierPlacements = new IdentityHashMap<>();
+        Map<Player, Boolean> earlierEliminated = new IdentityHashMap<>();
+        for(Player player : players)
+        {
+            earlierPlacements.put(player, player.getPlacement());
+            earlierEliminated.put(player, player.isEliminated());
+        }
+        victorsAwarded = true;
+        updatePlacements();
+        standingAward.hold(standingChanges(earlierPlacements, earlierEliminated, true));
+        updateTournamentControls();
+        ButtonSounds.playChangesApplied(root.getScene());
+        double cutsceneAt = playAwardsBeforeCutscene(0);
+        scoreboardTransition.waitThen(cutsceneAt, () -> {
+            standingAward.finish();
+            showPodiumIntro();
+        });
     }
 
     /**
@@ -2043,7 +2106,7 @@ public class MainController
                     getLosingPlayer(opening).setPlacement(3);
             }
         }
-        else if(!schedule.isEmpty() && schedule.getNumGamesRemaining() == 0)
+        else if(!schedule.isEmpty() && schedule.getNumGamesRemaining() == 0 && victorsAwarded)
         {
             // Uses the displayed round robin standings and leaves exact tie handling unchanged
             for(Player player : players)

@@ -1474,6 +1474,9 @@ public class AddPlayerUiTest
                     button(controller, "endGameButton").fire();
                     if(schedule.getNumGamesRemaining() > 0) settleScoreboard();
                 }
+                // A round robin with no playoffs waits for Award Victors before handing out places.
+                assertEquals("Award Victors", button(controller, "endGameButton").getText());
+                button(controller, "endGameButton").fire();
                 ArrayList<Player> standings = field(controller, "players");
                 var startTimes = standingDelays(controller);
                 assertEquals(6, startTimes.size());
@@ -1557,14 +1560,20 @@ public class AddPlayerUiTest
                     button(controller, "endGameButton").fire();
                     if(schedule.getNumGamesRemaining() > 0) settleScoreboard();
                 }
+                assertTrue("No places are awarded before Award Victors", roster.stream().allMatch(player -> player.getPlacement() == 0));
+                letAnimationRun(0.05);
+                assertTrue("No trophies show before Award Victors", table.lookupAll(".placement-trophy").stream()
+                    .noneMatch(node -> node.getScene() != null && node.isVisible()));
+                // A round robin with no playoffs waits for Award Victors before handing out places.
+                assertEquals("Award Victors", button(controller, "endGameButton").getText());
+                button(controller, "endGameButton").fire();
                 for(int place = 1; place <= 3; place++)
                 {
                     final int expected = place;
                     assertEquals("Placements are saved immediately", 1,
                         roster.stream().filter(player -> player.getPlacement() == expected).count());
                 }
-                letAnimationRun(0.05);
-                assertTrue("Trophies wait for their animation", table.lookupAll(".placement-trophy").isEmpty());
+                // Pressing Award Victors starts the climb straight away, rather than after a finished game's flare.
                 assertTrue(awardPlaying(controller));
                 assertNull("The podium waits for the award", openIntro(stage, "podiumIntro"));
 
@@ -1607,7 +1616,15 @@ public class AddPlayerUiTest
                 assertTrue(scoreboardPlaying(controller));
                 assertNull("The podium waits for the old game to leave", openIntro(stage, "podiumIntro"));
                 for(int wait = 0; wait < 40 && scoreboardPlaying(controller); wait++) letAnimationRun(0.05);
-                Stage podium = openIntro(stage, "podiumIntro");
+                assertNull("Without playoffs, the podium waits for Award Victors", openIntro(stage, "podiumIntro"));
+                assertEquals("Award Victors", button(controller, "endGameButton").getText());
+                button(controller, "endGameButton").fire();
+                Stage podium = null;
+                for(int wait = 0; wait < 80 && podium == null; wait++)
+                {
+                    letAnimationRun(0.05);
+                    podium = openIntro(stage, "podiumIntro");
+                }
                 assertNotNull(podium);
                 Button continueButton = (Button)podium.getScene().lookup("#continuePodiumIntro");
                 assertNotNull(continueButton);
@@ -2052,11 +2069,13 @@ public class AddPlayerUiTest
                     {
                         assertEquals(0, reduced.getNumGamesRemaining());
                         assertNull(field(controller, "currentGame"));
-                        assertTrue(button(controller, "addPlayerButton").isDisabled());
-                        // Finishing by an edit plays the same ending as the last game: the game leaves the
-                        // scoreboard, the medals and eliminations animate, and then the podium opens.
+                        // Finishing by an edit waits for Award Victors, just like the last game does.
+                        assertFalse(button(controller, "addPlayerButton").isDisabled());
                         assertTrue("The game unloads", (boolean)invoke(field(controller, "scoreboardTransition"), "isPlaying"));
+                        assertEquals("Award Victors", button(controller, "endGameButton").getText());
+                        button(controller, "endGameButton").fire();
                         assertTrue("The medals animate", (boolean)invoke(field(controller, "standingAward"), "isPlaying"));
+                        assertTrue(button(controller, "addPlayerButton").isDisabled());
                         finishCeremony(stage, "podiumIntro");
                     }
                     else
@@ -2166,6 +2185,7 @@ public class AddPlayerUiTest
                     spinner(controller, "player1Spinner").getValueFactory().setValue(11);
                     button(controller, "endGameButton").fire();
                 }
+                button(controller, "endGameButton").fire(); // Award Victors.
                 finishCeremony(stage, "podiumIntro"); // End Tournament stays blocked until the podium closes.
                 ArrayList<Player> roster = field(controller, "players");
                 var kept = new java.util.IdentityHashMap<Player, Player.Statistics>();
@@ -3528,6 +3548,40 @@ public class AddPlayerUiTest
         });
     }
 
+    @Test public void aRoundRobinWaitsForAwardVictorsBeforeLocking() throws Exception
+    {
+        onFxThread(35, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                dragSchedule(controller, 3, 2);
+                startTournament(stage, controller);
+                settleScoreboard();
+                Button modify = button(controller, "generateScheduleButton");
+                assertFalse("Modify is available during round robin play", modify.isDisabled());
+                Schedule schedule = field(controller, "schedule");
+                while(schedule.getNumGamesRemaining() > 0)
+                {
+                    spinner(controller, "player1Spinner").getValueFactory().setValue(11);
+                    button(controller, "endGameButton").fire();
+                    if(schedule.getNumGamesRemaining() > 0) settleScoreboard();
+                }
+                assertFalse("Until the victors are awarded, playoffs can still be added", modify.isDisabled());
+                assertEquals("Award Victors", button(controller, "endGameButton").getText());
+                button(controller, "endGameButton").fire();
+                assertTrue("Once the victors are awarded, nothing can be modified", modify.isDisabled());
+                invoke(controller, "editBracket");
+                assertFalse("A stale press cannot reopen the settings", (boolean)field(controller, "editingBracket"));
+                assertFalse(schedule.hasPlayoffs());
+                for(int wait = 0; wait < 80 && scoreboardPlaying(controller); wait++) letAnimationRun(0.05);
+                finishCeremony(stage, "podiumIntro");
+            }
+            finally { stage.close(); }
+        });
+    }
+
     @Test public void infoButtonsOpenTheirTopicsWithoutApplyingRosterChanges() throws Exception
     {
         onFxThread(35, () ->
@@ -3878,6 +3932,8 @@ public class AddPlayerUiTest
                 Schedule completed = field(controller, "schedule");
                 assertEquals(0, completed.getNumGamesRemaining());
                 assertFalse(completed.hasPlayoffs());
+                assertFalse("The roster stays open until the victors are awarded", button(controller, "addPlayerButton").isDisabled());
+                button(controller, "endGameButton").fire(); // Award Victors.
                 ArrayList<Player> roster = field(controller, "players");
                 assertTrue(roster.stream().anyMatch(player -> player.getPlacement() == 1));
                 assertTrue(button(controller, "addPlayerButton").isDisabled());
@@ -3998,9 +4054,9 @@ public class AddPlayerUiTest
                 spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(0);
                 button(controller, "generateScheduleButton").fire();
                 assertNull(field(controller, "currentGame"));
-                assertTrue(button(controller, "endGameButton").isDisabled());
-                // Without playoffs the finished round robin completes the tournament, so the podium follows.
-                finishCeremony(stage, "podiumIntro");
+                // Without playoffs the finished round robin waits for Award Victors, so playoffs can still be added.
+                assertEquals("Award Victors", button(controller, "endGameButton").getText());
+                assertFalse(button(controller, "endGameButton").isDisabled());
                 button(controller, "generateScheduleButton").fire();
                 spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(2);
                 button(controller, "generateScheduleButton").fire();
