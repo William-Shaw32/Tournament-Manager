@@ -5,24 +5,49 @@ import java.util.List;
 import javafx.scene.paint.Color;
 
 /**
- * Chooses each new player's colour to stand apart as far as possible from the colours already on the roster.
- * Every colour shares one vividness, so the set reads as a single family, and takes one of two close lightness
- * levels, both dark enough for white text. Distance is measured in OKLab, where equal distances look equally
- * different, and also as seen with red or green colour blindness, so no pair only differs to some players.
- * The search never runs out: it always finds the biggest gap left, including one a removed player leaves.
+ * Chooses each new player's colour from a hand-picked space-funk palette, always taking the colour that stands
+ * furthest apart from everyone already on the roster. A removed player's colour becomes free again, so it is
+ * the first to be reused. Beyond the palette, new colours are siblings of the palette colours: always shifted
+ * in hue, sometimes in shade as well, and never sharing a hue with anyone on the roster. Every colour is dark
+ * enough for white text, and the search never runs out.
  */
 public final class PlayerColours
 {
-    /** The deeper and brighter shades every colour is drawn at, as OKLab lightness. */
-    private static final double[] LIGHTNESS_LEVELS = {0.54, 0.45};
-    /** The shared vividness, as OKLab chroma. Hues the screen cannot show this vividly come as close as they can. */
-    private static final double TARGET_CHROMA = 0.13;
+    /**
+     * Ten colours, each as vivid as the screen allows while staying dark enough for white text. The tangerine
+     * alone is a little brighter, since dark orange looks like rust.
+     */
+    static final List<Color> PALETTE = List.of(
+        Color.web("#d12c81"), // Hot Pink
+        Color.web("#d92831"), // Laser Red
+        // Orange only reads as orange when bright, so this one is lighter than the rest rather than looking rusty.
+        // Its bold, shadowed white names keep a 3.1:1 contrast, above the 3:1 needed for large text.
+        Color.web("#e87100"), // Neon Tangerine
+        Color.web("#00853b"), // Neon Green
+        Color.web("#008171"), // Teal Wave
+        Color.web("#007e93"), // Electric Cyan
+        Color.web("#0074b7"), // Starlight Blue
+        Color.web("#6154ec"), // Ultraviolet
+        Color.web("#9645dc"), // Cosmic Purple
+        Color.web("#be2eb8")); // Magenta Pulse
+
+    /** The brightest a colour may be, as relative luminance, for white text to stay readable on it. */
+    static final double WHITE_TEXT_LUMINANCE_LIMIT = 0.18;
     /** How much a change of shade counts compared with a change of hue. */
     private static final double SHADE_WEIGHT = 0.35;
     /** How much the colour-blind difference adds to the full-vision one. */
     private static final double COLOUR_BLIND_SHARE = 0.3;
-    /** Hue steps tried in the first, coarse search, before the best one is refined. */
-    private static final int HUE_STEPS = 360;
+    /** The widest hue shift a sibling takes from its palette colour, in degrees. */
+    private static final double SIBLING_REACH = 14;
+    /** Shade changes a sibling may take alongside its hue shift, as OKLab lightness. */
+    private static final double[] SIBLING_SHADES = {0, -0.06, 0.03};
+    /**
+     * The yellow and lime hues, in OKLCH degrees, that cannot be vivid while dark enough for white text and turn
+     * brownish or olive instead. The palette leaves them out, and siblings never shift into them.
+     */
+    static final double YELLOW_START = 62, YELLOW_END = 138;
+    /** Colours closer in hue than this, in degrees, count as sharing a hue. */
+    private static final double SAME_HUE = 0.5;
     /** Linear RGB as seen with protanopia and deuteranopia (Machado, Oliveira and Fernandes, 2009). */
     private static final double[][][] COLOUR_BLIND_VIEWS = {
         {{0.152286, 1.052583, -0.204868}, {0.114503, 0.786281, 0.099216}, {-0.003882, -0.048116, 1.051998}},
@@ -36,44 +61,71 @@ public final class PlayerColours
     /**
      * Picks the next player's colour
      * @param taken The colours of the players already on the roster
-     * @param firstHue The hue, in degrees, for the first player of a roster
+     * @param firstHue A random hue, in degrees, that chooses which palette colour a new roster starts with
      * @return The colour whose closest neighbour on the roster is as far away as possible
      */
     public static Color next(List<Color> taken, double firstHue)
     {
         if(taken.isEmpty())
-            return colour(LIGHTNESS_LEVELS[0], firstHue);
+        {
+            // A new roster starts with whichever palette colour is nearest the random hue.
+            Color start = PALETTE.getFirst();
+            for(Color colour : PALETTE)
+                if(hueGap(hue(colour), firstHue) < hueGap(hue(start), firstHue)) start = colour;
+            return start;
+        }
         List<Seen> roster = new ArrayList<>(taken.size());
-        for(Color colour : taken) roster.add(seen(colour));
+        List<Double> takenHues = new ArrayList<>(taken.size());
+        for(Color colour : taken)
+        {
+            roster.add(seen(colour));
+            takenHues.add(hue(colour));
+        }
 
-        // A coarse pass over every hue at both shades finds the biggest gap.
-        int bestLevel = 0;
-        double bestHue = firstHue;
+        // The palette comes first, including any colour a removed player has given back.
+        List<Color> unused = new ArrayList<>();
+        for(Color colour : PALETTE)
+            if(!taken.contains(colour)) unused.add(colour);
+        if(!unused.isEmpty())
+            return furthest(unused, roster);
+
+        // Then siblings of the palette colours, at finer hue steps whenever the coarser ones are all taken.
+        for(double step = 2; ; step /= 2)
+        {
+            List<Color> siblings = new ArrayList<>();
+            for(Color parent : PALETTE)
+            {
+                double[] lab = toOklab(linear(parent));
+                double parentHue = hue(parent);
+                for(double shift = step; shift <= SIBLING_REACH; shift += step)
+                    for(double direction : new double[] {-1, 1})
+                    {
+                        double siblingHue = parentHue + direction * shift;
+                        if(sharesHue(siblingHue, takenHues) || isYellow(siblingHue)) continue;
+                        for(double shade : SIBLING_SHADES)
+                            siblings.add(colour(lab[0] + shade, Math.hypot(lab[1], lab[2]), siblingHue));
+                    }
+            }
+            if(!siblings.isEmpty())
+                return furthest(siblings, roster);
+        }
+    }
+
+    /** The candidate whose closest neighbour on the roster is furthest away. */
+    private static Color furthest(List<Color> candidates, List<Seen> roster)
+    {
+        Color best = candidates.getFirst();
         double bestScore = -1;
-        for(int level = 0; level < LIGHTNESS_LEVELS.length; level++)
-            for(int step = 0; step < HUE_STEPS; step++)
+        for(Color candidate : candidates)
+        {
+            double score = closest(candidate, roster);
+            if(score > bestScore)
             {
-                double hue = firstHue + step * 360.0 / HUE_STEPS;
-                double score = closest(colour(LIGHTNESS_LEVELS[level], hue), roster);
-                if(score > bestScore)
-                {
-                    bestScore = score;
-                    bestLevel = level;
-                    bestHue = hue;
-                }
+                bestScore = score;
+                best = candidate;
             }
-        // Then the hue is refined continuously within that gap, halving the step each time.
-        for(double step = 360.0 / HUE_STEPS / 2; step > 0.01; step /= 2)
-            for(double hue : new double[] {bestHue - step, bestHue + step})
-            {
-                double score = closest(colour(LIGHTNESS_LEVELS[bestLevel], hue), roster);
-                if(score > bestScore)
-                {
-                    bestScore = score;
-                    bestHue = hue;
-                }
-            }
-        return colour(LIGHTNESS_LEVELS[bestLevel], bestHue);
+        }
+        return best;
     }
 
     /**
@@ -95,10 +147,38 @@ public final class PlayerColours
         return closest;
     }
 
+    /** Whether a hue falls in the yellow region the palette stays clear of. */
+    static boolean isYellow(double hue)
+    {
+        double wrapped = (hue % 360 + 360) % 360;
+        return wrapped > YELLOW_START && wrapped < YELLOW_END;
+    }
+
+    private static boolean sharesHue(double hue, List<Double> takenHues)
+    {
+        for(double taken : takenHues)
+            if(hueGap(hue, taken) < SAME_HUE) return true;
+        return false;
+    }
+
+    /** The difference between two hues around the colour wheel, in degrees. */
+    private static double hueGap(double first, double second)
+    {
+        double gap = Math.abs(first - second) % 360;
+        return Math.min(gap, 360 - gap);
+    }
+
+    /** A colour's hue in OKLCH, in degrees. */
+    static double hue(Color colour)
+    {
+        double[] lab = toOklab(linear(colour));
+        return (Math.toDegrees(Math.atan2(lab[2], lab[1])) + 360) % 360;
+    }
+
     /** A colour as it looks with full colour vision and with each kind of colour blindness. */
     private static Seen seen(Color colour)
     {
-        double[] linear = {toLinear(colour.getRed()), toLinear(colour.getGreen()), toLinear(colour.getBlue())};
+        double[] linear = linear(colour);
         double[][] views = new double[1 + COLOUR_BLIND_VIEWS.length][];
         views[0] = toOklab(linear);
         for(int i = 0; i < COLOUR_BLIND_VIEWS.length; i++)
@@ -106,28 +186,48 @@ public final class PlayerColours
         return new Seen(views);
     }
 
-    /** The colour at a lightness level and hue, as vivid as the shared chroma, or as the screen allows. */
-    static Color colour(double lightness, double hue)
+    /**
+     * The colour at a lightness, chroma and hue, made less vivid if the screen cannot show it and darker if
+     * white text would not be readable on it
+     */
+    private static Color colour(double lightness, double chroma, double hue)
     {
         double radians = Math.toRadians(hue);
-        double low = 0, high = TARGET_CHROMA;
-        if(inGamut(lightness, high, radians)) low = high;
-        else
-            for(int i = 0; i < 30; i++)
-            {
-                double middle = (low + high) / 2;
-                if(inGamut(lightness, middle, radians)) low = middle;
-                else high = middle;
-            }
-        double[] linear = toLinear(lightness, low * Math.cos(radians), low * Math.sin(radians));
-        return Color.color(toSrgb(linear[0]), toSrgb(linear[1]), toSrgb(linear[2]));
+        double shade = lightness;
+        double vividness = 0;
+        for(; shade > 0.2; shade -= 0.005)
+        {
+            vividness = mostVivid(shade, chroma, radians);
+            double[] rgb = toLinear(shade, vividness * Math.cos(radians), vividness * Math.sin(radians));
+            if(luminance(rgb) <= WHITE_TEXT_LUMINANCE_LIMIT) break;
+        }
+        double[] rgb = toLinear(shade, vividness * Math.cos(radians), vividness * Math.sin(radians));
+        return Color.color(toSrgb(rgb[0]), toSrgb(rgb[1]), toSrgb(rgb[2]));
+    }
+
+    /** The highest chroma up to the one wanted that the screen can show at this lightness and hue. */
+    private static double mostVivid(double lightness, double chroma, double radians)
+    {
+        if(inGamut(lightness, chroma, radians)) return chroma;
+        double low = 0, high = chroma;
+        for(int i = 0; i < 30; i++)
+        {
+            double middle = (low + high) / 2;
+            if(inGamut(lightness, middle, radians)) low = middle;
+            else high = middle;
+        }
+        return low;
     }
 
     private static boolean inGamut(double lightness, double chroma, double radians)
     {
-        double[] linear = toLinear(lightness, chroma * Math.cos(radians), chroma * Math.sin(radians));
-        return Math.min(linear[0], Math.min(linear[1], linear[2])) >= 0
-            && Math.max(linear[0], Math.max(linear[1], linear[2])) <= 1;
+        double[] rgb = toLinear(lightness, chroma * Math.cos(radians), chroma * Math.sin(radians));
+        return Math.min(rgb[0], Math.min(rgb[1], rgb[2])) >= 0 && Math.max(rgb[0], Math.max(rgb[1], rgb[2])) <= 1;
+    }
+
+    private static double luminance(double[] rgb)
+    {
+        return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
     }
 
     private static double distance(double[] first, double[] second)
@@ -167,6 +267,11 @@ public final class PlayerColours
             4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
             -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
             -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s};
+    }
+
+    private static double[] linear(Color colour)
+    {
+        return new double[] {toLinear(colour.getRed()), toLinear(colour.getGreen()), toLinear(colour.getBlue())};
     }
 
     private static double toLinear(double channel)

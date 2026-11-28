@@ -1,14 +1,16 @@
 package utilities;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import javafx.scene.paint.Color;
 import org.junit.Test;
 
-/** Checks that player colours stay readable, consistent, and as far apart as the roster allows. */
+/** Checks that player colours come from the palette first, stay readable, and never share a hue. */
 public class PlayerColoursTest
 {
     /** Builds a roster's colours one player at a time. */
@@ -29,61 +31,49 @@ public class PlayerColoursTest
         return channel <= 0.04045 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4);
     }
 
-    /** OKLab lightness, which is how the two shades are defined. */
-    private static double lightness(Color colour)
+    private static double hueGap(Color first, Color second)
     {
-        double r = linear(colour.getRed()), g = linear(colour.getGreen()), b = linear(colour.getBlue());
-        double l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
-        double m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
-        double s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
-        return 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
+        double gap = Math.abs(PlayerColours.hue(first) - PlayerColours.hue(second)) % 360;
+        return Math.min(gap, 360 - gap);
     }
 
-    @Test public void everyColourKeepsWhiteTextReadableAndUsesOneOfTwoShades()
+    @Test public void theFirstTenPlayersGetTheWholePalette()
     {
-        for(double firstHue : new double[] {0, 97, 211})
-            for(Color colour : roster(40, firstHue))
-            {
-                assertTrue("White text stays readable", luminance(colour) <= 0.18);
-                double shade = lightness(colour);
-                assertTrue("Each colour is one of the two shades: " + shade,
-                    Math.abs(shade - 0.54) < 0.002 || Math.abs(shade - 0.45) < 0.002);
-            }
-    }
-
-    @Test public void theFirstColourFollowsTheRandomStartingHue()
-    {
-        assertEquals(PlayerColours.colour(0.54, 140), PlayerColours.next(List.of(), 140));
-    }
-
-    @Test public void aNewPlayerFillsTheGapLeftByARemovedOne()
-    {
-        List<Color> colours = roster(8, 30);
-        Color removed = colours.remove(3);
-        Color refill = PlayerColours.next(colours, 30);
-        Color elsewhere = colours.getFirst();
-        assertTrue("The newcomer lands near the colour that left, not beside someone still playing",
-            distance(refill, removed) < distance(refill, elsewhere));
-    }
-
-    @Test public void largerRostersKeepTheirColoursApart()
-    {
-        for(int size : new int[] {4, 8, 12, 20})
+        for(double firstHue : new double[] {0, 97, 211, 300})
         {
-            List<Color> colours = roster(size, 63);
-            double closest = Double.MAX_VALUE;
-            for(int i = 0; i < colours.size(); i++)
-                for(int j = i + 1; j < colours.size(); j++)
-                    closest = Math.min(closest, distance(colours.get(i), colours.get(j)));
-            assertTrue("No two of " + size + " colours are near duplicates: " + closest, closest > 0.03);
+            List<Color> colours = roster(10, firstHue);
+            assertEquals(new HashSet<>(PlayerColours.PALETTE), new HashSet<>(colours));
         }
     }
 
-    /** Plain RGB distance, enough to tell which colour is nearer. */
-    private static double distance(Color first, Color second)
+    @Test public void theRandomStartingHueChoosesTheFirstPaletteColour()
     {
-        double r = first.getRed() - second.getRed(), g = first.getGreen() - second.getGreen(),
-            b = first.getBlue() - second.getBlue();
-        return Math.sqrt(r * r + g * g + b * b);
+        Color ultraviolet = Color.web("#6154ec");
+        assertEquals(ultraviolet, PlayerColours.next(List.of(), PlayerColours.hue(ultraviolet) + 4));
+    }
+
+    @Test public void aRemovedPlayersColourIsTheFirstToBeReused()
+    {
+        List<Color> colours = roster(10, 30);
+        Color removed = colours.remove(5);
+        assertEquals(removed, PlayerColours.next(colours, 30));
+    }
+
+    @Test public void beyondThePaletteEveryColourStaysReadableWithItsOwnHue()
+    {
+        List<Color> colours = roster(60, 140);
+        for(Color colour : colours.subList(10, colours.size()))
+            assertTrue("White text stays readable", luminance(colour) <= PlayerColours.WHITE_TEXT_LUMINANCE_LIMIT + 1e-9);
+        for(Color colour : PlayerColours.PALETTE)
+            assertTrue("Bold white names stay readable on every palette colour",
+                1.05 / (luminance(colour) + 0.05) >= 3.0);
+        for(int i = 0; i < colours.size(); i++)
+            for(int j = i + 1; j < colours.size(); j++)
+                assertTrue("Players " + (i + 1) + " and " + (j + 1) + " share a hue", hueGap(colours.get(i), colours.get(j)) >= 0.4);
+        for(Color colour : colours.subList(10, colours.size()))
+            assertFalse("Siblings are new colours, not palette repeats", PlayerColours.PALETTE.contains(colour));
+        for(Color colour : colours)
+            assertFalse("No colour lands in the muddy yellow region: " + PlayerColours.hue(colour),
+                PlayerColours.isYellow(PlayerColours.hue(colour)));
     }
 }
