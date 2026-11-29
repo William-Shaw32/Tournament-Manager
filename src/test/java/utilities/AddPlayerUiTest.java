@@ -3582,6 +3582,37 @@ public class AddPlayerUiTest
         });
     }
 
+    @Test public void setupRosterChangesStartThePlayoffSettingsOver() throws Exception
+    {
+        onFxThread(() ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                for(int i = 0; i < 5; i++) button(controller, "addPlayerButton").fire();
+                Spinner<Integer> spots = spinner(controller, "playersAdvancingSpinner");
+                CheckBox thirdPlace = field(controller, "thirdPlaceGameCheckBox");
+                spots.getValueFactory().setValue(4);
+                thirdPlace.setSelected(true);
+                button(controller, "addPlayerButton").fire();
+                assertEquals("Adding a player resets the playoff spots", Integer.valueOf(0), spots.getValue());
+                assertFalse("and the third place game", thirdPlace.isSelected());
+                assertEquals(Integer.valueOf(5), spinner(controller, "gamesEachSpinner").getValue());
+
+                spots.getValueFactory().setValue(4);
+                thirdPlace.setSelected(true);
+                TableView<Player> table = field(controller, "playersTableView");
+                table.getSelectionModel().selectLast();
+                button(controller, "removePlayerButton").fire();
+                assertEquals("Removing a player resets them too", Integer.valueOf(0), spots.getValue());
+                assertFalse(thirdPlace.isSelected());
+                assertEquals(Integer.valueOf(4), spinner(controller, "gamesEachSpinner").getValue());
+            }
+            finally { stage.close(); }
+        });
+    }
+
     @Test public void infoButtonsOpenTheirTopicsWithoutApplyingRosterChanges() throws Exception
     {
         onFxThread(35, () ->

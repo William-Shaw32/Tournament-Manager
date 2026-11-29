@@ -611,6 +611,7 @@ public class MainController
         players.add(newPlayer);
         seedOrder.add(newPlayer);
         updatingPlayers = true;
+        resetPlayoffSettings();
         MainControllerUtilities.updatePlayersAdvancingSpinner(playersAdvancingSpinner, players.size());
         double tableHeight = playersTableView.getHeight();
         playersTableView.getItems().add(newPlayer);
@@ -625,6 +626,16 @@ public class MainController
         }
         updatingPlayers = false;
         clearSchedule();
+    }
+
+    /**
+     * A roster change during setup starts the playoff settings over, just as Games Each returns to a full
+     * round robin: no playoff spots and no third place game.
+     */
+    private void resetPlayoffSettings()
+    {
+        playersAdvancingSpinner.getValueFactory().setValue(0);
+        thirdPlaceGameCheckBox.setSelected(false);
     }
 
     /** The colour that stands apart most from everyone on the roster, which a removed player's gap can supply. */
@@ -717,6 +728,7 @@ public class MainController
         players.remove(selectedPlayer);
         seedOrder.remove(selectedPlayer);
         updatingPlayers = true;
+        resetPlayoffSettings();
         MainControllerUtilities.updatePlayersAdvancingSpinner(playersAdvancingSpinner, players.size());
         playersTableView.getItems().setAll(players);
         MainControllerUtilities.resizePlayersTable(playersTableView, leftVBox, leftTopVBox);
