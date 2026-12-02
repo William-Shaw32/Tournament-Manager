@@ -65,7 +65,6 @@
     -fx-font-size: 15px;
     -fx-font-weight: bold;
     -fx-text-fill: #fff5e6;
-    -fx-cursor: hand;
 }
 
 .final-intro .final-intro-continue:hover,
@@ -809,6 +808,10 @@
     -fx-background-color: transparent;
     -fx-background-insets: 0;
     -fx-text-fill: -screen-text;
+}
+
+.tournament-main .spinner > .text-field:readonly {
+    -fx-cursor: inherit;
 }
 
 .tournament-main .score-spinner .text-field {

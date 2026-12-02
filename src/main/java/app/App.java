@@ -7,6 +7,7 @@ import javafx.stage.Stage;
 import javafx.scene.Parent;
 import javafx.scene.image.Image;
 import utilities.ButtonSounds;
+import utilities.PaddleCursor;
 
 /**
  * This is the App class needed for javaFX
@@ -16,6 +17,7 @@ import utilities.ButtonSounds;
 public class App extends Application 
 {
     private final ButtonSounds buttonSounds = new ButtonSounds();
+    private final PaddleCursor paddleCursor = new PaddleCursor();
 
     /**
      * Overide of the start method in scene builder
@@ -35,6 +37,7 @@ public class App extends Application
         stage.getIcons().add(icon);
         stage.setMaximized(true);
         buttonSounds.install();
+        paddleCursor.install();
         stage.show();
         root.requestFocus();
     }
@@ -42,6 +45,7 @@ public class App extends Application
     @Override
     public void stop()
     {
+        paddleCursor.close();
         buttonSounds.close();
     }
     

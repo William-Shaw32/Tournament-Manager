@@ -83,7 +83,6 @@
     -fx-font-family: "Segoe UI Semibold";
     -fx-font-size: 14px;
     -fx-text-fill: -space-text;
-    -fx-cursor: hand;
 }
 
 .space-dialog .button-bar .button:hover {

@@ -42,6 +42,7 @@ final class OpeningIntro extends StackPane
     private static final RadialGradient FOOT_SHADOW = new RadialGradient(0, 0, 0.5, 0.5, 0.5, true,
         CycleMethod.NO_CYCLE, new Stop(0, Color.rgb(3, 2, 16, 0.77)), new Stop(1, Color.TRANSPARENT));
     private static final Flash[] AUDIENCE_FLASHES = createFlashes();
+    private static Image arenaImage;
 
     private final Runnable onFinished;
     private final Canvas action = new Canvas(WIDTH, HEIGHT);
@@ -75,6 +76,20 @@ final class OpeningIntro extends StackPane
         }
     };
 
+    /** Starts decoding the arena during tournament setup. */
+    static void preloadArena()
+    {
+        if(arenaImage == null)
+            arenaImage = CutsceneArtwork.load(OpeningIntro.class, "opening-space-arena-band.png");
+    }
+
+    /** Waits for the backdrop before composing the frame that the window reveal will capture. */
+    static void whenArenaReady(Runnable action)
+    {
+        preloadArena();
+        CutsceneArtwork.whenReady(action, arenaImage);
+    }
+
     OpeningIntro(String playerA, String playerB, Runnable onFinished)
     {
         this.onFinished = onFinished;
@@ -84,7 +99,7 @@ final class OpeningIntro extends StackPane
         setMinSize(0, 0);
 
         Canvas background = new Canvas(WIDTH, HEIGHT);
-        background.getGraphicsContext2D().drawImage(Artwork.ARENA, 0, 0, WIDTH, HEIGHT);
+        background.getGraphicsContext2D().drawImage(arenaImage, 0, 0, WIDTH, HEIGHT);
         leftName = nameTag(playerA, "openingPlayerA", "opening-name-left");
         rightName = nameTag(playerB, "openingPlayerB", "opening-name-right");
         arena = new Group(background, action, leftName, rightName);
@@ -292,10 +307,4 @@ final class OpeningIntro extends StackPane
     }
 
     private record Flash(double x, double y, double period, double offset, Color colour) {}
-
-    private static final class Artwork
-    {
-        private static final Image ARENA =
-            new Image(OpeningIntro.class.getResource("/images/opening-space-arena-band.png").toExternalForm());
-    }
 }

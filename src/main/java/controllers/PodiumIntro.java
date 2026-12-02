@@ -143,17 +143,27 @@ final class PodiumIntro extends Pane
         };
     }
 
-    private static final class Art
-    {
-        static final Image ARENA = image("podium-arena.png");
-        static final Image MUSICIANS = MusicianSprite.portraits();
-        static final Image TRANSITION_POSES = image("podium-transition-poses.png");
-        static final Image EMOTES = image("podium-emotes.png");
+    private static Artwork artwork;
 
-        private static Image image(String file)
-        {
-            return new Image(PodiumIntro.class.getResource("/images/" + file).toExternalForm());
-        }
+    /** The backdrop and the animated poses unique to the podium. */
+    private static final class Artwork
+    {
+        final Image arena = CutsceneArtwork.load(PodiumIntro.class, "podium-arena.png");
+        final Image transitionPoses = CutsceneArtwork.load(PodiumIntro.class, "podium-transition-poses.png");
+        final Image emotes = CutsceneArtwork.load(PodiumIntro.class, "podium-emotes.png");
+    }
+
+    /** Starts decoding the podium images before the tournament ends. */
+    static void preloadArtwork()
+    {
+        if(artwork == null) artwork = new Artwork();
+    }
+
+    /** Waits for the images before the electric reveal captures the podium. */
+    static void whenArtworkReady(Runnable action)
+    {
+        preloadArtwork();
+        CutsceneArtwork.whenReady(action, artwork.arena, artwork.transitionPoses, artwork.emotes, MusicianSprite.portraits());
     }
 
     private final Runnable onFinished;
@@ -178,7 +188,7 @@ final class PodiumIntro extends Pane
         frame.getTransforms().add(frameScale);
         getChildren().add(frame);
 
-        ImageView arena = new ImageView(Art.ARENA);
+        ImageView arena = new ImageView(artwork.arena);
         arena.setFitWidth(WIDTH);
         arena.setFitHeight(HEIGHT);
         arena.setMouseTransparent(true);
@@ -343,9 +353,9 @@ final class PodiumIntro extends Pane
             actor.setMouseTransparent(true);
             actor.getTransforms().add(tilt);
             motion.getTransforms().add(travel);
-            normal = sprite(Art.MUSICIANS, musician);
-            middle = sprite(Art.TRANSITION_POSES, musician);
-            pose = sprite(Art.EMOTES, musician);
+            normal = sprite(MusicianSprite.portraits(), musician);
+            middle = sprite(artwork.transitionPoses, musician);
+            pose = sprite(artwork.emotes, musician);
             middle.view().setOpacity(0);
             pose.view().setOpacity(0);
             actor.getChildren().addAll(normal.view(), middle.view(), pose.view());

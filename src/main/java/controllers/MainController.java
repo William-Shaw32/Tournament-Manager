@@ -15,6 +15,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 // Custom imports
 import data_classes.Game;
@@ -79,6 +80,7 @@ import utilities.ButtonSounds;
 import utilities.DiscountSweep;
 import utilities.DragDropUtilities;
 import utilities.DynamicColouringUtilities;
+import utilities.PaddleCursor;
 import utilities.PlayerColours;
 import utilities.MainControllerUtilities;
 import utilities.ScheduleDrag;
@@ -163,6 +165,7 @@ public class MainController
     private Game currentGame;
     private final Set<Game> startedPlacementGames = Collections.newSetFromMap(new IdentityHashMap<>());
     private OpeningIntro openingIntro;
+    private boolean cutscenePending;
     private PlayoffIntro playoffIntro;
     private FinalIntro finalIntro;
     private PodiumIntro podiumIntro;
@@ -204,6 +207,8 @@ public class MainController
     @FXML
     private void initialize()
     {
+        OpeningIntro.preloadArena();
+        MusicianSprite.preloadPortraits();
         ButtonSounds.muteWhile(addPlayerButton, tournamentIsActive);
         ButtonSounds.muteWhile(removePlayerButton, tournamentIsActive);
         playersTableView.setVisible(false);
@@ -403,6 +408,13 @@ public class MainController
     @FXML
     private void viewGameHistory(ActionEvent e)
     {
+        if(historyStage != null && historyStage.isShowing()) showGameHistory();
+        else ViewerPortal.openAfterClick(root.getScene().getWindow(), this::showGameHistory);
+    }
+
+    /** Builds the game log on first use and opens it with the current schedule. */
+    private void showGameHistory()
+    {
         if(schedule.isEmpty()) return;
         if(historyStage == null)
         {
@@ -434,6 +446,13 @@ public class MainController
     /** Opens the read-only bracket window or brings the existing window to the front. */
     @FXML
     private void viewBracket(ActionEvent e)
+    {
+        if(bracketStage != null && bracketStage.isShowing()) showBracket();
+        else ViewerPortal.openAfterClick(root.getScene().getWindow(), this::showBracket);
+    }
+
+    /** Builds or refreshes the bracket before its portal takes the first snapshot. */
+    private void showBracket()
     {
         if(!BracketController.isShowable(schedule))
             return;
@@ -1283,6 +1302,7 @@ public class MainController
         }
         if(!currentGame.isReady())
             return;
+        PodiumIntro.preloadArtwork();
         int roundIndex = schedule.getRoundIndex(currentGameIndex.get());
         if(finalIntroPending())
             clearScoreboard();
@@ -1311,9 +1331,29 @@ public class MainController
         player2Spinner.getValueFactory().setValue(0);
     }
 
+    /** Gives the click feedback a frame while the arena finishes loading. */
     private void playOpeningIntro(Player firstPlayer, Player secondPlayer)
     {
-        Window owner = root.getScene().getWindow();
+        playCutscene(OpeningIntro::whenArenaReady, owner -> showOpeningIntro(owner, firstPlayer, secondPlayer));
+    }
+
+    /** Opens a ceremony after the click feedback has had a frame and its artwork is ready. */
+    private void playCutscene(Consumer<Runnable> whenArtworkReady, Consumer<Window> show)
+    {
+        Scene scene = root.getScene();
+        Window owner = scene.getWindow();
+        if(cutscenePending || owner == null || !owner.isShowing()) return;
+        cutscenePending = true;
+        mainHBox.setDisable(true);
+        PaddleCursor.afterContactFrame(scene, () -> whenArtworkReady.accept(() -> {
+            cutscenePending = false;
+            if(owner.isShowing()) show.accept(owner);
+        }));
+    }
+
+    /** Opens the staged matchup once the backdrop and the initial click frame are ready. */
+    private void showOpeningIntro(Window owner, Player firstPlayer, Player secondPlayer)
+    {
         Stage popup = createIntroPopup(owner, "Opening Ceremony", 16.0 / 9, 1080, 0.82);
         OpeningIntro intro = new OpeningIntro(firstPlayer.getName(), secondPlayer.getName(), () -> {
             openingIntro = null;
@@ -1338,15 +1378,20 @@ public class MainController
         popup.setScene(scene);
         popup.setOnHidden(event -> intro.dismiss());
         openingIntro = intro;
-        mainHBox.setDisable(true);
         clearScoreboard();
         updateTournamentControls();
         intro.show(popup);
     }
 
+    /** Gives the Start Final click the same handoff as the opening ceremony. */
     private void playFinalIntro()
     {
-        Window owner = root.getScene().getWindow();
+        playCutscene(ChampionshipEntrance::whenArtworkReady, this::showFinalIntro);
+    }
+
+    /** Opens the championship entrance after its artwork and click feedback are ready. */
+    private void showFinalIntro(Window owner)
+    {
         Stage popup = createIntroPopup(owner, "Final", 16.0 / 9, 960, 0.72);
         FinalIntro intro = new FinalIntro(currentGame.getPlayerA().getName(), currentGame.getPlayerB().getName(), () -> {
             finalIntro = null;
@@ -1364,7 +1409,6 @@ public class MainController
         popup.setScene(scene);
         popup.setOnHidden(event -> intro.dismiss());
         finalIntro = intro;
-        mainHBox.setDisable(true);
         updateTournamentControls();
         intro.show(popup);
     }
@@ -1516,7 +1560,7 @@ public class MainController
 
     private boolean isIntroPlaying()
     {
-        return openingIntro != null || playoffIntro != null || finalIntro != null || podiumIntro != null;
+        return cutscenePending || openingIntro != null || playoffIntro != null || finalIntro != null || podiumIntro != null;
     }
 
     /** Reveals the podium once the schedule and official placements are complete. */
@@ -1531,9 +1575,14 @@ public class MainController
         if(podium.size() < 2 || podium.getFirst().getPlacement() != 1 || podium.get(1).getPlacement() != 2)
             return;
 
-        Window owner = root.getScene().getWindow();
-        Stage popup = createIntroPopup(owner, "Podium Ceremony", 16.0 / 9, 1130, 0.87);
         var names = podium.stream().map(Player::getName).toList();
+        playCutscene(PodiumIntro::whenArtworkReady, owner -> showPodiumIntro(owner, names));
+    }
+
+    /** Opens the podium after the standings and the click feedback have had time to play. */
+    private void showPodiumIntro(Window owner, List<String> names)
+    {
+        Stage popup = createIntroPopup(owner, "Podium Ceremony", 16.0 / 9, 1130, 0.87);
         PodiumIntro intro = new PodiumIntro(names, () -> {
             podiumIntro = null;
             popup.hide();
@@ -1545,7 +1594,6 @@ public class MainController
         popup.setScene(scene);
         popup.setOnHidden(event -> intro.dismiss());
         podiumIntro = intro;
-        mainHBox.setDisable(true);
         intro.show(popup);
     }
 
@@ -1610,6 +1658,7 @@ public class MainController
      */
     private void lockPlayoffSeeds(Runnable then)
     {
+        ChampionshipEntrance.preloadArtwork();
         standingAward.finish();
         ArrayList<Player> qualifiers = new ArrayList<>(gamesEachSpinner.getValue() == 0 ? seedOrder : players);
         Map<Player, Integer> earlierPlacements = new IdentityHashMap<>();
@@ -1698,6 +1747,12 @@ public class MainController
             }
             return;
         }
+        playCutscene(Runnable::run, readyOwner -> showPlayoffIntro(readyOwner, completedRound));
+    }
+
+    /** Builds the recap window once the initiating click can be seen. */
+    private void showPlayoffIntro(Window owner, int completedRound)
+    {
         Stage popup = createIntroPopup(owner, "Playoffs", 1280.0 / 900, 1320, 0.91);
         PlayoffIntro intro = new PlayoffIntro(schedule, completedRound, () -> {
             playoffIntro = null;
@@ -1718,7 +1773,6 @@ public class MainController
         popup.setOnHidden(event -> intro.dismiss());
 
         playoffIntro = intro;
-        mainHBox.setDisable(true);
         clearScoreboard();
         int displayedRound = completedRound < 0 ? schedule.getRoundIndex(currentGameIndex.get()) : completedRound;
         roundsPagination.setCurrentPageIndex(displayedRound);

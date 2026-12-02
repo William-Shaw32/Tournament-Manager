@@ -35,6 +35,7 @@ import javafx.stage.Window;
 import javafx.stage.WindowEvent;
 import javafx.util.Duration;
 import utilities.ButtonSounds;
+import utilities.PaddleCursor;
 
 /** Animates a viewer or dialog entering or leaving through an electric vortex. */
 final class ViewerPortal
@@ -72,6 +73,14 @@ final class ViewerPortal
         scene = viewer.getScene();
         overlay.setAutoFix(false);
         overlay.setHideOnEscape(false);
+    }
+
+    /** Lets an opening click paint before the owner starts building a viewer window. */
+    static void openAfterClick(Window owner, Runnable open)
+    {
+        PaddleCursor.afterContactFrame(owner.getScene(), () -> {
+            if(owner.isShowing()) open.run();
+        });
     }
 
     /** Starts the effect only when a viewer actually opens, including when it reopens after a close. */

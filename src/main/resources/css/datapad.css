@@ -197,7 +197,6 @@
     -fx-font-family: "Segoe UI Symbol";
     -fx-font-size: 18px;
     -fx-text-fill: #c6f6f4;
-    -fx-cursor: hand;
 }
 
 .datapad-home:hover,
@@ -229,7 +228,6 @@
     -fx-font-family: "Segoe UI Semibold";
     -fx-font-size: 16px;
     -fx-text-fill: #dffbff;
-    -fx-cursor: hand;
 }
 
 .datapad-topic:hover,

@@ -25,7 +25,6 @@
     -fx-border-radius: 10px;
     -fx-padding: 15px 17px;
     -fx-alignment: CENTER_LEFT;
-    -fx-cursor: hand;
 }
 
 .add-player-dialog .length-option:hover {
@@ -55,7 +54,6 @@
     -fx-background-color: #11192c;
     -fx-border-color: #405674;
     -fx-opacity: 0.4;
-    -fx-cursor: default;
 }
 
 .add-player-dialog .length-each {

@@ -54,16 +54,27 @@ final class ChampionshipEntrance extends Pane
     private static final RadialGradient RIGHT_SPILL = glow(WARM, 0.23, 0.07);
     private static final RadialGradient FOOT_SHADOW = glow(Color.web("#080717"), 0.81, 0.25);
 
+    private static Artwork artwork;
+
+    /** The images that make up the arena and its Zeppelin. */
     private static final class Artwork
     {
-        static final Image ARENA = image("opening-space-arena.png");
-        static final Image BAND = image("final-ledge-musicians.png");
-        static final Image SHIP = image("final-zeppelin.png");
+        final Image arena = CutsceneArtwork.load(ChampionshipEntrance.class, "opening-space-arena.png");
+        final Image band = CutsceneArtwork.load(ChampionshipEntrance.class, "final-ledge-musicians.png");
+        final Image ship = CutsceneArtwork.load(ChampionshipEntrance.class, "final-zeppelin.png");
+    }
 
-        private static Image image(String file)
-        {
-            return new Image(ChampionshipEntrance.class.getResource("/images/" + file).toExternalForm());
-        }
+    /** Starts decoding the Final's artwork while the tournament is in progress. */
+    static void preloadArtwork()
+    {
+        if(artwork == null) artwork = new Artwork();
+    }
+
+    /** Waits for the images before the electric reveal captures the arena. */
+    static void whenArtworkReady(Runnable action)
+    {
+        preloadArtwork();
+        CutsceneArtwork.whenReady(action, artwork.arena, artwork.band, artwork.ship);
     }
 
     private final Runnable onReady;
@@ -120,7 +131,7 @@ final class ChampionshipEntrance extends Pane
 
         left = new Performer(playerA, true);
         right = new Performer(playerB, false);
-        ImageView arena = new ImageView(Artwork.ARENA);
+        ImageView arena = new ImageView(artwork.arena);
         arena.setFitWidth(WIDTH);
         arena.setFitHeight(HEIGHT);
         theater.getChildren().addAll(arena, dimmer, zeppelin.view, band, lighting,
@@ -175,8 +186,8 @@ final class ChampionshipEntrance extends Pane
         Canvas ledge = new Canvas(WIDTH, 212);
         GraphicsContext art = ledge.getGraphicsContext2D();
         // Seat anchors land on the top rim; the boots are below it on the seating poses.
-        art.drawImage(Artwork.BAND, 0, 182, 512, 724, 241, 111, 34, 48);
-        art.drawImage(Artwork.BAND, 1024, 152, 512, 754, 972, 100, 34, 50);
+        art.drawImage(artwork.band, 0, 182, 512, 724, 241, 111, 34, 48);
+        art.drawImage(artwork.band, 1024, 152, 512, 754, 972, 100, 34, 50);
         return ledge;
     }
 
@@ -313,7 +324,7 @@ final class ChampionshipEntrance extends Pane
     {
         private static final double SHIP_WIDTH = 496;
         private final Group view = new Group();
-        private final ImageView body = new ImageView(Artwork.SHIP);
+        private final ImageView body = new ImageView(artwork.ship);
         private final Text sign = new Text("FINAL");
 
         Zeppelin()
@@ -332,7 +343,7 @@ final class ChampionshipEntrance extends Pane
             sign.setCache(true);
             sign.setCacheHint(CacheHint.SPEED);
 
-            ImageView guitarist = new ImageView(Artwork.BAND);
+            ImageView guitarist = new ImageView(artwork.band);
             guitarist.setViewport(new Rectangle2D(512, 182, 512, 724));
             guitarist.setFitHeight(66);
             guitarist.setPreserveRatio(true);

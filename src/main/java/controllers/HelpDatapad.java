@@ -18,7 +18,6 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.CacheHint;
-import javafx.scene.Cursor;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -389,6 +388,19 @@ final class HelpDatapad extends StackPane
      */
     static void show(Window owner, Topic topic, String heading)
     {
+        if(owner.getProperties().get(HelpDatapad.class) instanceof HelpDatapad open && open.window.isShowing())
+        {
+            open.show(topic, heading);
+            return;
+        }
+        ViewerPortal.openAfterClick(owner, () -> CutsceneArtwork.whenReady(
+            () -> open(owner, topic, heading), MusicianSprite.portraits()));
+    }
+
+    /** Opens the datapad after its guide sprite has loaded for the first portal frame. */
+    private static void open(Window owner, Topic topic, String heading)
+    {
+        if(!owner.isShowing()) return;
         var datapad = (HelpDatapad)owner.getProperties().computeIfAbsent(HelpDatapad.class,
             key -> new HelpDatapad(owner));
         datapad.show(topic, heading);
@@ -748,7 +760,6 @@ final class HelpDatapad extends StackPane
             .findFirst().orElseThrow(() -> new IllegalArgumentException("No info topic called " + topicTitle));
         Text link = run(text, bold, variable);
         link.getStyleClass().add("datapad-link");
-        link.setCursor(Cursor.HAND);
         link.setOnMouseClicked(event -> follow(topic, heading));
         return link;
     }
