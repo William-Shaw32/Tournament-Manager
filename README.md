@@ -1,26 +1,22 @@
-<img width="2557" height="1599" alt="image" src="https://github.com/user-attachments/assets/237f4a92-9a54-421d-a199-b860c3a5264e" />
+# Tournament Manager
 
-This repository contains a Java desktop application for managing and scheduling competitive 
-tournaments. The application provides tools for creating tournaments, managing participants, 
-and generating balanced match schedules under practical constraints.
+Tournament Manager is a JavaFX desktop app for running a table-tennis event from player registration through the final podium. An organizer can build a round-robin schedule, record results as games finish, follow the standings and advance qualifiers into playoffs.
 
-The project combines algorithmic scheduling with a polished JavaFX user interface, allowing 
-users to configure tournaments, generate schedules, and view player stats in real time.
+## Running an event
 
-While the project was originally created to manage ping pong tournaments, it may be applied to tournaments in any sport. 
+- Set up the roster and generate a schedule under player and match-count constraints.
+- Drag games into a different order. Preview roster changes and rebuild the remaining schedule while keeping completed results.
+- Review game history and standings, then use the playoff bracket to follow the elimination rounds.
 
-What this project demonstrates:
-- Use of greedy algorithms and combinatorial reasoning to construct initial tournament schedules
-- Application of recursive backtracking to escape local minima and explore alternative scheduling configurations
-- Organization of a Java project using the Maven build and dependency management format
-- Design of a stateful JavaFX desktop application with responsive layout and UI reflow to support different window sizes and screen resolutions
-- Implementation of drag-and-drop schedule reordering using ghost images
+The scheduling code is independent of JavaFX. The [scheduling guide](BACKEND_SCHEDULING.md) describes the constraints and how the implementation checks them.
 
-This application was developed primarily as a personal project for the enjoyment of friends and family. 
-Below are some instructions for building and running the application:
-- The repo contains a Maven wrapper so it is not necessary to install maven globally in order to run the application
-- JavaFX is also included as a dependency through Maven so it is not necessary to install JavaFX gobally either
-- The only requirement is a JDK version 25 or higher
-- The repo contains a tasks.json file with a build configuration to run the program using ctrl + shift + b if VS Code is being used
-- If VS Code is not being used the program can be executed with .\mvnw.cmd javafx:run
-- Maven and JavaFX will be resolved as dependencies automatically when the program is run for the first time
+## Run and test
+
+Install JDK 25 or later. The Maven wrapper resolves Maven and JavaFX on the first run. From the repository root on Windows:
+
+```powershell
+.\mvnw.cmd javafx:run
+.\mvnw.cmd test
+```
+
+The VS Code build task (Ctrl+Shift+B) also launches the app. To include live JavaFX tests on a desktop, run `.\mvnw.cmd "-Dtournament.uiTests=true" test`.
