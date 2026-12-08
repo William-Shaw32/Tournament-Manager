@@ -1,24 +1,13 @@
 # Tournament Manager
 
-Tournament Manager is a JavaFX desktop app for running a table-tennis event from player registration through the final podium. An organizer can build a round-robin schedule, record results as games finish, follow the standings and advance qualifiers into playoffs.
+Tournament Manager is a JavaFX desktop app for running table-tennis events. An organizer builds the roster, generates a round-robin schedule, records results and follows the standings through playoffs.
 
-![Tournament Manager shows six demo entrants, nine round-robin pairings and four playoff spots before the event starts.](docs/images/tournament-schedule.png)
+![Tournament Manager displays six mock entrants and nine round-robin pairings, with three games per player and four playoff spots.](docs/images/tournament-schedule.png)
 
-## Running an event
+## Organizer workflow
 
-- Set up the roster and generate a schedule under player and match-count constraints.
-- Drag games into a different order. Preview roster changes and rebuild the remaining schedule while keeping completed results.
-- Review game history and standings, then use the playoff bracket to follow the elimination rounds.
+- Configure the round robin and playoff field before starting play.
+- Reorder games and preview roster changes while preserving completed results.
+- Follow standings, review game history and advance through the playoff bracket.
 
-The scheduling code is independent of JavaFX. The [scheduling guide](BACKEND_SCHEDULING.md) describes the constraints and how the implementation checks them.
-
-## Run and test
-
-Install JDK 25 or later. The Maven wrapper resolves Maven and JavaFX on the first run. From the repository root on Windows:
-
-```powershell
-.\mvnw.cmd javafx:run
-.\mvnw.cmd test
-```
-
-The VS Code build task (Ctrl+Shift+B) also launches the app. To include live JavaFX tests on a desktop, run `.\mvnw.cmd "-Dtournament.uiTests=true" test`.
+The screenshot shows the actual desktop app with synthetic entrants. This portfolio preview contains the project overview and screenshot. The implementation is maintained separately in a private repository.
