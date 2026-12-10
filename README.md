@@ -2,7 +2,7 @@
 
 Tournament Manager is a JavaFX desktop app for running a table-tennis event from player registration through the final podium. An organizer can build a round-robin schedule, record results as games finish, follow the standings and advance qualifiers into playoffs.
 
-![Tournament Manager shows six demo entrants, nine round-robin pairings and four playoff spots before the event starts.](docs/images/tournament-schedule.png)
+![Tournament Manager shows Maya, Daniel, Sofia, Liam, Nina and Owen on the roster beside nine generated round-robin pairings.](docs/images/tournament-schedule.png)
 
 ## Running an event
 
