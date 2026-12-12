@@ -4,6 +4,8 @@ Tournament Manager is a tool for organizing table tennis tournaments, originally
 
 ![Tournament Manager showing the list of players and the schedule.](docs/images/tournament-schedule.png)
 
+![Eight players in the quarterfinals, with semifinal, final and third-place opponents still to be determined.](docs/images/playoff-bracket.png)
+
 ## Running a tournament
 
 The organizer enters the players and chooses how many games each person will play. The tool generates a round-robin schedule, keeps track of results as games are played and updates the standings. Players who qualify advance to the playoffs.
