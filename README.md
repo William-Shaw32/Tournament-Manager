@@ -20,7 +20,7 @@ The intention was to make the software feel responsive and enjoyable to use, rat
 
 ## How scheduling works
 
-The scheduling algorithm aims to give each player the same number of games while spreading them out so that no one spends too long waiting or plays too many games in a row.
+The scheduling algorithm aims to give each player the same number of games while spacing them as evenly as possible, so that no one spends too long waiting or plays too many games close together.
 
 If players join or leave during a tournament, the program determines which schedule lengths are still possible and rebuilds the remaining games while preserving the history of games already played.
 
