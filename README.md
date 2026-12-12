@@ -24,8 +24,6 @@ The scheduling algorithm aims to give each player the same number of games while
 
 If players join or leave during a tournament, the program determines which schedule lengths are still possible and rebuilds the remaining games while preserving the history of games already played.
 
-The [scheduling documentation](BACKEND_SCHEDULING.md) goes into more detail.
-
 ## How the tool is built
 
 The tool is written in Java using JavaFX. The scheduling logic is kept separate from the interface so it can be tested independently.
