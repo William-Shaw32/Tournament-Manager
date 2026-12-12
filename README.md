@@ -1,24 +1,39 @@
 # Tournament Manager
 
-Tournament Manager is a JavaFX desktop app for running a table-tennis event from player registration through the final podium. An organizer can build a round-robin schedule, record results as games finish, follow the standings and advance qualifiers into playoffs.
+Tournament Manager is a tool for organising table tennis tournaments, originally developed as a family project. It handles the schedule, scores, standings and playoffs so that players can focus on the games rather than on running the tournament.
 
-![Tournament Manager shows Maya, Daniel, Sofia, Liam, Nina and Owen on the roster beside nine generated round-robin pairings.](docs/images/tournament-schedule.png)
+![Tournament Manager showing the list of players and the schedule.](docs/images/tournament-schedule.png)
 
-## Running an event
+## Running a tournament
 
-- Set up the roster and generate a schedule under player and match-count constraints.
-- Drag games into a different order. Preview roster changes and rebuild the remaining schedule while keeping completed results.
-- Review game history and standings, then use the playoff bracket to follow the elimination rounds.
+The organiser enters the players and chooses how many games each person will play. The tool generates a round-robin schedule, keeps track of results as games are played and updates the standings. Players who qualify advance to the playoffs.
 
-The scheduling code is independent of JavaFX. The [scheduling guide](BACKEND_SCHEDULING.md) describes the constraints and how the implementation checks them.
+Players can also join or leave during a tournament. The schedule can be rebuilt around the games that have already been played, without having to start the tournament over.
 
-## Run and test
+The interface includes animations, sound effects and a podium ceremony at the end of the tournament. Part of the purpose of the project is to make the tournament itself more fun.
 
-Install JDK 25 or later. The Maven wrapper resolves Maven and JavaFX on the first run. From the repository root on Windows:
+## How scheduling works
+
+One of the main challenges is deciding who plays whom and in what order. Each player needs to play the same number of games, with no repeated pairings within a round. The scheduling algorithm also tries to spread out each player's games so that they spend less time waiting and do not have to play too many games in succession.
+
+The problem becomes more complicated when someone joins or leaves after the tournament has started. Some games have already been played, which limits the ways the remaining schedule can be arranged.
+
+The program uses a graph matching algorithm (Edmonds' blossom algorithm) to determine whether a schedule can be completed under these constraints. It then uses the result to rebuild the remaining schedule. Results from completed games are retained, although games involving a player who withdraws no longer count towards the standings.
+
+The [scheduling documentation](BACKEND_SCHEDULING.md) explains how this works in more detail.
+
+## How the tool is built
+
+The tool is written in Java using JavaFX. The scheduling logic is kept separate from the interface so it can be tested independently.
+
+The repository includes JUnit tests covering schedule generation, changes to the list of players and the preservation of results. For smaller tournaments, the tests compare the scheduling algorithm against an exhaustive search of possible outcomes.
+
+## Running the tool
+
+Requires JDK 25 or later. From the repository root on Windows:
 
 ```powershell
 .\mvnw.cmd javafx:run
-.\mvnw.cmd test
 ```
 
-The VS Code build task (Ctrl+Shift+B) also launches the app. To include live JavaFX tests on a desktop, run `.\mvnw.cmd "-Dtournament.uiTests=true" test`.
+Run `.\mvnw.cmd test` to run the tests.
