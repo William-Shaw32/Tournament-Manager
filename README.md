@@ -20,13 +20,11 @@ The intention was to make the software feel responsive and enjoyable to use, rat
 
 ## How scheduling works
 
-One of the main challenges is deciding who plays whom and in what order. Each player needs to play the same number of games, with no repeated pairings within a round. The scheduling algorithm also tries to spread out each player's games so that they spend less time waiting and do not have to play too many games in succession.
+The scheduling algorithm aims to give each player the same number of games while spreading them out so that no one spends too long waiting or plays too many games in a row.
 
-The problem becomes more complicated when someone joins or leaves after the tournament has started. Some games have already been played, which limits the ways the remaining schedule can be arranged.
+If players join or leave during a tournament, the program determines which schedule lengths are still possible and rebuilds the remaining games while preserving the history of games already played.
 
-The program uses a graph matching algorithm (Edmonds' blossom algorithm) to determine whether a schedule can be completed under these constraints. It then uses the result to rebuild the remaining schedule. Results from completed games are retained, although games involving a player who withdraws no longer count towards the standings.
-
-The [scheduling documentation](BACKEND_SCHEDULING.md) explains how this works in more detail.
+The [scheduling documentation](BACKEND_SCHEDULING.md) goes into more detail.
 
 ## How the tool is built
 
