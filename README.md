@@ -12,17 +12,17 @@ Players can also join or leave during a tournament. The schedule can be rebuilt 
 
 The interface includes animations, sound effects and a podium ceremony at the end of the tournament. Part of the purpose of the project is to make the tournament itself more fun.
 
-## Interface design
-
-A large part of the development of Tournament Manager was spent on the user interface. One of the design principles throughout the project was that every interaction should be accompanied by some form of animation or visual feedback, from pressing a button to updating the standings.
-
-The intention was to make the software feel responsive and enjoyable to use, rather than simply serve as a means of keeping track of a tournament.
-
 ## How scheduling works
 
 The scheduling algorithm aims to give each player the same number of games while spacing them as evenly as possible, so that no one spends too long waiting or plays too many games close together.
 
 If players join or leave during a tournament, the program determines which schedule lengths are still possible and rebuilds the remaining games while preserving the history of games already played.
+
+## Interface design
+
+A large part of the development of Tournament Manager was spent on the user interface. One of the design principles throughout the project was that every interaction should be accompanied by some form of animation or visual feedback, from pressing a button to updating the standings.
+
+The intention was to make the software feel responsive and enjoyable to use, rather than simply serve as a means of keeping track of a tournament.
 
 ## How the tool is built
 
