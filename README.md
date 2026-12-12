@@ -1,12 +1,12 @@
 # Tournament Manager
 
-Tournament Manager is a tool for organising table tennis tournaments, originally developed as a family project. It handles the schedule, scores, standings and playoffs so that players can focus on the games rather than on running the tournament.
+Tournament Manager is a tool for organizing table tennis tournaments, originally developed as a recreational project. It handles scheduling, scores, standings and playoffs, and has become a favourite part of table tennis tournaments at home with family and friends.
 
 ![Tournament Manager showing the list of players and the schedule.](docs/images/tournament-schedule.png)
 
 ## Running a tournament
 
-The organiser enters the players and chooses how many games each person will play. The tool generates a round-robin schedule, keeps track of results as games are played and updates the standings. Players who qualify advance to the playoffs.
+The organizer enters the players and chooses how many games each person will play. The tool generates a round-robin schedule, keeps track of results as games are played and updates the standings. Players who qualify advance to the playoffs.
 
 Players can also join or leave during a tournament. The schedule can be rebuilt around the games that have already been played, without having to start the tournament over.
 
