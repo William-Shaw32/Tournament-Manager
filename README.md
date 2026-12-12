@@ -28,7 +28,7 @@ The intention was to make the software feel responsive and enjoyable to use, rat
 
 The tool is written in Java using JavaFX. The scheduling logic is kept separate from the interface so it can be tested independently.
 
-The repository includes JUnit tests covering schedule generation, changes to the list of players and the preservation of results. For smaller tournaments, the tests compare the scheduling algorithm against an exhaustive search of possible outcomes.
+The repository includes JUnit tests covering things like schedule generation, changes to the list of players and the preservation of results. For smaller tournaments, the tests compare the scheduling algorithm against an exhaustive search of possible outcomes.
 
 ## Running the tool
 
