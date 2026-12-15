@@ -69,11 +69,23 @@ public class Schedule
     public Schedule(ArrayList<Game> games, int numGamesInFullRound)
     {
         this.numGamesInFullRound = numGamesInFullRound;
+        int roundCount = (games.size() + numGamesInFullRound - 1) / numGamesInFullRound;
         for(int i = 0; i < games.size(); i += numGamesInFullRound)
         {
             ArrayList<Game> roundGames = new ArrayList<>(games.subList(i, Math.min(i + numGamesInFullRound, games.size())));
-            rounds.add(new Round("Round Robin " + (rounds.size() + 1), false, roundGames));
+            rounds.add(new Round(roundRobinName(rounds.size(), roundCount), false, roundGames));
         }
+    }
+
+    /**
+     * Names a round robin round. A schedule with a single round has no need to number it.
+     * @param index The round's position among the round robin rounds, from 0
+     * @param roundCount How many round robin rounds the schedule has
+     * @return "Round Robin" for the only round, otherwise "Round Robin" and its number
+     */
+    static String roundRobinName(int index, int roundCount)
+    {
+        return roundCount == 1 ? "Round Robin" : "Round Robin " + (index + 1);
     }
 
     /** Creates preliminary rounds explicitly so completed games retain their round. */
@@ -82,7 +94,7 @@ public class Schedule
         Schedule result = new Schedule();
         result.numGamesInFullRound = Math.multiplyExact(playerCount, playerCount - 1) / 2;
         for(ArrayList<Game> round : games)
-            result.rounds.add(new Round("Round Robin " + (result.rounds.size() + 1), false,
+            result.rounds.add(new Round(roundRobinName(result.rounds.size(), games.size()), false,
                 new ArrayList<>(round)));
         return result;
     }
