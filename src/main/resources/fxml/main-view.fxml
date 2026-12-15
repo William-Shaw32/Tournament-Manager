@@ -82,7 +82,7 @@
             <VBox fx:id="centerVBox" alignment="CENTER" prefHeight="1044.0" prefWidth="876.0" styleClass="tournament-center">
                <children>
                   <Region minHeight="8.0" prefHeight="50.0" prefWidth="876.0" />
-                  <Label fx:id="bannerLabel" alignment="CENTER" minWidth="-Infinity" prefHeight="0.0" prefWidth="545.0" text="Tournament Manager" styleClass="tournament-title" />
+                  <Label fx:id="bannerLabel" alignment="CENTER" minWidth="-Infinity" prefHeight="0.0" prefWidth="545.0" text="Tournament Master 2" styleClass="tournament-title" />
                   <Region minHeight="8.0" prefHeight="20.0" maxHeight="20.0" />
                   <ImageView fx:id="bannerImage" fitHeight="91.0" fitWidth="200.0" pickOnBounds="true" visible="true" styleClass="tournament-art">
                      <image>
