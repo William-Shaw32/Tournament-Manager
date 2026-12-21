@@ -861,7 +861,6 @@ public class MainController
             player.setPlacement(0);
         }
         players.sort(null);
-        orderUpcomingPlayoffRound();
         updatingPlayers = true;
         try
         {
@@ -1106,7 +1105,7 @@ public class MainController
         if(roundsPagination.getCurrentPageIndex() == upcoming)
             roundsPagination.setCurrentPageIndex(upcoming - 1);
         if(historyView != null) historyView.leaveRound(upcoming);
-        schedule.orderPlayoffRound(upcoming, players);
+        schedule.orderPlayoffRound(upcoming);
     }
 
     private void resizeSchedule()
@@ -1686,6 +1685,9 @@ public class MainController
             earlierEliminated.put(player, player.isEliminated());
         }
         schedule.startPlayoffs(qualifiers);
+        // The first round is ordered here, while the schedule still shows the round robin.
+        orderUpcomingPlayoffRound();
+        currentGame = schedule.getGame(currentGameIndex.get());
         for(int i = 0; i < qualifiers.size(); i++)
             qualifiers.get(i).setEliminated(i >= schedule.getPlayoffPlayerCount());
         players.clear();
@@ -1904,10 +1906,8 @@ public class MainController
             ? ScheduleRebuilder.rebuild(players, schedule, gamesEachSpinner.getValue()) : schedule;
         int nextGameIndex = regenerated ? edited.nextUnplayedIndex(0) : currentGameIndex.get();
         if(regenerated || bracketChanged) showRoundRobinBeforeEdit(edited, nextGameIndex);
-        boolean newBracket = advancing != edited.getPlayoffPlayerCount();
         edited.setPlayoffs(advancing, thirdPlace);
         schedule = edited;
-        if(regenerated || newBracket) orderUpcomingPlayoffRound();
         editingBracket = false;
         lengthRegenerationPending = false;
         if(regenerated)

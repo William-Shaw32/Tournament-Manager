@@ -92,18 +92,23 @@ range exhaustion can remove the higher option for a valid snapshot.
 
 ## Playoff order
 
-`PlayoffBuilder` shuffles each playoff round before anyone has qualified, so that
-order is only a placeholder. As soon as the games before a playoff round are all
-played, `Schedule.orderPlayoffRound` orders it with the round robin heuristic:
-fewest games played, then longest rest, each summed over both players. One check
-comes first: a game with someone from the game just played never opens the round
-when another can. Rest follows the order games were really played in, since a
-reopened round is played later than its place in the schedule.
+`PlayoffBuilder` lists each playoff round in bracket order, from the top of its
+column to the bottom. Once a round's players are known,
+`Schedule.orderPlayoffRound` orders it with the round robin heuristic: fewest
+games played, then longest rest, each summed over both players. Exact ties
+follow the bracket. For the first playoff round, that is when the playoffs start,
+since the seeds can still change before then. For later rounds, it is when the
+previous round ends. One check comes first: a game with someone from the game
+just played never opens the round when another can. Rest follows the order games
+were really played in, since a reopened round is played later than its place in
+the schedule.
 
 A playoff round cannot be reordered by hand until every game in it has its
-players. Any order set afterwards is kept. The bracket never changes. The final round is not reordered, so
-third place stays before the final by default. The first round of a tournament
-with no round robin has no history to use and stays shuffled.
+players. With no round robin, that is when the tournament starts and the seeds
+are set. Any order set afterwards is kept. The bracket never changes. The final
+round is not reordered, so third place stays before the final by default. The
+first round of a tournament with no round robin has no history to use and stays
+in bracket order.
 
 ## Verification
 

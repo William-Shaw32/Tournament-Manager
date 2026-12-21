@@ -1,7 +1,6 @@
 package data_classes;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -227,11 +226,13 @@ public class Schedule
 
     /**
      * Finds a playoff round whose players have just become known, so its games can be put in order.
+     * The first one waits for the playoffs to start, since the seeds can still change before then.
      * The final round keeps its own order, with the third place game before the final.
      * @return The round index, or -1 when no playoff round is about to begin
      */
     public int getPlayoffRoundToOrder()
     {
+        if(!playoffsStarted) return -1;
         for(int i = 0; i < rounds.size(); i++)
         {
             Round round = rounds.get(i);
@@ -245,12 +246,12 @@ public class Schedule
 
     /**
      * Orders a playoff round about to begin with the same heuristic as the round robin: the fewest games
-     * played, then the longest rest, each summed over both players. A game with someone from the game just
-     * played never goes first when another can. Who plays whom does not change.
+     * played, then the longest rest, each summed over both players. Exact ties follow the bracket.
+     * A game with someone from the game just played never goes first when another can. Who plays whom does
+     * not change.
      * @param roundIndex The round from getPlayoffRoundToOrder
-     * @param standings Players in qualifying order, for seeds not assigned until the playoffs start
      */
-    public void orderPlayoffRound(int roundIndex, List<Player> standings)
+    public void orderPlayoffRound(int roundIndex)
     {
         List<Game> history = new ArrayList<>();
         for(Round round : rounds)
@@ -272,9 +273,8 @@ public class Schedule
         ArrayList<Game> games = rounds.get(roundIndex).games;
         Map<Game, List<Player>> players = new IdentityHashMap<>();
         for(Game game : games)
-            players.put(game, List.of(playerIn(game.getSlotA(), standings), playerIn(game.getSlotB(), standings)));
-        // Shuffled first, like the round robin, so exact ties fall randomly.
-        Collections.shuffle(games);
+            players.put(game, List.of(game.getPlayerA(), game.getPlayerB()));
+        // The round is still in bracket order, which a stable sort keeps for exact ties.
         games.sort(Comparator
             .comparingInt((Game game) -> sum(players.get(game), gamesPlayed))
             .thenComparingInt(game -> sum(players.get(game), lastPlayed)));
@@ -291,13 +291,6 @@ public class Schedule
     private static int sum(List<Player> players, Map<Player, Integer> values)
     {
         return players.stream().mapToInt(player -> values.getOrDefault(player, 0)).sum();
-    }
-
-    /** The player in a bracket position, reading the standings for a seed that has not been assigned yet. */
-    private static Player playerIn(Game.Slot slot, List<Player> standings)
-    {
-        Player player = slot.getPlayer();
-        return player != null ? player : standings.get(slot.getSeed() - 1);
     }
 
     /**

@@ -1,7 +1,6 @@
 package data_classes;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -40,6 +39,7 @@ public class PlayoffBuilder
 
     /**
      * Builds each elimination round and its fixed winner connections
+     * Games are listed from the top of the bracket to the bottom, except that third place comes before the final
      * @return The playoff rounds in play order
      */
     public ArrayList<Schedule.Round> build()
@@ -54,7 +54,6 @@ public class PlayoffBuilder
         for(int seed : createSeedOrder(capacity))
             slots.add(seed <= numAdvancing ? new Game.Slot(seed, rankings) : null);
         int playoffRound = 1;
-        Game previousLastGame = null;
         while(slots.size() > 1)
         {
             ArrayList<Game> games = new ArrayList<>();
@@ -90,40 +89,11 @@ public class PlayoffBuilder
                 games.add(0, bronze);
                 name = "Finals";
             }
-            else
-                orderGames(games, previousLastGame);
             rounds.add(new Schedule.Round(name, true, games));
-            previousLastGame = games.get(games.size() - 1);
             slots = nextSlots;
             playoffRound++;
         }
         return rounds;
-    }
-
-    /**
-     * This function shuffles the play order without changing bracket connections
-     * It gives the previous round's last winner a game of rest whenever another matchup is available
-     * @param games The games in the new playoff round
-     * @param previousLastGame The final game in the preceding playoff round, or null for the opening round
-     */
-    private void orderGames(ArrayList<Game> games, Game previousLastGame)
-    {
-        Collections.shuffle(games);
-        if(previousLastGame == null || games.size() < 2)
-            return;
-        Game firstGame = games.get(0);
-        if(firstGame.getSlotA().getSourceGame() != previousLastGame &&
-            firstGame.getSlotB().getSourceGame() != previousLastGame)
-            return;
-        for(int i = 1; i < games.size(); i++)
-        {
-            Game candidate = games.get(i);
-            if(candidate.getSlotA().getSourceGame() == previousLastGame ||
-                candidate.getSlotB().getSourceGame() == previousLastGame)
-                continue;
-            Collections.swap(games, 0, i);
-            return;
-        }
     }
 
     /**

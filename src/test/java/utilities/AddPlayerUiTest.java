@@ -3730,14 +3730,19 @@ public class AddPlayerUiTest
                         button(controller, "endGameButton").fire();
                         if(game < 3) settleScoreboard();
                     }
-                    assertEquals("The schedule goes back to the finished round", round, pages.getCurrentPageIndex());
-                    assertEquals("and so does the game log", round, logPages.getCurrentPageIndex());
                     if(round == 0)
                     {
                         settleScoreboard();
+                        assertEquals("Seeds stay in bracket order until the playoffs start", List.of(1, 4, 2, 3),
+                            schedule.getGamesInRound(next).stream().map(game -> game.getSlotA().getSeed()).toList());
+                        pages.setCurrentPageIndex(next);
+                        logPages.setCurrentPageIndex(next);
+                        letAnimationRun(0.5);
                         button(controller, "endGameButton").fire(); // Start Playoffs.
-                        skipAndContinuePlayoffIntro(stage, controller);
                     }
+                    assertEquals("The schedule goes back to the finished round", round, pages.getCurrentPageIndex());
+                    assertEquals("and so does the game log", round, logPages.getCurrentPageIndex());
+                    if(round == 0) skipAndContinuePlayoffIntro(stage, controller);
                     else continuePlayoffIntro(stage, skipPlayoffIntro(stage, controller));
                     settleScoreboard();
                     assertEquals("The next round comes into view", next, pages.getCurrentPageIndex());
