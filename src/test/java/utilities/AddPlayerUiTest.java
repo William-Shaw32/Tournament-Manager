@@ -249,6 +249,8 @@ public class AddPlayerUiTest
         Schedule schedule = field(controller, "schedule");
         ArrayList<Player> roster = field(controller, "players");
         int qualifiers = schedule.getPlayoffPlayerCount();
+        // With 2 spots, seeds 3 and 4 also appear when they play for third.
+        if(qualifiers == 2 && schedule.getThirdPlaceGame() != null) qualifiers = 4;
         assertEquals(qualifiers, intro.getScene().getRoot().lookupAll(".bracket-seed-slot").size());
         for(int seed = 1; seed <= qualifiers; seed++)
         {
@@ -916,7 +918,7 @@ public class AddPlayerUiTest
                 letAnimationRun(0.4);
                 CheckBox thirdPlace = field(controller, "thirdPlaceGameCheckBox");
                 Spinner<Integer> advancing = spinner(controller, "playersAdvancingSpinner");
-                advancing.getValueFactory().setValue(2);
+                advancing.getValueFactory().setValue(3);
                 letAnimationRun(0.4);
                 assertFalse(thirdPlace.isVisible());
                 advancing.getValueFactory().setValue(4);
@@ -925,7 +927,7 @@ public class AddPlayerUiTest
                     && thirdPlace.getOpacity() > 0.01 && thirdPlace.getOpacity() < 0.99);
                 letAnimationRun(0.3);
                 assertEquals(1, thirdPlace.getOpacity(), 0.01);
-                advancing.getValueFactory().setValue(2);
+                advancing.getValueFactory().setValue(3);
                 letAnimationRun(0.08);
                 assertTrue("The 3rd place option fades out", thirdPlace.isVisible() && thirdPlace.getOpacity() < 0.99);
                 letAnimationRun(0.3);
@@ -3611,6 +3613,145 @@ public class AddPlayerUiTest
             }
             finally { stage.close(); }
         });
+    }
+
+    @Test public void theThirdPlaceOptionFollowsTheSettingsAndRemembersItsTick() throws Exception
+    {
+        onFxThread(() ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                for(int i = 0; i < 3; i++) button(controller, "addPlayerButton").fire();
+                Spinner<Integer> spots = spinner(controller, "playersAdvancingSpinner");
+                Spinner<Integer> gamesEach = spinner(controller, "gamesEachSpinner");
+                CheckBox thirdPlace = field(controller, "thirdPlaceGameCheckBox");
+                spots.getValueFactory().setValue(2);
+                assertTrue("Three players have no fourth", thirdPlace.isDisabled());
+                button(controller, "addPlayerButton").fire();
+                spots.getValueFactory().setValue(2);
+                assertFalse(thirdPlace.isDisabled());
+                thirdPlace.setSelected(true);
+
+                spots.increment();
+                assertEquals(Integer.valueOf(3), spots.getValue());
+                assertTrue("Three spots have no third place game", thirdPlace.isDisabled());
+                button(controller, "generateScheduleButton").fire();
+                assertNull(((Schedule)field(controller, "schedule")).getThirdPlaceGame());
+                spots.increment();
+                assertFalse(thirdPlace.isDisabled());
+                assertTrue("The tick survives passing through three", thirdPlace.isSelected());
+
+                spots.getValueFactory().setValue(2);
+                gamesEach.getValueFactory().setValue(0);
+                assertFalse("It is offered with no round robin too", thirdPlace.isDisabled());
+                button(controller, "generateScheduleButton").fire();
+                assertNotNull(((Schedule)field(controller, "schedule")).getThirdPlaceGame());
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    /** Plays four players straight from the round robin into a final, with or without a game for third. */
+    @SuppressWarnings("unchecked")
+    private static void playStraightToTheFinal(boolean thirdPlaceGame) throws Exception
+    {
+        onFxThread(60, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                for(int i = 0; i < 4; i++) button(controller, "addPlayerButton").fire();
+                spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(2);
+                ((CheckBox)field(controller, "thirdPlaceGameCheckBox")).setSelected(thirdPlaceGame);
+                button(controller, "generateScheduleButton").fire();
+                startTournament(stage, controller);
+                finishPreliminaryGames(controller);
+                Button endGame = button(controller, "endGameButton");
+                endGame.fire();
+                Schedule schedule = field(controller, "schedule");
+                List<Player> players = List.copyOf((List<Player>)field(controller, "players"));
+                for(int i = 0; i < 4; i++)
+                    assertEquals("Only players with no games left are out", i >= 2 && !thirdPlaceGame, players.get(i).isEliminated());
+                assertEquals("The standings award third at once", thirdPlaceGame ? 0 : 3, players.get(2).getPlacement());
+                skipAndContinuePlayoffIntro(stage, controller);
+                settleScoreboard();
+                if(thirdPlaceGame)
+                {
+                    assertSame(schedule.getThirdPlaceGame(), field(controller, "currentGame"));
+                    spinner(controller, "player2Spinner").getValueFactory().setValue(11);
+                    endGame.fire();
+                    settleScoreboard();
+                    assertEquals("Fourth can win third", 3, players.get(3).getPlacement());
+                    assertTrue(players.get(2).isEliminated());
+                }
+                assertSame(schedule.getChampionshipGame(), field(controller, "currentGame"));
+                assertEquals("Start Final", endGame.getText());
+                endGame.fire();
+                finishCeremony(stage, "finalIntro");
+                spinner(controller, "player1Spinner").getValueFactory().setValue(11);
+                endGame.fire();
+                assertEquals(1, players.get(0).getPlacement());
+                assertEquals(2, players.get(1).getPlacement());
+                assertEquals(3, players.get(thirdPlaceGame ? 3 : 2).getPlacement());
+                assertEquals(0, schedule.getNumGamesRemaining());
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test public void withNoRoundRobinSeedsThreeAndFourPlayForThird() throws Exception
+    {
+        onFxThread(60, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                for(int i = 0; i < 4; i++) button(controller, "addPlayerButton").fire();
+                spinner(controller, "gamesEachSpinner").getValueFactory().setValue(0);
+                spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(2);
+                ((CheckBox)field(controller, "thirdPlaceGameCheckBox")).setSelected(true);
+                button(controller, "generateScheduleButton").fire();
+                answerNextDialog(ButtonBar.ButtonData.NO); // Preserve seed order.
+                startTournament(stage, controller);
+                Schedule schedule = field(controller, "schedule");
+                List<Player> players = List.copyOf((List<Player>)field(controller, "players"));
+                for(Player player : players) assertFalse(player.isEliminated());
+                skipAndContinuePlayoffIntro(stage, controller);
+                settleScoreboard();
+                Game bronze = schedule.getThirdPlaceGame();
+                assertSame(bronze, field(controller, "currentGame"));
+                assertSame(players.get(2), bronze.getPlayerA());
+                assertSame(players.get(3), bronze.getPlayerB());
+                spinner(controller, "player1Spinner").getValueFactory().setValue(11);
+                button(controller, "endGameButton").fire();
+                settleScoreboard();
+                assertEquals(3, players.get(2).getPlacement());
+                assertSame(schedule.getChampionshipGame(), field(controller, "currentGame"));
+                assertEquals("Start Final", button(controller, "endGameButton").getText());
+                button(controller, "endGameButton").fire();
+                finishCeremony(stage, "finalIntro");
+                spinner(controller, "player2Spinner").getValueFactory().setValue(11);
+                button(controller, "endGameButton").fire();
+                assertEquals(1, players.get(1).getPlacement());
+                assertEquals(2, players.get(0).getPlacement());
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    @Test public void twoSpotsAndAThirdPlaceGameSkipTheSemifinals() throws Exception
+    {
+        playStraightToTheFinal(true);
+    }
+
+    @Test public void twoSpotsWithoutAGameAwardThirdFromTheStandings() throws Exception
+    {
+        playStraightToTheFinal(false);
     }
 
     @Test public void playoffGamesCannotBeDraggedUntilTheirPlayersAreKnown() throws Exception

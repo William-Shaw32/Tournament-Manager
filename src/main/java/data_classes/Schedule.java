@@ -169,9 +169,33 @@ public class Schedule
     }
 
     /**
+     * Checks whether a tournament can offer a third place game. Playoff spots count the players who can still
+     * win, so with 2 spots the third place game is between the next two in the standings, or the next two seeds
+     * when there is no round robin.
+     * @param playoffSpots The number of qualifying players
+     * @param numPlayers The number of players in the tournament
+     * @return True if the third place game can be chosen
+     */
+    public static boolean offersThirdPlaceGame(int playoffSpots, int numPlayers)
+    {
+        return playoffSpots >= 4 || (playoffSpots == 2 && numPlayers >= 4);
+    }
+
+    /**
+     * Trims an unstarted bracket after the roster shrinks, dropping spots and a third place game that the
+     * remaining players cannot fill
+     * @param numPlayers The number of players now in the round robin
+     */
+    public void fitPlayoffsTo(int numPlayers)
+    {
+        int spots = Math.min(getPlayoffPlayerCount(), numPlayers);
+        setPlayoffs(spots, getThirdPlaceGame() != null && offersThirdPlaceGame(spots, numPlayers));
+    }
+
+    /**
      * Rebuilds playoff rounds with the confirmed third place preference
      * @param numAdvancing The number of qualifying players
-     * @param thirdPlaceGame Whether to include a game between semifinal losers
+     * @param thirdPlaceGame Whether to include a third place game, which offersThirdPlaceGame must allow
      */
     public void setPlayoffs(int numAdvancing, boolean thirdPlaceGame)
     {
@@ -180,7 +204,7 @@ public class Schedule
         // Preserves existing games and their play order when the qualifying count is unchanged
         if(numAdvancing == getPlayoffPlayerCount())
         {
-            if(numAdvancing >= 4)
+            if(PlayoffBuilder.fitsThirdPlaceGame(numAdvancing))
                 updateThirdPlaceGame(thirdPlaceGame);
             return;
         }
@@ -194,7 +218,7 @@ public class Schedule
     /**
      * This function changes only the third place game while preserving the rest of the bracket
      * A newly added bronze game comes before the final without changing an existing manual order
-     * @param thirdPlaceGame Whether the semifinal losers should play for third place
+     * @param thirdPlaceGame Whether to include a third place game
      */
     private void updateThirdPlaceGame(boolean thirdPlaceGame)
     {
@@ -202,10 +226,7 @@ public class Schedule
         Game bronze = getThirdPlaceGame();
         if(thirdPlaceGame && bronze == null)
         {
-            Game championship = getChampionshipGame();
-            bronze = new Game(new Game.Slot(championship.getSlotA().getSourceGame(), true),
-                new Game.Slot(championship.getSlotB().getSourceGame(), true), true);
-            finalRound.games.add(0, bronze);
+            finalRound.games.add(0, PlayoffBuilder.createThirdPlaceGame(getChampionshipGame(), rankings));
         }
         else if(!thirdPlaceGame && bronze != null)
             finalRound.games.remove(bronze);
@@ -548,6 +569,20 @@ public class Schedule
             if(game.isThirdPlace())
                 return game;
         return null;
+    }
+
+    /**
+     * Gets the player the round robin already placed third. With 2 playoff spots and no third place game,
+     * nobody outside the final plays again, so the standings decide it once playoffs start.
+     * @return The third place player, or null when a playoff game decides it or there are no standings
+     */
+    public Player getThirdFromStandings()
+    {
+        boolean hasRoundRobin = rounds.stream().anyMatch(round -> !round.playoff);
+        if(!playoffsStarted || !hasRoundRobin || getPlayoffPlayerCount() != 2 || getThirdPlaceGame() != null
+            || rankings.size() < 3)
+            return null;
+        return rankings.get(2);
     }
 
     /**

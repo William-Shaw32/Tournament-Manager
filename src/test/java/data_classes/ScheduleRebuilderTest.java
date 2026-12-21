@@ -57,7 +57,8 @@ public class ScheduleRebuilderTest
                     {
                         var roster = TournamentProgressTest.roster(original + 1);
                         Schedule previous = TournamentProgressTest.fixture(roster, original, gamesEach, completed, scattered);
-                        previous.setPlayoffs(Math.min(original, 4), true);
+                        int spots = Math.min(original, 4);
+                        previous.setPlayoffs(spots, Schedule.offersThirdPlaceGame(spots, original));
                         var options = new ScheduleFeasibility(roster, previous).nearestOptions(gamesEach);
                         for(var choice : List.of(options.lower(), options.current(), options.higher()))
                             if(choice.isPresent())

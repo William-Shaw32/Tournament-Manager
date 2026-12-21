@@ -28,13 +28,40 @@ public class PlayoffBuilder
      * Constructor for a bracket with an optional third place game
      * @param numAdvancing The number of qualifying players
      * @param rankings The shared seed assignments filled when playoffs start
-     * @param thirdPlaceGame Whether the semifinal losers should play for third place
+     * @param thirdPlaceGame Whether to include a game for third place, which a bracket of 3 never has
      */
     public PlayoffBuilder(int numAdvancing, List<Player> rankings, boolean thirdPlaceGame)
     {
         this.numAdvancing = numAdvancing;
         this.rankings = rankings;
-        this.thirdPlaceGame = thirdPlaceGame && numAdvancing >= 4;
+        this.thirdPlaceGame = thirdPlaceGame && fitsThirdPlaceGame(numAdvancing);
+    }
+
+    /**
+     * Checks whether a bracket of this size has room for a third place game. With 2 spots the next two in
+     * the standings play it. With 3 the only semifinal loser is already third.
+     * @param numAdvancing The number of qualifying players
+     * @return True for 2 spots, or for 4 or more
+     */
+    static boolean fitsThirdPlaceGame(int numAdvancing)
+    {
+        return numAdvancing == 2 || numAdvancing >= 4;
+    }
+
+    /**
+     * Creates the third place game that goes with a final. The semifinal losers play it, or seeds 3 and 4
+     * when the final is the whole bracket.
+     * @param championship The final
+     * @param rankings The shared seed assignments filled when playoffs start
+     * @return The third place game
+     */
+    static Game createThirdPlaceGame(Game championship, List<Player> rankings)
+    {
+        Game first = championship.getSlotA().getSourceGame();
+        Game second = championship.getSlotB().getSourceGame();
+        if(first == null && second == null)
+            return new Game(new Game.Slot(3, rankings), new Game.Slot(4, rankings), true);
+        return new Game(new Game.Slot(first, true), new Game.Slot(second, true), true);
     }
 
     /**
@@ -83,10 +110,7 @@ public class PlayoffBuilder
             if(slots.size() == 2 && thirdPlaceGame)
             {
                 // Keeps the bronze game first by default without changing the championship connections
-                Game championship = games.get(0);
-                Game bronze = new Game(new Game.Slot(championship.getSlotA().getSourceGame(), true),
-                    new Game.Slot(championship.getSlotB().getSourceGame(), true), true);
-                games.add(0, bronze);
+                games.add(0, createThirdPlaceGame(games.get(0), rankings));
                 name = "Finals";
             }
             rounds.add(new Schedule.Round(name, true, games));

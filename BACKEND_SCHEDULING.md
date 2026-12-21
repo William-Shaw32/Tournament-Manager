@@ -110,6 +110,21 @@ round is not reordered, so third place stays before the final by default. The
 first round of a tournament with no round robin has no history to use and stays
 in bracket order.
 
+## Third place
+
+Playoff spots count the players who can still win the tournament.
+`Schedule.offersThirdPlaceGame` decides when a third place game can be chosen:
+
+- With 4 or more spots, the semifinal losers play it.
+- With 2 spots, third and fourth in the round robin standings play it, with no
+  semifinals. This needs at least 4 players. With no round robin, seeds 3 and 4
+  play it. Without the game, third in the standings takes third place when the
+  playoffs start, and with no round robin nobody does.
+- With 3 spots there is no game, since the semifinal loser is already third.
+
+`Schedule.fitPlayoffsTo` drops the game if removing players leaves nobody to
+play it.
+
 ## Verification
 
 Run `.\mvnw.cmd test`. Tests compare partial-round decisions against independent

@@ -264,9 +264,6 @@ public class MainController
         });
         // Clears setup schedules when the qualifying count changes, leaving live edits pending until confirmation
         playersAdvancingSpinner.valueProperty().addListener((obs, oldValue, newValue) -> {
-            // Clears the third place option when there cannot be two semifinal losers
-            if(newValue < 4)
-                thirdPlaceGameCheckBox.setSelected(false);
             if(updatingPlayers)
                 return;
             if(!tournamentIsActive.get())
@@ -520,7 +517,7 @@ public class MainController
         if(numGamesEach % 2 == 1 && players.size() % 2 == 1)
             return;
         schedule = numGamesEach == 0 ? new Schedule() : new ScheduleBuilder(players, numGamesEach).build();
-        schedule.setPlayoffs(playersAdvancingSpinner.getValue(), thirdPlaceGameCheckBox.isSelected());
+        schedule.setPlayoffs(playersAdvancingSpinner.getValue(), thirdPlaceGameChosen());
         currentGameIndex.set(0);
         refreshSchedule();
         roundsPagination.setCurrentPageIndex(0);
@@ -835,9 +832,8 @@ public class MainController
         ArrayList<Player> remaining = new ArrayList<>(players);
         remaining.remove(departing);
         Schedule preview = schedule.withoutPlayer(departing);
-        // More players may have been configured to advance than now remain.
-        if(preview.getPlayoffPlayerCount() > remaining.size())
-            preview.setPlayoffs(remaining.size(), preview.getThirdPlaceGame() != null);
+        // More players may have been configured to advance, or play for third, than now remain.
+        preview.fitPlayoffsTo(remaining.size());
         var options = new ScheduleFeasibility(remaining, preview).nearestOptions(gamesEachSpinner.getValue());
         int playoffGames = 0;
         for(Schedule.Round round : preview.getPlayoffRounds()) playoffGames += round.getGames().size();
@@ -1186,6 +1182,8 @@ public class MainController
         playerRowAnimation.clear();
         scheduleReveal.stop();
         tournamentIsActive.set(true);
+        // A tick left behind by an option that is no longer offered ends with setup.
+        thirdPlaceGameCheckBox.setSelected(schedule.getThirdPlaceGame() != null);
         victorsAwarded = false;
         standingsBaseline.clear();
         for(Player player : players) standingsBaseline.put(player, player.statistics());
@@ -1285,7 +1283,7 @@ public class MainController
         updatingPlayers = true;
         try
         {
-            playersAdvancingSpinner.getValueFactory().setValue(0);
+            resetPlayoffSettings();
             if(players.size() >= 2)
             {
                 gamesEachSpinner.getValueFactory().setValue(players.size() - 1);
@@ -1688,10 +1686,13 @@ public class MainController
         // The first round is ordered here, while the schedule still shows the round robin.
         orderUpcomingPlayoffRound();
         currentGame = schedule.getGame(currentGameIndex.get());
-        for(int i = 0; i < qualifiers.size(); i++)
-            qualifiers.get(i).setEliminated(i >= schedule.getPlayoffPlayerCount());
+        // Anyone playing for third place still has a game, even without a playoff spot.
+        for(Player player : qualifiers)
+            player.setEliminated(!schedule.hasRemainingPlayoffGame(player));
         players.clear();
         players.addAll(qualifiers);
+        // With 2 playoff spots and no third place game, the standings have already decided third.
+        updatePlacements();
         // Refilled only when the order differs, so a seed shuffle still settling is not cut short.
         if(!playersTableView.getItems().equals(players)) playersTableView.getItems().setAll(players);
         playersTableView.refresh();
@@ -1704,7 +1705,7 @@ public class MainController
             then.run();
             return;
         }
-        // Non-qualifiers drain from the bottom of the table before the playoffs open.
+        // Players with no games left drain, or take third, from the bottom of the table before the playoffs open.
         standingAward.hold(eliminated);
         double cutsceneAt = standingAward.durationMillis() + AWARD_LANDING_MILLIS;
         standingAward.reveal(0);
@@ -1896,7 +1897,7 @@ public class MainController
         }
         boolean regenerated = lengthRegenerationPending;
         int advancing = playersAdvancingSpinner.getValue();
-        boolean thirdPlace = advancing >= 4 && thirdPlaceGameCheckBox.isSelected();
+        boolean thirdPlace = thirdPlaceGameChosen();
         boolean bracketChanged = advancing != schedule.getPlayoffPlayerCount()
             || thirdPlace != (schedule.getThirdPlaceGame() != null);
         // A confirmed change is acknowledged with a soft pop before anything else moves.
@@ -1907,6 +1908,7 @@ public class MainController
         int nextGameIndex = regenerated ? edited.nextUnplayedIndex(0) : currentGameIndex.get();
         if(regenerated || bracketChanged) showRoundRobinBeforeEdit(edited, nextGameIndex);
         edited.setPlayoffs(advancing, thirdPlace);
+        thirdPlaceGameCheckBox.setSelected(thirdPlace);
         schedule = edited;
         editingBracket = false;
         lengthRegenerationPending = false;
@@ -1990,7 +1992,7 @@ public class MainController
         boolean playing = active && currentGame != null && currentGame.isReady() && !editingBracket && !waiting;
         gamesEachSpinner.setDisable(players.size() < 2 || (active && (!editingBracket || playerEntryClosed())));
         playersAdvancingSpinner.setDisable(players.size() < 2 || (active && !editingBracket));
-        boolean thirdPlaceEditable = playersAdvancingSpinner.getValue() >= 4 && (!active || editingBracket);
+        boolean thirdPlaceEditable = thirdPlaceGameOffered() && (!active || editingBracket);
         VisibilityFade.show(thirdPlaceGameCheckBox, thirdPlaceEditable);
         thirdPlaceGameCheckBox.setDisable(!thirdPlaceEditable);
         addPlayerButton.setDisable(active && (editingBracket || playerEntryClosed()));
@@ -2023,6 +2025,21 @@ public class MainController
         dragDropEnabled.set(!reorderLocked && editScheduleToggle.isSelected());
         playersTableView.setEditable(!editingBracket && !showingCeremony);
         updateScheduleActions();
+    }
+
+    /** Whether the current settings can include a third place game. */
+    private boolean thirdPlaceGameOffered()
+    {
+        return Schedule.offersThirdPlaceGame(playersAdvancingSpinner.getValue(), players.size());
+    }
+
+    /**
+     * Whether the third place game will be played. The box keeps its tick while hidden, so stepping past a
+     * number of spots that has no third place game does not lose the choice.
+     */
+    private boolean thirdPlaceGameChosen()
+    {
+        return thirdPlaceGameOffered() && thirdPlaceGameCheckBox.isSelected();
     }
 
     private void updateScheduleActions()
@@ -2172,6 +2189,8 @@ public class MainController
             Game bronze = schedule.getThirdPlaceGame();
             if(bronze != null && bronze.getWinner() != null)
                 bronze.getWinner().setPlacement(3);
+            else if(schedule.getThirdFromStandings() != null)
+                schedule.getThirdFromStandings().setPlacement(3);
             else if(bronze == null && schedule.getPlayoffPlayerCount() == 3)
             {
                 Game opening = schedule.getPlayoffRounds().get(0).getGames().get(0);

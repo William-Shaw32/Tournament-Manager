@@ -90,8 +90,7 @@ public final class ScheduleRebuilder
         }
         Schedule rebuilt = Schedule.fromRoundRobinRounds(rounds, n);
         rebuilt.inheritUnstartedPlayoffs(previous);
-        if(rebuilt.getPlayoffPlayerCount() > n)
-            rebuilt.setPlayoffs(n, previous.getThirdPlaceGame() != null);
+        rebuilt.fitPlayoffsTo(n);
         return rebuilt;
     }
 }

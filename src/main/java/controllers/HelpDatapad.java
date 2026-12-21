@@ -121,9 +121,9 @@ final class HelpDatapad extends StackPane
             + "skips playoffs "
             + "mode, so the round robin standings decide the final placings.",
             List.of(new Section("Playoff Spots",
-                "Playoff Spots sets how many players advance from the round robin standings into the bracket. The "
-                + "top players fill the spots, so with 4 spots, the top 4 players advance and everyone else is "
-                + "eliminated. **It can be set anywhere from 2 up to the number of players in the tournament**, or "
+                "Playoff Spots sets how many players can still win the tournament once the round robin ends. The "
+                + "top players in the standings fill the spots, so with 4 spots, the top 4 players advance into the "
+                + "bracket and no one else can win. With 2 spots, the top 2 go straight to the final. **It can be set anywhere from 2 up to the number of players in the tournament**, or "
                 + "to 0 for no playoffs. A bracket needs at least two players, so it skips 1. Setting it to the "
                 + "number of players sends everyone into playoffs mode."
                 + "\n\nPlayoff Spots and the 3rd Place Game can still be changed during round robin play by pressing "
@@ -145,10 +145,16 @@ final class HelpDatapad extends StackPane
                     + "seeds had forfeited their first-round games. For example, with 6 Playoff Spots, a bracket for 8 "
                     + "is built partially, so seeds 1 and 2 get byes while seeds 3 to 6 play the first round."),
                 new Section("3rd Place Game",
-                    "The 3rd Place Game is an extra match between the two players knocked out in the semifinals, played "
-                    + "in the final round alongside the championship. **The option appears once there are at least 4 "
-                    + "Playoff Spots.** Without it, no one is awarded third place in tournaments with 4 or more Playoff "
-                    + "Spots."),
+                    "The 3rd Place Game is an extra match for third, played in the final round alongside the "
+                    + "championship. Who plays in it depends on Playoff Spots:"
+                    + "\n- **4 or more:** the two players knocked out in the semifinals. Without the game, no one is "
+                    + "awarded third place."
+                    + "\n- **2:** the players who finished 3rd and 4th in the round robin, or seeds 3 and 4 when Games "
+                    + "Each is 0. There are no semifinals, and neither of them can win the tournament. The option needs "
+                    + "at least 4 players. Without the game, whoever finished 3rd in the round robin is awarded third "
+                    + "place."
+                    + "\n- **3:** no game is needed, since the player knocked out in the semifinal is awarded third "
+                    + "place."),
                 new Section("Playoff Rounds",
                     "**A playoff round corresponds to one column of the playoff bracket.** Playoff rounds share some "
                     + "basic properties with round robin rounds, such as no repeated matchups within a round and the "
