@@ -152,10 +152,11 @@ final class HelpDatapad extends StackPane
                 new Section("Playoff Rounds",
                     "**A playoff round corresponds to one column of the playoff bracket.** Playoff rounds share some "
                     + "basic properties with round robin rounds, such as no repeated matchups within a round and the "
-                    + "ability to reorder unplayed games by dragging them in the schedule. Each player still in the "
-                    + "bracket plays at most once per round, and the winners move on to the next column. Unlike a "
-                    + "round robin round, a playoff round's length is fixed by the bracket: each round has half as many "
-                    + "games as the one before, down to the final."))),
+                    + "ability to reorder unplayed games by dragging them in the schedule. A round can be reordered "
+                    + "once all of its players are decided. Each player still in the bracket plays at most once per "
+                    + "round, and the winners move on to the next column. Unlike a round robin round, a "
+                    + "playoff round's length is fixed by the bracket: each round has half as many games as the one "
+                    + "before, down to the final."))),
         ROSTER_CHANGES("Roster Changes", MusicianSprite.SINGER, false,
             "Players can be added or removed during round robin play. This is because there are enough possible ways to "
             + "reconfigure the schedule to accommodate the change. **Once playoffs start, the roster is locked.** "

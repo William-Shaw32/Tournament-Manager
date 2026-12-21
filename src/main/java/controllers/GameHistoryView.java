@@ -370,6 +370,12 @@ public final class GameHistoryView extends VBox
         textMotion.fadeChange(roundTitle, previousTitle, null);
     }
 
+    /** Turns back a page if this round is showing, so its games can be put in order out of sight. */
+    void leaveRound(int round)
+    {
+        if(round > 0 && pages.getCurrentPageIndex() == round) pages.setCurrentPageIndex(round - 1);
+    }
+
     /** Pages are only available with a schedule, and not while its games are sweeping in or out. */
     private void updateControls()
     {

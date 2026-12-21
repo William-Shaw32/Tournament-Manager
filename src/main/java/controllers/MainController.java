@@ -861,6 +861,7 @@ public class MainController
             player.setPlacement(0);
         }
         players.sort(null);
+        orderUpcomingPlayoffRound();
         updatingPlayers = true;
         try
         {
@@ -1014,6 +1015,7 @@ public class MainController
         scheduleListView.refresh();
 
         int completedRound = currentGame.isPlayoff() ? schedule.getRoundIndex(currentGameIndex.get()) : -1;
+        orderUpcomingPlayoffRound();
         currentGameIndex.set(schedule.nextUnplayedIndex(currentGameIndex.get() + 1));
         currentGame = schedule.getGame(currentGameIndex.get());
         if(completedRound >= 0 && currentGame != null && currentGame.isPlayoff()
@@ -1090,6 +1092,21 @@ public class MainController
         resizeSchedule();
         scheduleSlide.play(leavingRound, roundStep);
         shownSchedule = schedule;
+    }
+
+    /**
+     * Orders the next playoff round by rest as soon as its players are known, before the schedule turns to it.
+     * If that round is already on screen, the schedule and game log first go back to the round that has just
+     * finished, so its games are never seen changing places.
+     */
+    private void orderUpcomingPlayoffRound()
+    {
+        int upcoming = schedule.getPlayoffRoundToOrder();
+        if(upcoming < 0) return;
+        if(roundsPagination.getCurrentPageIndex() == upcoming)
+            roundsPagination.setCurrentPageIndex(upcoming - 1);
+        if(historyView != null) historyView.leaveRound(upcoming);
+        schedule.orderPlayoffRound(upcoming, players);
     }
 
     private void resizeSchedule()
@@ -1887,8 +1904,10 @@ public class MainController
             ? ScheduleRebuilder.rebuild(players, schedule, gamesEachSpinner.getValue()) : schedule;
         int nextGameIndex = regenerated ? edited.nextUnplayedIndex(0) : currentGameIndex.get();
         if(regenerated || bracketChanged) showRoundRobinBeforeEdit(edited, nextGameIndex);
+        boolean newBracket = advancing != edited.getPlayoffPlayerCount();
         edited.setPlayoffs(advancing, thirdPlace);
         schedule = edited;
+        if(regenerated || newBracket) orderUpcomingPlayoffRound();
         editingBracket = false;
         lengthRegenerationPending = false;
         if(regenerated)
@@ -1993,13 +2012,15 @@ public class MainController
         // Clears reorder mode and its highlight when no schedule remains
         if(schedule.isEmpty())
             editScheduleToggle.setSelected(false);
-        editScheduleToggle.setDisable(editingBracket || schedule.isEmpty());
+        boolean reorderLocked = editingBracket || schedule.isEmpty();
+        editScheduleToggle.setDisable(reorderLocked);
         int playoffPlayers = schedule.getPlayoffPlayerCount();
         boolean tooLarge = playoffPlayers > BracketController.MAX_PLAYERS && !BracketController.isShowable(schedule);
         viewBracketButton.setDisable(playoffPlayers < 2 || tooLarge);
         viewBracketButton.getTooltip().setText(tooLarge ? BracketController.LIMIT_MESSAGE : "View Bracket");
         refreshBracketView();
-        dragDropEnabled.set(!editScheduleToggle.isDisabled() && editScheduleToggle.isSelected());
+        // Not isDisabled(), which is also true while a cutscene disables the window and would leave dragging off after it.
+        dragDropEnabled.set(!reorderLocked && editScheduleToggle.isSelected());
         playersTableView.setEditable(!editingBracket && !showingCeremony);
         updateScheduleActions();
     }

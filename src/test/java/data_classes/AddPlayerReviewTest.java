@@ -30,17 +30,15 @@ public class AddPlayerReviewTest
         assertTrue(next.getPlayerA() == roster.get(4) || next.getPlayerB() == roster.get(4));
     }
 
-    @Test public void rebuildingPreliminariesPreservesManualFinalsOrder()
+    @Test public void rebuildingPreliminariesKeepsThirdPlaceBeforeTheFinal()
     {
         var roster = TournamentProgressTest.roster(5);
         Schedule old = TournamentProgressTest.fixture(roster, 4, 2, 1, false);
         old.setPlayoffs(4, true);
         int finalIndex = old.getNumRounds() - 1;
-        int start = old.getRoundStartIndex(finalIndex);
-        old.changeGameIndex(start + 1, start); // Championship before third place.
-        assertSame(old.getChampionshipGame(), old.getGamesInRound(finalIndex).getFirst());
+        assertSame(old.getThirdPlaceGame(), old.getGamesInRound(finalIndex).getFirst());
         Schedule rebuilt = ScheduleRebuilder.rebuild(roster, old, 2, new Random(0));
-        assertSame(old.getChampionshipGame(), rebuilt.getGamesInRound(rebuilt.getNumRounds() - 1).getFirst());
+        assertSame(old.getThirdPlaceGame(), rebuilt.getGamesInRound(rebuilt.getNumRounds() - 1).getFirst());
         assertSame(old.getChampionshipGame(), rebuilt.getChampionshipGame());
         assertSame(old.getThirdPlaceGame(), rebuilt.getThirdPlaceGame());
     }
@@ -50,9 +48,6 @@ public class AddPlayerReviewTest
         var roster = TournamentProgressTest.roster(9);
         Schedule old = TournamentProgressTest.fixture(roster, 8, 2, 1, false);
         old.setPlayoffs(8, true);
-        int openingRound = old.getRoundRobinRounds().size();
-        int opening = old.getRoundStartIndex(openingRound);
-        old.changeGameIndex(opening + 3, opening);
         Schedule rebuilt = ScheduleRebuilder.rebuild(roster, old, 2, new Random(0));
         var previousRounds = old.getPlayoffRounds();
         var newRounds = rebuilt.getPlayoffRounds();

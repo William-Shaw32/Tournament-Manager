@@ -9,6 +9,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import data_classes.Game;
+import data_classes.Schedule;
 import javafx.animation.AnimationTimer;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
@@ -61,6 +62,7 @@ public final class ScheduleDrag
     private static final double SCROLL_EDGE = 30;
     private static final double SCROLL_SPEED = 420;
     private static final String BLOCKED_MESSAGE = "Locked while this game has a score";
+    private static final String UNDECIDED_MESSAGE = "Players not known yet";
     private static final PseudoClass REORDERING = PseudoClass.getPseudoClass("reordering");
 
     private enum State { IDLE, ARMED, HELD, SETTLING }
@@ -99,7 +101,8 @@ public final class ScheduleDrag
     private double pressX;
     private double pressY;
     private StackPane floater;
-    private FloatingNotice notice;
+    private FloatingNotice scoreNotice;
+    private FloatingNotice undecidedNotice;
     private Timeline shake;
     private Node shakenRow;
     private Scene dragScene;
@@ -215,11 +218,17 @@ public final class ScheduleDrag
         Scene scene = list.getScene();
         int index = list.getItems().indexOf(game);
         if(scene == null || index < 0) return;
+        if(!Schedule.arePlayersKnown(list.getItems()))
+        {
+            if(undecidedNotice == null) undecidedNotice = new FloatingNotice(root, UNDECIDED_MESSAGE);
+            showBlocked(index, undecidedNotice);
+            return;
+        }
         int current = currentGameIndex.get() - displayedRoundStart.get();
         boolean locked = current >= 0 && current < list.getItems().size() && scoreActive.getAsBoolean();
         if(locked && index == current)
         {
-            showBlocked(current);
+            showScoreLocked(current);
             return;
         }
         int firstOpen = locked ? current + 1 : 0;
@@ -450,7 +459,7 @@ public final class ScheduleDrag
         int requested = (int)Math.floor((centerY - viewportTop + scrollOffset(flow)) / rowHeight);
         if(requested < firstOpenSlot && scoreLockedRow >= 0)
         {
-            if(!warned) showBlocked(scoreLockedRow);
+            if(!warned) showScoreLocked(scoreLockedRow);
             warned = true;
         }
         else if(requested >= firstOpenSlot) warned = false;
@@ -534,11 +543,16 @@ public final class ScheduleDrag
         state = State.IDLE;
     }
 
-    /** Shows a brief notice beside the locked game and gives its row a small shake. */
-    private void showBlocked(int row)
+    private void showScoreLocked(int row)
+    {
+        if(scoreNotice == null) scoreNotice = new FloatingNotice(root, BLOCKED_MESSAGE);
+        showBlocked(row, scoreNotice);
+    }
+
+    /** Shows a brief notice beside a game that cannot be moved and gives its row a small shake. */
+    private void showBlocked(int row, FloatingNotice notice)
     {
         if(!(list.lookup(".virtual-flow") instanceof VirtualFlow<?> flow)) return;
-        if(notice == null) notice = new FloatingNotice(root, BLOCKED_MESSAGE);
         Node cell = flow.getVisibleCell(row);
         Bounds anchor = (cell != null ? cell : list).localToScene((cell != null ? cell : list).getLayoutBounds());
         Bounds listBounds = list.localToScene(list.getLayoutBounds());

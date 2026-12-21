@@ -3613,6 +3613,150 @@ public class AddPlayerUiTest
         });
     }
 
+    @Test public void playoffGamesCannotBeDraggedUntilTheirPlayersAreKnown() throws Exception
+    {
+        onFxThread(50, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                for(int i = 0; i < 4; i++) button(controller, "addPlayerButton").fire();
+                spinner(controller, "gamesEachSpinner").getValueFactory().setValue(1);
+                spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(4);
+                button(controller, "generateScheduleButton").fire();
+                letAnimationRun(2);
+                ListView<Game> list = field(controller, "scheduleListView");
+                Pagination pages = field(controller, "roundsPagination");
+                Schedule schedule = field(controller, "schedule");
+                ((ToggleButton)field(controller, "editScheduleToggle")).fire();
+                pages.setCurrentPageIndex(1);
+                letAnimationRun(0.8);
+                List<Game> semifinals = schedule.getGamesInRound(1);
+                assertEquals(semifinals, list.getItems());
+
+                grab(list, 1);
+                var top = rowCenter(list, 0);
+                assertNull("The game is not lifted", stage.getScene().getRoot().lookup(".schedule-drag-row"));
+                var message = (Label)stage.getScene().getRoot().lookup(".schedule-lock-text");
+                assertNotNull("A notice says why", message);
+                assertEquals("Players not known yet", message.getText());
+                release(list, top.getX(), top.getY());
+                assertEquals(semifinals, schedule.getGamesInRound(1));
+                letAnimationRun(2.4);
+                assertNull(stage.getScene().getRoot().lookup(".schedule-lock-text"));
+
+                pages.setCurrentPageIndex(0);
+                letAnimationRun(0.8);
+                Game last = list.getItems().getLast();
+                grab(list, 1);
+                holdOver(list, rowCenter(list, 0).getX(), rowCenter(list, 0).getY());
+                release(list, rowCenter(list, 0).getX(), rowCenter(list, 0).getY());
+                assertSame("Round robin games still move", last, schedule.getGame(0));
+
+                startTournament(stage, controller);
+                finishPreliminaryGames(controller);
+                button(controller, "endGameButton").fire(); // Start Playoffs.
+                skipAndContinuePlayoffIntro(stage, controller);
+                settleScoreboard();
+                letAnimationRun(0.8);
+                Game second = schedule.getGamesInRound(1).getLast();
+                grab(list, 1);
+                assertNotNull("Once the players are known, the game lifts",
+                    stage.getScene().getRoot().lookup(".schedule-drag-row"));
+                holdOver(list, rowCenter(list, 0).getX(), rowCenter(list, 0).getY());
+                release(list, rowCenter(list, 0).getX(), rowCenter(list, 0).getY());
+                assertSame(second, schedule.getGamesInRound(1).getFirst());
+                assertSame(second, field(controller, "currentGame"));
+            }
+            finally { pressedCell = null; stage.close(); }
+        });
+    }
+
+    /** Notes any time the games already on screen change places. */
+    private static List<String> watchForReordering(javafx.collections.ObservableList<Game> rows, String where)
+    {
+        var jumps = new ArrayList<String>();
+        var shown = new ArrayList<>(rows);
+        rows.addListener((ListChangeListener<Game>)change -> {
+            if(rows.size() == shown.size() && rows.containsAll(shown) && !rows.equals(shown))
+                jumps.add(where + ": " + shown + " became " + rows);
+            shown.clear();
+            shown.addAll(rows);
+        });
+        return jumps;
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test public void playoffRoundsAreOrderedByRestBeforeTheyComeIntoView() throws Exception
+    {
+        onFxThread(60, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                for(int i = 0; i < 8; i++) button(controller, "addPlayerButton").fire();
+                spinner(controller, "gamesEachSpinner").getValueFactory().setValue(1);
+                spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(8);
+                button(controller, "generateScheduleButton").fire();
+                button(controller, "viewGameHistoryButton").fire();
+                Stage log = field(controller, "historyStage");
+                TableView<Game> logTable = (TableView<Game>)log.getScene().lookup("#gameHistoryTable");
+                Pagination logPages = field(field(controller, "historyView"), "pages");
+                startTournament(stage, controller);
+                settleScoreboard();
+                Schedule schedule = field(controller, "schedule");
+                Pagination pages = field(controller, "roundsPagination");
+                ListView<Game> list = field(controller, "scheduleListView");
+                List<String> jumps = watchForReordering(list.getItems(), "Schedule");
+                List<String> logJumps = watchForReordering(logTable.getItems(), "Game log");
+
+                Game last = null;
+                for(int round = 0; round < 2; round++)
+                {
+                    int next = round + 1;
+                    for(int game = 0; game < 4; game++)
+                    {
+                        // Look ahead at the round that is about to be ordered.
+                        if(game == 3)
+                        {
+                            pages.setCurrentPageIndex(next);
+                            logPages.setCurrentPageIndex(next);
+                            letAnimationRun(0.5);
+                        }
+                        last = field(controller, "currentGame");
+                        spinner(controller, "player1Spinner").getValueFactory().setValue(11);
+                        button(controller, "endGameButton").fire();
+                        if(game < 3) settleScoreboard();
+                    }
+                    assertEquals("The schedule goes back to the finished round", round, pages.getCurrentPageIndex());
+                    assertEquals("and so does the game log", round, logPages.getCurrentPageIndex());
+                    if(round == 0)
+                    {
+                        settleScoreboard();
+                        button(controller, "endGameButton").fire(); // Start Playoffs.
+                        skipAndContinuePlayoffIntro(stage, controller);
+                    }
+                    else continuePlayoffIntro(stage, skipPlayoffIntro(stage, controller));
+                    settleScoreboard();
+                    assertEquals("The next round comes into view", next, pages.getCurrentPageIndex());
+                    assertEquals("already in its order", schedule.getGamesInRound(next), list.getItems());
+                    Game first = schedule.getGamesInRound(next).getFirst();
+                    Game finished = last;
+                    java.util.function.Predicate<Game> rested = game -> java.util.stream.Stream.of(finished.getPlayerA(), finished.getPlayerB())
+                        .noneMatch(player -> game.getPlayerA() == player || game.getPlayerB() == player);
+                    assertTrue(schedule.getGamesInRound(next).stream().anyMatch(rested));
+                    assertTrue("Nobody opens it straight after playing", rested.test(first));
+                    assertSame(first, field(controller, "currentGame"));
+                }
+                assertEquals("No visible game changes places", List.of(), jumps);
+                assertEquals(List.of(), logJumps);
+            }
+            finally { stage.close(); }
+        });
+    }
+
     @Test public void infoButtonsOpenTheirTopicsWithoutApplyingRosterChanges() throws Exception
     {
         onFxThread(35, () ->

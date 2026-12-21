@@ -1,6 +1,7 @@
 package data_classes;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * This class represents a game between two players
@@ -19,6 +20,9 @@ public class Game
     private Integer scoreA;
     private Integer scoreB;
     private boolean discounted;
+    private long playOrder;
+    /** Counts games as they are played, since a reopened round is played later than its place in the schedule. */
+    private static final AtomicLong GAMES_PLAYED = new AtomicLong();
 
     /**
      * This class represents a seed or the winner of an earlier playoff game
@@ -211,7 +215,8 @@ public class Game
     public boolean isReady() { return getPlayerA() != null && getPlayerB() != null; }
 
     /**
-     * Checks whether a game can be reordered, including games with undetermined players
+     * Checks whether this game can still be moved. Its whole round must also have its players, which
+     * Schedule.arePlayersKnown checks.
      * @return True if the game has not been played
      */
     public boolean canReorder()
@@ -242,6 +247,7 @@ public class Game
         copy.scoreA = scoreA;
         copy.scoreB = scoreB;
         copy.discounted = true;
+        copy.playOrder = playOrder;
         return copy;
     }
 
@@ -258,7 +264,14 @@ public class Game
     /**
      * Marks the game as played
      */
-    public void markPlayed() { played = true; }
+    public void markPlayed()
+    {
+        played = true;
+        playOrder = GAMES_PLAYED.incrementAndGet();
+    }
+
+    /** When this game was played relative to every other, higher being later, or 0 if it has not been played. */
+    long getPlayOrder() { return playOrder; }
 
     /**
      * Records the winner so later playoff games can resolve their players
@@ -267,7 +280,7 @@ public class Game
     public void finish(Player winner)
     {
         this.winner = winner;
-        played = true;
+        markPlayed();
     }
 
     /**

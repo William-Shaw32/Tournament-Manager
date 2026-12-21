@@ -1,7 +1,11 @@
 package data_classes;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * This class represents a schedule containing rounds of different sizes
@@ -222,6 +226,81 @@ public class Schedule
     }
 
     /**
+     * Finds a playoff round whose players have just become known, so its games can be put in order.
+     * The final round keeps its own order, with the third place game before the final.
+     * @return The round index, or -1 when no playoff round is about to begin
+     */
+    public int getPlayoffRoundToOrder()
+    {
+        for(int i = 0; i < rounds.size(); i++)
+        {
+            Round round = rounds.get(i);
+            if(round.games.stream().allMatch(Game::getPlayed)) continue;
+            // Only a playoff round that follows finished games, and has not begun itself, can be ordered.
+            boolean begun = round.games.stream().anyMatch(Game::getPlayed);
+            return round.playoff && !begun && i > 0 && i < rounds.size() - 1 ? i : -1;
+        }
+        return -1;
+    }
+
+    /**
+     * Orders a playoff round about to begin with the same heuristic as the round robin: the fewest games
+     * played, then the longest rest, each summed over both players. A game with someone from the game just
+     * played never goes first when another can. Who plays whom does not change.
+     * @param roundIndex The round from getPlayoffRoundToOrder
+     * @param standings Players in qualifying order, for seeds not assigned until the playoffs start
+     */
+    public void orderPlayoffRound(int roundIndex, List<Player> standings)
+    {
+        List<Game> history = new ArrayList<>();
+        for(Round round : rounds)
+            for(Game game : round.games)
+                if(game.getPlayed()) history.add(game);
+        history.sort(Comparator.comparingLong(Game::getPlayOrder));
+        Map<Player, Integer> gamesPlayed = new IdentityHashMap<>(), lastPlayed = new IdentityHashMap<>();
+        for(int i = 0; i < history.size(); i++)
+        {
+            Game game = history.get(i);
+            for(Player player : new Player[] {game.getPlayerA(), game.getPlayerB()})
+            {
+                // A discounted game no longer counts toward games each, but it was still tiring to play.
+                if(!game.isDiscounted()) gamesPlayed.merge(player, 1, Integer::sum);
+                lastPlayed.put(player, i + 1);
+            }
+        }
+
+        ArrayList<Game> games = rounds.get(roundIndex).games;
+        Map<Game, List<Player>> players = new IdentityHashMap<>();
+        for(Game game : games)
+            players.put(game, List.of(playerIn(game.getSlotA(), standings), playerIn(game.getSlotB(), standings)));
+        // Shuffled first, like the round robin, so exact ties fall randomly.
+        Collections.shuffle(games);
+        games.sort(Comparator
+            .comparingInt((Game game) -> sum(players.get(game), gamesPlayed))
+            .thenComparingInt(game -> sum(players.get(game), lastPlayed)));
+        for(int i = 0; i < games.size(); i++)
+        {
+            boolean justPlayed = players.get(games.get(i)).stream()
+                .anyMatch(player -> lastPlayed.getOrDefault(player, 0) == history.size());
+            if(justPlayed) continue;
+            games.add(0, games.remove(i));
+            return;
+        }
+    }
+
+    private static int sum(List<Player> players, Map<Player, Integer> values)
+    {
+        return players.stream().mapToInt(player -> values.getOrDefault(player, 0)).sum();
+    }
+
+    /** The player in a bracket position, reading the standings for a seed that has not been assigned yet. */
+    private static Player playerIn(Game.Slot slot, List<Player> standings)
+    {
+        Player player = slot.getPlayer();
+        return player != null ? player : standings.get(slot.getSeed() - 1);
+    }
+
+    /**
      * Gets a game by its index across all rounds
      * @param index The game index
      * @return The game, or null when no game exists at that index
@@ -283,6 +362,16 @@ public class Schedule
     }
 
     /**
+     * Checks whether every game in a round has its players. A playoff round cannot be reordered before then,
+     * since it is ordered by rest as soon as they are known.
+     * @param round The games in one round
+     */
+    public static boolean arePlayersKnown(List<Game> round)
+    {
+        return round.stream().allMatch(Game::isReady);
+    }
+
+    /**
      * Changes the play order within a round without changing bracket connections
      * @param oldIndex The original global index
      * @param newIndex The insertion index before removal
@@ -297,7 +386,7 @@ public class Schedule
         if(newIndex < start || newIndex > start + games.size())
             return;
         Game game = games.get(oldIndex - start);
-        if(!game.canReorder())
+        if(!game.canReorder() || !arePlayersKnown(games))
             return;
         if(newIndex > oldIndex)
             newIndex--;

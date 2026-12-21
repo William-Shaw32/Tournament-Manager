@@ -90,6 +90,21 @@ to a full round robin supplies a guaranteed feasible upper bound (or the next
 full-round multiple if the current target is already higher). Only Java integer
 range exhaustion can remove the higher option for a valid snapshot.
 
+## Playoff order
+
+`PlayoffBuilder` shuffles each playoff round before anyone has qualified, so that
+order is only a placeholder. As soon as the games before a playoff round are all
+played, `Schedule.orderPlayoffRound` orders it with the round robin heuristic:
+fewest games played, then longest rest, each summed over both players. One check
+comes first: a game with someone from the game just played never opens the round
+when another can. Rest follows the order games were really played in, since a
+reopened round is played later than its place in the schedule.
+
+A playoff round cannot be reordered by hand until every game in it has its
+players. Any order set afterwards is kept. The bracket never changes. The final round is not reordered, so
+third place stays before the final by default. The first round of a tournament
+with no round robin has no history to use and stays shuffled.
+
 ## Verification
 
 Run `.\mvnw.cmd test`. Tests compare partial-round decisions against independent
