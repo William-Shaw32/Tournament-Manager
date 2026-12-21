@@ -579,6 +579,19 @@
 }
 
 /* Main screen surfaces and controls. */
+.tournament-screen {
+    -screen-ambient-light: #232449;
+    -fx-background-color: radial-gradient(center 50% 20%, radius 82%, -screen-ambient-light 0%, #151d35 43%, #0e1627 73%, #0a101e 100%);
+}
+
+.tournament-backdrop {
+    -fx-background-image: url("../images/space-nebula.png");
+    -fx-background-position: center;
+    -fx-background-repeat: no-repeat;
+    -fx-background-size: cover;
+    -fx-opacity: 0.28;
+}
+
 .tournament-main {
     -screen-text: #e9f2ff;
     -screen-muted: #afc1dc;
@@ -586,10 +599,8 @@
     -screen-focus: #91d8ff;
     -screen-edge: #405775;
     -screen-inset: #101a2d;
-    -screen-ambient-light: #232449;
     -screen-control: linear-gradient(to bottom, #29405f, #1c2c47);
     -screen-control-hover: linear-gradient(to bottom, #344e73, #233955);
-    -fx-background-color: radial-gradient(center 50% 20%, radius 82%, -screen-ambient-light 0%, #151d35 43%, #0e1627 73%, #0a101e 100%);
 }
 
 .tournament-main .players-panel {

@@ -29,8 +29,9 @@
 <?import javafx.scene.shape.Rectangle?>
 <?import javafx.scene.shape.SVGPath?>
 
-<StackPane fx:id="root" stylesheets="@../css/main-view.css" xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1" fx:controller="controllers.MainController">
+<StackPane fx:id="root" styleClass="tournament-screen" stylesheets="@../css/main-view.css" xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1" fx:controller="controllers.MainController">
    <children>
+      <Region mouseTransparent="true" styleClass="tournament-backdrop" />
       <HBox fx:id="mainHBox" alignment="CENTER" prefHeight="1044.0" prefWidth="1707.0" styleClass="tournament-main" StackPane.alignment="TOP_CENTER">
          <children>
             <VBox fx:id="leftVBox" alignment="TOP_CENTER" prefHeight="1044.0" prefWidth="400.0" styleClass="players-panel">
