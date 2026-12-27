@@ -6,8 +6,8 @@ import javafx.scene.Scene;
 import javafx.stage.Stage;
 import javafx.scene.Parent;
 import javafx.scene.image.Image;
-import utilities.ButtonSounds;
-import utilities.PaddleCursor;
+import ui.sound.ButtonSounds;
+import ui.cursor.PaddleCursor;
 
 /**
  * This is the App class needed for javaFX

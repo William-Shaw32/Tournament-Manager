@@ -5,5 +5,6 @@ module com.example.tournament_master
    requires javafx.graphics;
    requires java.desktop;
    opens app to javafx.fxml, javafx.graphics;
-   opens controllers to javafx.fxml;
+   opens ui.main to javafx.fxml;
+   opens ui.bracket to javafx.fxml;
 }
