@@ -1,28 +1,27 @@
 package ui.main;
 
 import static org.junit.Assert.*;
-import ui.sound.ButtonSounds;
+
 import java.util.ArrayList;
 import java.util.concurrent.FutureTask;
-import model.Game;
-import model.Schedule;
 import javafx.application.Platform;
 import javafx.collections.ListChangeListener;
-import javafx.event.Event;
 import javafx.scene.control.Button;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.DialogPane;
+import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.Pagination;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.ToggleButton;
-import javafx.scene.control.ListCell;
 import javafx.scene.control.skin.VirtualFlow;
 import javafx.stage.Stage;
-import org.junit.Assume;
+import model.Game;
+import model.Schedule;
 import org.junit.Test;
+import ui.sound.ButtonSounds;
 
 /** Changing the length and playoffs partway through a tournament. */
 public class ScheduleEditUiTest extends MainScreenTest

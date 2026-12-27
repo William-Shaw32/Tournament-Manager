@@ -1,14 +1,9 @@
 package ui.main;
 
 import static org.junit.Assert.*;
+
 import java.util.ArrayList;
 import java.util.List;
-import model.Game;
-import model.Schedule;
-import javafx.event.Event;
-import javafx.scene.Node;
-import javafx.scene.input.MouseButton;
-import javafx.scene.input.MouseEvent;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.Pagination;
@@ -17,6 +12,8 @@ import javafx.scene.control.ToggleButton;
 import javafx.scene.control.skin.VirtualFlow;
 import javafx.stage.Stage;
 import javafx.stage.Window;
+import model.Game;
+import model.Schedule;
 import org.junit.Test;
 
 /** Picking up games in the schedule and dropping them in a new place. */

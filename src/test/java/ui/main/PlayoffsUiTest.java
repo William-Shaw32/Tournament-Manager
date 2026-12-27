@@ -1,11 +1,9 @@
 package ui.main;
 
 import static org.junit.Assert.*;
+
 import java.util.ArrayList;
 import java.util.List;
-import model.Game;
-import model.Player;
-import model.Schedule;
 import javafx.application.ConditionalFeature;
 import javafx.application.Platform;
 import javafx.collections.ListChangeListener;
@@ -20,6 +18,9 @@ import javafx.stage.Modality;
 import javafx.stage.Popup;
 import javafx.stage.Stage;
 import javafx.stage.Window;
+import model.Game;
+import model.Player;
+import model.Schedule;
 import org.junit.Test;
 
 /** Seeding, third place, and playing through the bracket. */

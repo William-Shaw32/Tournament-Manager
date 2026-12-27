@@ -1,29 +1,27 @@
 package ui.main;
 
 import static org.junit.Assert.*;
-import ui.style.PlayerBackgrounds;
+
 import java.util.List;
-import model.Game;
-import model.Player;
-import model.Schedule;
 import javafx.application.ConditionalFeature;
 import javafx.application.Platform;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.ButtonBar;
-import javafx.scene.control.CheckBox;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
-import javafx.scene.control.Pagination;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.TableView;
-import javafx.scene.image.ImageView;
 import javafx.scene.layout.VBox;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.Window;
+import model.Game;
+import model.Player;
+import model.Schedule;
 import org.junit.Test;
+import ui.style.PlayerBackgrounds;
 
 /** Whole tournaments from setup to the podium. */
 public class TournamentFlowUiTest extends MainScreenTest

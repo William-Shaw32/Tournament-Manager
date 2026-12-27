@@ -15,7 +15,6 @@ public class Schedule
 {
     private ArrayList<Round> rounds = new ArrayList<>();
     private ArrayList<Player> rankings = new ArrayList<>();
-    private int numGamesInFullRound;
     private boolean playoffsStarted;
 
     /**
@@ -71,7 +70,6 @@ public class Schedule
      */
     public Schedule(ArrayList<Game> games, int numGamesInFullRound)
     {
-        this.numGamesInFullRound = numGamesInFullRound;
         int roundCount = (games.size() + numGamesInFullRound - 1) / numGamesInFullRound;
         for(int i = 0; i < games.size(); i += numGamesInFullRound)
         {
@@ -92,10 +90,9 @@ public class Schedule
     }
 
     /** Creates preliminary rounds explicitly so completed games retain their round. */
-    static Schedule fromRoundRobinRounds(List<ArrayList<Game>> games, int playerCount)
+    static Schedule fromRoundRobinRounds(List<ArrayList<Game>> games)
     {
         Schedule result = new Schedule();
-        result.numGamesInFullRound = Math.multiplyExact(playerCount, playerCount - 1) / 2;
         for(ArrayList<Game> round : games)
             result.rounds.add(new Round(roundRobinName(result.rounds.size(), games.size()), false,
                 new ArrayList<>(round)));
@@ -107,7 +104,6 @@ public class Schedule
     {
         if(playoffsStarted) throw new IllegalStateException("Cannot withdraw after playoffs start");
         Schedule preview = new Schedule();
-        preview.numGamesInFullRound = numGamesInFullRound;
         for(Round round : rounds)
         {
             if(round.playoff) continue;
@@ -431,12 +427,6 @@ public class Schedule
     }
 
     /**
-     * Gets the original round robin size for terminal tools
-     * @return Games in a complete round robin
-     */
-    public int getNumGamesInFullRound() { return numGamesInFullRound; }
-
-    /**
      * Counts games which have not been played
      * @return The number of remaining games
      */
@@ -600,10 +590,4 @@ public class Schedule
      * @return True if there are no rounds
      */
     public boolean isEmpty() { return rounds.isEmpty(); }
-
-    /**
-     * Marks a game as played
-     * @param index The global game index
-     */
-    public void markGamePlayed(int index) { getGame(index).markPlayed(); }
 }

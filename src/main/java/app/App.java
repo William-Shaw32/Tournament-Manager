@@ -2,12 +2,12 @@ package app;
 
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
-import javafx.scene.Scene;
-import javafx.stage.Stage;
 import javafx.scene.Parent;
+import javafx.scene.Scene;
 import javafx.scene.image.Image;
-import ui.sound.ButtonSounds;
+import javafx.stage.Stage;
 import ui.cursor.PaddleCursor;
+import ui.sound.ButtonSounds;
 
 /**
  * This is the App class needed for javaFX

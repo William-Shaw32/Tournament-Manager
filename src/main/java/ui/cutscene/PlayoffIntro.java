@@ -1,12 +1,7 @@
 package ui.cutscene;
 
-import ui.bracket.BracketDiagram;
-import ui.motion.ViewerPortal;
-import ui.style.LightRibbons;
 import java.util.ArrayList;
 import java.util.List;
-import ui.bracket.BracketDiagram.RevealSlot;
-import model.Schedule;
 import javafx.animation.AnimationTimer;
 import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
@@ -35,7 +30,12 @@ import javafx.scene.paint.Stop;
 import javafx.scene.shape.Rectangle;
 import javafx.stage.Stage;
 import javafx.util.Duration;
+import model.Schedule;
+import ui.bracket.BracketDiagram;
+import ui.bracket.BracketDiagram.RevealSlot;
+import ui.motion.ViewerPortal;
 import ui.sound.ButtonSounds;
+import ui.style.LightRibbons;
 import ui.style.ViewerHeading;
 
 /** Reveals qualifiers and advancing players on the playoff bracket. */

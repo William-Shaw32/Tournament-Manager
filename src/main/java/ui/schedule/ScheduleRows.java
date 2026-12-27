@@ -1,9 +1,18 @@
 package ui.schedule;
 
-import javafx.scene.control.ListCell;
-import javafx.scene.control.ContentDisplay;
+import java.util.IdentityHashMap;
+import java.util.Map;
+import java.util.function.Function;
+import javafx.animation.FadeTransition;
+import javafx.animation.Interpolator;
+import javafx.css.PseudoClass;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.ContentDisplay;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
 import javafx.scene.layout.Background;
 import javafx.scene.layout.BackgroundFill;
 import javafx.scene.layout.ColumnConstraints;
@@ -11,20 +20,10 @@ import javafx.scene.layout.CornerRadii;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
-import javafx.scene.control.Label;
-import javafx.scene.control.ListView;
-import javafx.css.PseudoClass;
-import javafx.scene.Node;
-
+import javafx.scene.paint.Color;
+import javafx.util.Duration;
 import model.Game;
 import model.Schedule;
-import java.util.IdentityHashMap;
-import java.util.Map;
-import java.util.function.Function;
-import javafx.scene.paint.Color;
-import javafx.animation.FadeTransition;
-import javafx.animation.Interpolator;
-import javafx.util.Duration;
 
 /** Draws the games in the schedule: the matchup, medal markers, and the look of played and discounted games. */
 public final class ScheduleRows

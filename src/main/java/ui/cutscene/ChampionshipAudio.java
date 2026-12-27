@@ -2,12 +2,12 @@ package ui.cutscene;
 
 import java.io.IOException;
 import java.util.concurrent.CompletableFuture;
+import javafx.application.Platform;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.Clip;
 import javax.sound.sampled.FloatControl;
 import javax.sound.sampled.LineUnavailableException;
 import javax.sound.sampled.UnsupportedAudioFileException;
-import javafx.application.Platform;
 
 /** Preloads the arena ambience and spotlight reactions independently of the animation. */
 final class ChampionshipAudio

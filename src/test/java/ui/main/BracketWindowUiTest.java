@@ -1,26 +1,27 @@
 package ui.main;
 
 import static org.junit.Assert.*;
+
 import java.util.ArrayList;
 import java.util.List;
-import model.Game;
-import model.Player;
-import model.Schedule;
 import javafx.application.ConditionalFeature;
 import javafx.application.Platform;
 import javafx.collections.ListChangeListener;
 import javafx.event.Event;
 import javafx.scene.Node;
-import javafx.scene.input.MouseButton;
-import javafx.scene.input.MouseEvent;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableView;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.stage.Popup;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
+import model.Game;
+import model.Player;
+import model.Schedule;
 import org.junit.Test;
 
 /** The separate bracket window. */

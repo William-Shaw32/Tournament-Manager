@@ -1,14 +1,10 @@
 package ui.schedule;
 
-import ui.motion.FloatingNotice;
-import ui.sound.ButtonSounds;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
-import model.Game;
-import model.Schedule;
 import javafx.animation.AnimationTimer;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
@@ -44,6 +40,10 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 import javafx.stage.Window;
 import javafx.util.Duration;
+import model.Game;
+import model.Schedule;
+import ui.motion.FloatingNotice;
+import ui.sound.ButtonSounds;
 
 /**
  * Lets a schedule row be lifted out of the list while the remaining rows open a real slot for it.

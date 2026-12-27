@@ -1,23 +1,24 @@
 package ui.main;
 
 import static org.junit.Assert.*;
+
 import java.util.ArrayList;
 import java.util.List;
-import model.Player;
-import model.Schedule;
 import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
-import javafx.scene.control.ListView;
-import javafx.scene.control.ToggleButton;
-import javafx.scene.control.TableView;
 import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
+import javafx.scene.control.TableView;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import javafx.stage.Stage;
+import model.Player;
+import model.Schedule;
 import org.junit.Test;
 
 /** The players table: numbers, order, eliminations and medals. */

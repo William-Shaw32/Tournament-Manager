@@ -34,8 +34,8 @@ import javafx.stage.Stage;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
 import javafx.util.Duration;
-import ui.sound.ButtonSounds;
 import ui.cursor.PaddleCursor;
+import ui.sound.ButtonSounds;
 
 /** Animates a viewer or dialog entering or leaving through an electric vortex. */
 public final class ViewerPortal

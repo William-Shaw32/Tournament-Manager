@@ -1,6 +1,5 @@
 package ui.cutscene;
 
-import ui.motion.WindowTransition;
 import javafx.application.ConditionalFeature;
 import javafx.application.Platform;
 import javafx.event.EventHandler;
@@ -20,6 +19,7 @@ import javafx.scene.shape.StrokeLineCap;
 import javafx.stage.Popup;
 import javafx.stage.Stage;
 import javafx.stage.WindowEvent;
+import ui.motion.WindowTransition;
 import ui.sound.ButtonSounds;
 
 /** Reveals or withdraws a still cutscene through a travelling violet discharge. */

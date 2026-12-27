@@ -1,9 +1,9 @@
 package model;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Collections;
 import java.util.Random;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -88,7 +88,7 @@ public final class ScheduleRebuilder
                 rounds.add(history);
             }
         }
-        Schedule rebuilt = Schedule.fromRoundRobinRounds(rounds, n);
+        Schedule rebuilt = Schedule.fromRoundRobinRounds(rounds);
         rebuilt.inheritUnstartedPlayoffs(previous);
         rebuilt.fitPlayoffsTo(n);
         return rebuilt;

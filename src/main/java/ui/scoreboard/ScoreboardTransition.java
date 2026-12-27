@@ -1,6 +1,5 @@
 package ui.scoreboard;
 
-import ui.style.LightRibbons;
 import java.util.List;
 import javafx.animation.AnimationTimer;
 import javafx.event.EventHandler;
@@ -28,8 +27,9 @@ import javafx.scene.paint.LinearGradient;
 import javafx.scene.paint.Stop;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.transform.Transform;
-import ui.style.PlayerBackgrounds;
 import ui.motion.SpinnerMotion;
+import ui.style.LightRibbons;
+import ui.style.PlayerBackgrounds;
 
 /**
  * Plays the change between games over the scoreboard: winner flare, old game out, new game in.

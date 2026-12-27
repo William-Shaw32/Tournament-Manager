@@ -1,17 +1,17 @@
 package ui.main;
 
 import static org.junit.Assert.*;
-import model.Game;
-import model.Player;
-import model.Schedule;
+
 import javafx.scene.Node;
 import javafx.scene.Parent;
-import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Pagination;
 import javafx.scene.control.TableView;
 import javafx.scene.text.Text;
 import javafx.stage.Stage;
+import model.Game;
+import model.Player;
+import model.Schedule;
 import org.junit.Test;
 
 /** The separate game log window. */

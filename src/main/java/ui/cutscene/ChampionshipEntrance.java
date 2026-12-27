@@ -1,6 +1,5 @@
 package ui.cutscene;
 
-import ui.style.CutsceneArtwork;
 import javafx.animation.AnimationTimer;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.CacheHint;
@@ -22,6 +21,7 @@ import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Font;
 import javafx.scene.text.Text;
 import javafx.scene.transform.Scale;
+import ui.style.CutsceneArtwork;
 
 /** The championship walk-in and paddle ceremony, staged in the opening arena. */
 public final class ChampionshipEntrance extends Pane

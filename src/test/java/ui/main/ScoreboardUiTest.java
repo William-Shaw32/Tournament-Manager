@@ -1,17 +1,17 @@
 package ui.main;
 
 import static org.junit.Assert.*;
-import model.Game;
-import model.Schedule;
-import javafx.event.Event;
+
 import javafx.scene.Node;
-import javafx.scene.input.MouseButton;
-import javafx.scene.input.MouseEvent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.Spinner;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.text.Text;
 import javafx.stage.Stage;
+import model.Game;
+import model.Schedule;
 import org.junit.Test;
 
 /** Entering scores and moving between games on the scoreboard. */

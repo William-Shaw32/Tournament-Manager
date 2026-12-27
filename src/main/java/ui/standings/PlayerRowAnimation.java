@@ -1,11 +1,9 @@
 package ui.standings;
 
-import ui.style.LightRibbons;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.function.Predicate;
-import model.Player;
 import javafx.application.Platform;
 import javafx.geometry.Bounds;
 import javafx.scene.Group;
@@ -24,6 +22,8 @@ import javafx.scene.paint.Color;
 import javafx.scene.paint.CycleMethod;
 import javafx.scene.paint.LinearGradient;
 import javafx.scene.paint.Stop;
+import model.Player;
+import ui.style.LightRibbons;
 
 /** Draws short roster changes over the table without animating its layout or recycled cells. */
 final class PlayerRowAnimation

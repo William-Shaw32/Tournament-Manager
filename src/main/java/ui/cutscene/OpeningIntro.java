@@ -1,12 +1,7 @@
 package ui.cutscene;
 
-import ui.style.CutsceneArtwork;
 import java.io.IOException;
 import java.util.Random;
-import javax.sound.sampled.AudioSystem;
-import javax.sound.sampled.Clip;
-import javax.sound.sampled.LineUnavailableException;
-import javax.sound.sampled.UnsupportedAudioFileException;
 import javafx.animation.AnimationTimer;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
@@ -25,6 +20,11 @@ import javafx.scene.paint.Stop;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.transform.Scale;
 import javafx.stage.Stage;
+import javax.sound.sampled.AudioSystem;
+import javax.sound.sampled.Clip;
+import javax.sound.sampled.LineUnavailableException;
+import javax.sound.sampled.UnsupportedAudioFileException;
+import ui.style.CutsceneArtwork;
 
 /** The opening matchup's paddle salute, staged in a fixed widescreen arena. */
 public final class OpeningIntro extends StackPane implements Cutscene

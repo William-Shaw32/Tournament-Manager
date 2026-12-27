@@ -1,6 +1,5 @@
 package ui.bracket;
 
-import ui.style.LightRibbons;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -9,7 +8,6 @@ import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
-
 import javafx.animation.AnimationTimer;
 import javafx.geometry.Bounds;
 import javafx.scene.Group;
@@ -25,6 +23,7 @@ import javafx.scene.paint.CycleMethod;
 import javafx.scene.paint.LinearGradient;
 import javafx.scene.paint.Stop;
 import javafx.scene.shape.Rectangle;
+import ui.style.LightRibbons;
 
 /**
  * Loads players into the bracket as they advance, the same way a game loads onto the scoreboard: the

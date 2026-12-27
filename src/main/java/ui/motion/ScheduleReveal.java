@@ -1,12 +1,11 @@
 package ui.motion;
 
-import java.util.function.BooleanSupplier;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import model.Game;
+import java.util.function.BooleanSupplier;
 import javafx.animation.Animation;
 import javafx.animation.AnimationTimer;
 import javafx.animation.Interpolator;
@@ -33,6 +32,7 @@ import javafx.scene.paint.LinearGradient;
 import javafx.scene.paint.Stop;
 import javafx.scene.shape.Rectangle;
 import javafx.util.Duration;
+import model.Game;
 
 /**
  * Reveals or clears the laid-out schedule with overlapping sweeps across its visible rows. The game log

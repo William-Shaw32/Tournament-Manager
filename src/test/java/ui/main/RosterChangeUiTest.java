@@ -1,30 +1,31 @@
 package ui.main;
 
 import static org.junit.Assert.*;
-import ui.dialog.GamesEachDialog;
-import ui.schedule.DiscountSweep;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalInt;
+import javafx.application.Platform;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.DialogPane;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
+import javafx.scene.control.Pagination;
+import javafx.scene.control.TableView;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.text.Text;
+import javafx.stage.Stage;
 import model.Game;
 import model.Player;
 import model.Schedule;
 import model.ScheduleFeasibility;
-import javafx.application.Platform;
-import javafx.scene.Node;
-import javafx.scene.control.Button;
-import javafx.scene.control.ButtonType;
-import javafx.scene.control.ButtonBar;
-import javafx.scene.control.DialogPane;
-import javafx.scene.control.Label;
-import javafx.scene.control.ListView;
-import javafx.scene.control.Pagination;
-import javafx.scene.control.ToggleButton;
-import javafx.scene.control.TableView;
-import javafx.scene.control.ListCell;
-import javafx.scene.text.Text;
-import javafx.stage.Stage;
 import org.junit.Test;
+import ui.dialog.GamesEachDialog;
+import ui.schedule.DiscountSweep;
 
 /** Adding and removing players partway through a tournament. */
 public class RosterChangeUiTest extends MainScreenTest

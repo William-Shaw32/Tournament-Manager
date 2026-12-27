@@ -1,15 +1,14 @@
 package ui.motion;
 
-import model.Game;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Supplier;
 import javafx.animation.AnimationTimer;
 import javafx.geometry.Bounds;
 import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.SnapshotParameters;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.function.Supplier;
 import javafx.scene.control.Control;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
@@ -20,6 +19,7 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.transform.Transform;
+import model.Game;
 
 /**
  * Slides the schedule between rounds the same way the round title slides: the old round's games leave

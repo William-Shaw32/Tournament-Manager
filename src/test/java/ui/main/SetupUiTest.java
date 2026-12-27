@@ -1,17 +1,18 @@
 package ui.main;
 
 import static org.junit.Assert.*;
-import model.Game;
-import model.Player;
+
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ListView;
 import javafx.scene.control.Spinner;
-import javafx.scene.control.ToggleButton;
 import javafx.scene.control.TableView;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.text.Text;
 import javafx.stage.Stage;
+import model.Game;
+import model.Player;
 import org.junit.Test;
 
 /** Choosing players and settings before a tournament starts. */

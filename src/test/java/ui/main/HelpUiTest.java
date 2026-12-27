@@ -1,26 +1,27 @@
 package ui.main;
 
 import static org.junit.Assert.*;
+
 import java.util.List;
 import java.util.concurrent.FutureTask;
-import model.Player;
-import model.Schedule;
 import javafx.application.Platform;
 import javafx.event.Event;
 import javafx.geometry.Rectangle2D;
-import javafx.scene.input.MouseButton;
-import javafx.scene.input.MouseEvent;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
-import javafx.scene.control.ToggleButton;
 import javafx.scene.control.TableView;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.image.ImageView;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.text.Text;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
+import model.Player;
+import model.Schedule;
 import org.junit.Test;
 
 /** The info buttons and the help they open. */

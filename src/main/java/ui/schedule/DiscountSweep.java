@@ -1,6 +1,5 @@
 package ui.schedule;
 
-import model.Game;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -26,6 +25,7 @@ import javafx.scene.control.skin.VirtualFlow;
 import javafx.scene.layout.Region;
 import javafx.scene.shape.Rectangle;
 import javafx.util.Duration;
+import model.Game;
 
 /**
  * Strikes through games that have just been discounted, drawing each row's line from left to right and

@@ -13,29 +13,37 @@ Requires JDK 25 or newer. Maven and JavaFX come through the wrapper.
 .\mvnw.cmd javafx:run                       # Run the app
 .\mvnw.cmd test                             # Run tests, skipping live UI tests
 .\mvnw.cmd "-Dtournament.uiTests=true" test # Include live JavaFX tests (needs a desktop)
+.\mvnw.cmd "-Dtournament.uiTests=true" "-Dtournament.testForks=4" test # The same, in four processes at once
 ```
 
 ## Layout
 
-- `src/main/java/data_classes`: UI-free tournament logic, including scheduling,
-  feasibility, rebuilding, playoffs, and standings.
-- `src/main/java/controllers`: FXML controllers, cutscenes, and animations.
-  `MainController` coordinates most of the UI.
-- `src/main/java/utilities`: dialogs, colouring, drag and drop, sounds, trophies,
-  and helpers for `MainController`.
-- `src/main/resources`: FXML, CSS, images, and audio.
-- `src/test/java`: JUnit 4 tests. Scheduling tests are extensive.
+- `src/main/java/model`: UI-free tournament logic. `Tournament` holds the players, schedule, current
+  game, and stage, and is the only way the UI changes them. The rest covers scheduling, feasibility,
+  rebuilding, playoffs, and standings.
+- `src/main/java/ui`: everything on screen, one package per part of the app.
+  - `main`: connects the screen. `TournamentFlow` moves between games, playoffs, final, and podium,
+    `RosterEditor` changes players, `ScheduleEditor` changes the schedule, and `TournamentScreen` holds
+    the updates that involve several panels. `MainController` only puts these together.
+  - `standings`, `scoreboard`, `schedule`: the three panels, each with its own FXML and controller.
+  - `bracket`, `gamelog`, `help`, `cutscene`, `dialog`: the other windows.
+  - `motion`, `style`, `sound`, `input`: animations, looks, sounds, and controls shared by the rest.
+- `src/main/resources`: FXML, CSS, images, and audio. `css/main-view.css` imports one file per area from
+  `css/main`. Image paths in those are relative to `main-view.css`, not to the imported file.
+- `src/test/java`: JUnit 4 tests. Scheduling tests are extensive. Live UI tests are in `ui/main`, one class
+  per feature, sharing `MainScreenTest`.
 - `BACKEND_SCHEDULING.md`: scheduling rules and their verification.
 - `WITHDRAWAL_INVESTIGATION.md`: a mathematical investigation, not current policy.
 
 ## Working rules
 
-- Keep tournament rules in `data_classes`, with no JavaFX dependency.
+- Keep tournament rules in `model`, with no JavaFX dependency beyond a player's `Color`.
 - Previews of roster or length changes must not mutate state until confirmed.
   Cancel must leave the tournament unchanged.
 - Completed games keep their results and original rounds. Discounted games stay
   as history and do not count toward standings or games each.
-- Prefer adding focused classes over growing `MainController`.
+- Give a new behaviour to the panel or class it belongs to, or a new focused class. Keep `MainController`
+  to wiring.
 - Match the existing style: Allman braces, Javadoc on classes and methods, and
   Canadian spelling such as `colour` in names and comments.
 - Run `.\mvnw.cmd test` after logic changes. Run the UI tests after changes to

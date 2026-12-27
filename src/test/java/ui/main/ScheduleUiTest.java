@@ -1,23 +1,22 @@
 package ui.main;
 
 import static org.junit.Assert.*;
+
 import java.util.ArrayList;
 import java.util.List;
-import model.Game;
-import model.Player;
-import model.Schedule;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.Pagination;
-import javafx.scene.control.ToggleButton;
 import javafx.scene.control.TableView;
-import javafx.scene.control.ListCell;
-import javafx.scene.image.ImageView;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.text.Text;
 import javafx.stage.Stage;
-import org.junit.Assume;
+import model.Game;
+import model.Player;
+import model.Schedule;
 import org.junit.Test;
 
 /** Showing, hiding and paging through the schedule. */

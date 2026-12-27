@@ -1,7 +1,7 @@
 package model;
 
-import java.util.List;
 import java.util.Collections;
+import java.util.List;
 import java.util.Random;
 
 /** Exact feasibility of a single simple round with fixed played pairings. */
