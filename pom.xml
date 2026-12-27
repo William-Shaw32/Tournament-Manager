@@ -18,6 +18,8 @@
     <java.version>25</java.version>
     <javafx.version>25</javafx.version>
     <maven.compiler.release>${java.version}</maven.compiler.release>
+    <!-- Test classes can share the work across processes, such as -Dtournament.testForks=4 for the live UI tests -->
+    <tournament.testForks>1</tournament.testForks>
     <!-- Maven builds stay apart from VS Code's compiler so neither can overwrite the other's classes -->
     <app.build.directory>${project.basedir}/target/maven</app.build.directory>
   </properties>
@@ -51,6 +53,16 @@
           <version>3.11.0</version>
           <configuration>
               <release>${java.version}</release>
+          </configuration>
+        </plugin>
+        <!-- Runs the tests, optionally in several processes at once -->
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-surefire-plugin</artifactId>
+          <version>3.2.5</version>
+          <configuration>
+            <forkCount>${tournament.testForks}</forkCount>
+            <reuseForks>true</reuseForks>
           </configuration>
         </plugin>
         <!-- JavaFX Maven Plugin -->
