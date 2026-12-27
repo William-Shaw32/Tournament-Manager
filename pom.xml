@@ -6,13 +6,14 @@
 
   <groupId>com.example</groupId>
   <artifactId>Tournament_Master</artifactId>
-  <version>1.0-SNAPSHOT</version>
+  <version>${revision}</version>
 
   <name>Tournament Master</name>
-  <!-- FIXME change it to the project's website -->
-  <url>http://www.example.com</url>
+  <url>https://github.com/William-Shaw32/Tournament-Manager</url>
 
   <properties>
+    <!-- The app's version. This is the only place it is written: the app, its files and the installer all read it from here -->
+    <revision>1.0.0</revision>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <maven.compiler.encoding>${project.build.sourceEncoding}</maven.compiler.encoding>
     <java.version>25</java.version>
@@ -45,6 +46,23 @@
 
   <build>
     <directory>${app.build.directory}</directory>
+    <resources>
+      <!-- Only this file has the version filled in, since filtering would damage images and sounds -->
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>true</filtering>
+        <includes>
+          <include>version.properties</include>
+        </includes>
+      </resource>
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>false</filtering>
+        <excludes>
+          <exclude>version.properties</exclude>
+        </excludes>
+      </resource>
+    </resources>
     <plugins>
       <!-- Maven Compiler Plugin -->
       <plugin>

@@ -14,6 +14,7 @@ Requires JDK 25 or newer. Maven and JavaFX come through the wrapper.
 .\mvnw.cmd test                             # Run tests, skipping live UI tests
 .\mvnw.cmd "-Dtournament.uiTests=true" test # Include live JavaFX tests (needs a desktop)
 .\mvnw.cmd "-Dtournament.uiTests=true" "-Dtournament.testForks=4" test # The same, in four processes at once
+powershell -ExecutionPolicy Bypass -File packaging\build-installer.ps1 # Build the Windows installer (needs Inno Setup 6)
 ```
 
 ## Layout
@@ -30,6 +31,8 @@ Requires JDK 25 or newer. Maven and JavaFX come through the wrapper.
   - `motion`, `style`, `sound`, `input`: animations, looks, sounds, and controls shared by the rest.
 - `src/main/resources`: FXML, CSS, images, and audio. `css/main-view.css` imports one file per area from
   `css/main`. Image paths in those are relative to `main-view.css`, not to the imported file.
+- `packaging`: the Windows installer. `build-installer.ps1` bundles the app with Java and runs `installer.iss`,
+  leaving the result in `target/installer/<version>`.
 - `src/test/java`: JUnit 4 tests. Scheduling tests are extensive. Live UI tests are in `ui/main`, one class
   per feature, sharing `MainScreenTest`.
 - `BACKEND_SCHEDULING.md`: scheduling rules and their verification.
@@ -48,6 +51,8 @@ Requires JDK 25 or newer. Maven and JavaFX come through the wrapper.
   Canadian spelling such as `colour` in names and comments.
 - Run `.\mvnw.cmd test` after logic changes. Run the UI tests after changes to
   flows they cover. Say plainly when a visual change has not been seen running.
+- The version is written only in `pom.xml`, as `revision`. The app reads it through `AppVersion`.
+- Never change `AppId` in `installer.iss`. Windows uses it to recognize an installed copy when updating.
 - Package and folder names must match exactly, including case.
 - Maven builds to `target/maven`. VS Code's Java tooling owns `target/classes`, so keep them separate.
 
