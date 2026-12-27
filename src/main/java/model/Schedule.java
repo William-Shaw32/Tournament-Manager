@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * This class represents a schedule containing rounds of different sizes
+ * A schedule containing rounds of different sizes
  * Round robin and playoff rounds share the same ordering and navigation
  * @author William Shaw
  */
@@ -18,7 +18,7 @@ public class Schedule
     private boolean playoffsStarted;
 
     /**
-     * This class holds the games and title belonging to a single round
+     * The games and title belonging to a single round
      */
     public static class Round
     {
@@ -212,7 +212,7 @@ public class Schedule
     }
 
     /**
-     * This function changes only the third place game while preserving the rest of the bracket
+     * Changes only the third place game while preserving the rest of the bracket
      * A newly added bronze game comes before the final without changing an existing manual order
      * @param thirdPlaceGame Whether to include a third place game
      */

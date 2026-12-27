@@ -74,6 +74,7 @@ public class PlayerBackgrounds
             new Stop(0.81, light.deriveColor(0, 1, 1, 0.22)), new Stop(1, Color.TRANSPARENT));
     }
 
+    /** Layers a dark surface, the light over it, faint reflections, and a bright rail down the left edge. */
     private static BackgroundFill[] litFills(Color edge, Color light, Color shadow, RadialGradient halo,
         CornerRadii radius, Insets insets)
     {
@@ -103,6 +104,7 @@ public class PlayerBackgrounds
             new Stop(0, highlight), new Stop(1, base));
     }
 
+    /** Darkens a colour that is brighter than the limit, without changing its hue. */
     private static Color limitLuminance(Color colour, double maxLuminance)
     {
         double red = toLinear(colour.getRed());

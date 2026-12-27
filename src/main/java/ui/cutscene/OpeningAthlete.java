@@ -44,6 +44,14 @@ final class OpeningAthlete
         farFabric = metal(suit, dark, SEAL);
     }
 
+    /**
+     * Draws the athlete standing at a point on the floor
+     * @param facing 1 to face right and -1 to face left, with values between them part way through a turn
+     * @param stridePhase Where the legs are in their stride, in radians
+     * @param walk How much of the stride shows, from 0 standing still to 1 walking
+     * @param salute How far the paddle is raised, from 0 to 1
+     * @param bow How far the athlete is bowing, from 0 to 1
+     */
     void draw(GraphicsContext art, double x, double floor, double facing, double stridePhase,
         double walk, double salute, double bow)
     {
@@ -80,6 +88,10 @@ final class OpeningAthlete
         art.restore();
     }
 
+    /**
+     * Draws one leg. The boot comes first so that the flared trouser leg falls over it, and the far leg is drawn
+     * in darker cloth than the near one.
+     */
     private void drawLeg(GraphicsContext art, double hipX, double hipY, double bootX, double lift,
         double bow, boolean near)
     {
@@ -102,6 +114,7 @@ final class OpeningAthlete
         art.strokeLine(-14, -6, 33, -6);
         art.restore();
 
+        // The flared trouser leg, narrow at the knee and wide at the hem.
         double hem = -15 - lift;
         art.beginPath();
         art.moveTo(hipX - 16, hipY - 3);
@@ -113,6 +126,7 @@ final class OpeningAthlete
         art.closePath();
         fillOutline(art, near ? fabric : farFabric, 3);
 
+        // The stripe running down the leg.
         art.beginPath();
         art.moveTo(hipX - 8, hipY + 4);
         art.quadraticCurveTo(kneeX - 6, kneeY - 17, kneeX - 6, kneeY + 5);
@@ -123,6 +137,7 @@ final class OpeningAthlete
         if(near) sparkle(art, bootX + 8, hem - 12, 7, trim);
     }
 
+    /** Draws the arm on the far side, before the body so that the body covers its shoulder. */
     private void drawFarArm(GraphicsContext art, double stride, double salute, double bow)
     {
         double elbowX = -41 - 14 * stride + 12 * salute;
@@ -131,6 +146,7 @@ final class OpeningAthlete
         rounded(art, handX - 8, -19, 16, 15, 9, dark);
     }
 
+    /** Draws the jacket with its collar, chest trim, stars, and belt. */
     private void drawTorso(GraphicsContext art)
     {
         art.beginPath();
@@ -167,6 +183,7 @@ final class OpeningAthlete
         art.fillRoundRect(-19, -10, 17, 2, 2, 2);
     }
 
+    /** Draws the neck ring, the shell, and the dark visor with its reflections. */
     private void drawHelmet(GraphicsContext art)
     {
         rounded(art, -24, -84, 51, 19, 9, SEAL);
@@ -207,6 +224,10 @@ final class OpeningAthlete
         art.strokeLine(-20, -84, 19, -82);
     }
 
+    /**
+     * Draws the near arm and its paddle. The walk, salute, and bow set the arm's pose, and a wave then carries it
+     * from there up to a raised position.
+     */
     private void drawPaddleArm(GraphicsContext art, double stride, double salute, double bow, double wave, double phase)
     {
         double shoulderX = 5;
@@ -218,6 +239,7 @@ final class OpeningAthlete
         double paddleAngle = 60 - 66 * salute + 5 * bow - 12 * stride;
         if(wave > 0)
         {
+            // Turning each part of the arm around its joint keeps its length as it swings up.
             double upperLength = Math.hypot(elbowX - shoulderX, elbowY - shoulderY);
             double forearmLength = Math.hypot(handX - elbowX, handY - elbowY);
             double upperAngle = Math.atan2(elbowY - shoulderY, elbowX - shoulderX);
@@ -236,6 +258,7 @@ final class OpeningAthlete
         drawSleeve(art, shoulderX, shoulderY, elbowX, elbowY, handX, handY, fabric, trim, wave);
 
         art.save();
+        // The paddle is drawn pointing right from the hand, then turned to its angle.
         art.translate(handX, handY);
         art.rotate(paddleAngle);
         rounded(art, -6, -4, 27, 8, 4, CHROME);
@@ -258,6 +281,10 @@ final class OpeningAthlete
         art.restore();
     }
 
+    /**
+     * Draws a sleeve as one thick outlined stroke from shoulder to hand, with a cuff at the wrist
+     * @param elbowDefinition 0 for a soft curve past the elbow, up to 1 for a bend right at it
+     */
     private static void drawSleeve(GraphicsContext art, double shoulderX, double shoulderY, double elbowX,
         double elbowY, double handX, double handY, Paint cloth, Color cuff, double elbowDefinition)
     {
@@ -316,6 +343,7 @@ final class OpeningAthlete
         fillOutline(art, paint, 1.8);
     }
 
+    /** Draws a four-pointed star with sides that curve inward. */
     private static void sparkle(GraphicsContext art, double x, double y, double size, Color colour)
     {
         art.beginPath();
@@ -329,6 +357,7 @@ final class OpeningAthlete
         art.fill();
     }
 
+    /** Fills the shape just traced and inks its edge. */
     private static void fillOutline(GraphicsContext art, Paint paint, double width)
     {
         art.setFill(paint);

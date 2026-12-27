@@ -68,6 +68,7 @@ final class PodiumAudio
         });
     }
 
+    /** Opens the crowd recordings, or returns null so that the ceremony goes ahead without them. */
     private static Clip loadClip()
     {
         var reactionSource = PodiumAudio.class.getResource("/audio/opening-arena.wav");
@@ -88,6 +89,10 @@ final class PodiumAudio
         }
     }
 
+    /**
+     * Joins the cheering to the quieter crowd that follows it, and loops only the quiet part. The crowd settles
+     * down once and then carries on for as long as the podium is open.
+     */
     private static void openWithIdleLoop(Clip clip, AudioInputStream reaction, AudioInputStream idle)
         throws IOException, LineUnavailableException
     {
@@ -106,6 +111,7 @@ final class PodiumAudio
         if(reactionPcm.length != loopStart * frameSize || idlePcm.length < fadeBytes)
             throw new IllegalArgumentException("The crowd recordings must cover the full crossfade.");
 
+        // The cheering comes first, then the quiet crowd from the point where the fade has finished.
         byte[] combinedPcm = Arrays.copyOf(reactionPcm, reactionPcm.length + idlePcm.length);
         System.arraycopy(idlePcm, fadeBytes, combinedPcm, reactionPcm.length, idlePcm.length - fadeBytes);
         // Bring back the idle frames used by the crossfade to complete the loop.
@@ -117,6 +123,7 @@ final class PodiumAudio
         ByteBuffer combinedSamples = ByteBuffer.wrap(combinedPcm).order(order);
         for(int frame = 0; frame < fadeFrames; frame++)
         {
+            // Fading along a quarter circle keeps the crowd's loudness steady throughout.
             double angle = (Math.PI / 2) * frame / (fadeFrames - 1);
             double reactionGain = Math.cos(angle);
             double idleGain = Math.sin(angle);

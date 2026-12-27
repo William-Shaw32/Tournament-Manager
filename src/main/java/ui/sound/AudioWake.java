@@ -65,6 +65,7 @@ final class AudioWake
         closed = true;
     }
 
+    /** Plays silence until the app has been left alone for a while, then lets the audio output go. */
     private void stream()
     {
         boolean opened = false;

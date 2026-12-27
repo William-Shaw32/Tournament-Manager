@@ -8,6 +8,7 @@ import java.util.List;
 final class PerfectMatching
 {
     private final List<List<Integer>> edges;
+    // Each vertex's partner, its parent in the search, and the base of the odd cycle it was folded into.
     private final int[] mate, parent, base, queue;
     private final boolean[] used, blossom;
 
@@ -37,6 +38,10 @@ final class PerfectMatching
         graph.get(b).add(a);
     }
 
+    /**
+     * Whether every vertex can be given a partner. Each one without a partner looks for a path to another, and
+     * swapping the pairs along that path matches both.
+     */
     boolean exists()
     {
         if(mate.length % 2 != 0) return false;
@@ -62,6 +67,7 @@ final class PerfectMatching
     /** Partner after a successful matching, used to recover selected pairings. */
     int partner(int vertex) { return mate[vertex]; }
 
+    /** Finds where the paths from two vertices back to the root first meet. */
     private int commonBase(int a, int b)
     {
         boolean[] ancestors = new boolean[mate.length];
@@ -80,6 +86,7 @@ final class PerfectMatching
         }
     }
 
+    /** Marks one side of an odd cycle, and links it across the edge that closed the cycle. */
     private void markPath(int vertex, int root, int child)
     {
         while(base[vertex] != root)
@@ -91,6 +98,10 @@ final class PerfectMatching
         }
     }
 
+    /**
+     * Searches outward from a vertex without a partner for another like it, folding odd cycles into a single base
+     * @return The far end of the path, or -1 when there is none
+     */
     private int augmentingPath(int root)
     {
         Arrays.fill(used, false);
@@ -105,6 +116,7 @@ final class PerfectMatching
             for(int other : edges.get(vertex))
             {
                 if(base[vertex] == base[other] || mate[vertex] == other) continue;
+                // This edge closes an odd cycle, so fold the whole cycle into its base.
                 if(other == root || (mate[other] != -1 && parent[mate[other]] != -1))
                 {
                     int common = commonBase(vertex, other);

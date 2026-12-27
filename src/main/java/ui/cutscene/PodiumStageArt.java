@@ -26,6 +26,12 @@ final class PodiumStageArt
 
     private PodiumStageArt() {}
 
+    /**
+     * Draws one step of the podium in its medal's metal, with its place on the front
+     * @param x The middle of the step
+     * @param top The height of its top edge on the stage
+     * @param rank First, second, or third, as a number
+     */
     static Group platform(double x, double top, int rank)
     {
         Plate metal = switch(rank)
@@ -82,6 +88,7 @@ final class PodiumStageArt
         return platform;
     }
 
+    /** Draws one of the two doors in the stage floor. The right door is the left one mirrored. */
     static Group floorDoor(boolean left)
     {
         Color lamp = Color.web(left ? "#55b9d4" : "#9b80dd");

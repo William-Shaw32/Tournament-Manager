@@ -62,6 +62,7 @@ public final class GameLogWindow
         if(isOpen()) view.clear();
     }
 
+    /** Opens the game log, or brings it forward when it is already open. */
     private void show(Stage owner)
     {
         if(schedule.get().isEmpty()) return;
@@ -69,6 +70,7 @@ public final class GameLogWindow
         refresh();
         ViewerPortal.show(stage);
         view.applyCss();
+        // Never let the window get too short to show the log's controls.
         double windowFrameHeight = Math.max(0, stage.getHeight() - stage.getScene().getHeight());
         double minimumHeight = Math.ceil(view.minHeight(-1) + windowFrameHeight);
         stage.setMinHeight(minimumHeight);
@@ -77,6 +79,7 @@ public final class GameLogWindow
         stage.requestFocus();
     }
 
+    /** Creates the window once, sized for the screen the main window is on. */
     private void create(Stage owner)
     {
         view = new GameLogView();

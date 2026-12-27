@@ -61,6 +61,7 @@ final class TournamentFlow
         else start();
     }
 
+    /** Starts the tournament and leads into its first game with the ceremonies that suit its format. */
     private void start()
     {
         if(tournament.getSchedule().isEmpty()) return;
@@ -115,6 +116,7 @@ final class TournamentFlow
         return answer.map(ButtonType::getButtonData).orElse(ButtonBar.ButtonData.CANCEL_CLOSE);
     }
 
+    /** Puts the first game on the scoreboard once the ceremony before it is over. */
     private void startFirstGame()
     {
         cutscenes.unlockScreen();
@@ -124,6 +126,7 @@ final class TournamentFlow
         scoreboard.focusScore();
     }
 
+    /** Ends the tournament after asking, and returns every panel to setup. */
     private void end()
     {
         if(tournament.getSchedule().getNumGamesRemaining() > 0
@@ -165,6 +168,7 @@ final class TournamentFlow
         else if(tournament.getCurrentGame() != null && scoreboard.isScoreWinning()) finishGame();
     }
 
+    /** Records the score, shows its effect on the standings, and moves on to whatever comes next. */
     private void finishGame()
     {
         screen.schedule().stopReveal();
@@ -213,6 +217,10 @@ final class TournamentFlow
         }
     }
 
+    /**
+     * Leads to the podium after the last game, or waits when only the round robin is over
+     * @param reorderEnds When the standings finish moving, in milliseconds from now
+     */
     private void finishLastGame(ScoreboardPanel.Leaving finished, double reorderEnds)
     {
         scoreboard.clear();

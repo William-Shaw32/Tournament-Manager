@@ -268,6 +268,7 @@ public final class GameLogView extends VBox
             + roundTitle.prefHeight(-1) + pages.prefHeight(-1) + getSpacing() * 3;
     }
 
+    /** Creates a column whose text is worked out from each game. */
     private TableColumn<Game, String> column(String title, double width, java.util.function.Function<Game, String> text)
     {
         TableColumn<Game, String> column = new TableColumn<>(title);
@@ -387,6 +388,7 @@ public final class GameLogView extends VBox
         pages.setDisable(schedule.isEmpty() || (reveal != null && reveal.isPlaying()));
     }
 
+    /** Shows the games of the page that is turned to. */
     private void showRound()
     {
         int page = Math.min(Math.max(0, pages.getCurrentPageIndex()), Math.max(0, schedule.getNumRounds() - 1));

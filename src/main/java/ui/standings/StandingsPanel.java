@@ -67,6 +67,7 @@ public final class StandingsPanel
     private StandingAward award;
     private TableReorder<Player> reorder;
 
+    /** Sets the table up hidden, before there are any players. */
     @FXML private void initialize()
     {
         playersTableView.setVisible(false);

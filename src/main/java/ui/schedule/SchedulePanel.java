@@ -95,6 +95,7 @@ public final class SchedulePanel
     private int shownRoundStart;
     private boolean reorderLocked = true;
 
+    /** Sets the panel up as it looks before there are any players. */
     @FXML private void initialize()
     {
         roundsPagination.setDisable(true);
@@ -337,6 +338,7 @@ public final class SchedulePanel
 
     private boolean isShowing() { return scheduleBody.isVisible(); }
 
+    /** Hides or shows the schedule, first ending anything still moving in it when it is hidden. */
     @FXML private void toggleHideSchedule()
     {
         boolean show = !hideScheduleToggle.isSelected();

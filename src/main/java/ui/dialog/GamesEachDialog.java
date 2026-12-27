@@ -121,6 +121,11 @@ public final class GamesEachDialog extends Dialog<Integer>
         return column;
     }
 
+    /**
+     * Creates the card for one length
+     * @param gamesEach The length on offer, or empty when none works, which leaves the card disabled
+     * @param playoffs The number of playoff games to come, which count toward the games remaining
+     */
     private ToggleButton option(String id, String title, OptionalInt gamesEach, int fallbackGamesEach,
         int players, int playoffs, int completedGames, ToggleGroup group)
     {

@@ -10,6 +10,7 @@ public final class WholeNumberFormatter extends TextFormatter<String>
         super(change -> isWholeNumber(change.getControlNewText()) ? change : null);
     }
 
+    /** Whether text is empty or a whole number that is not too large to store. */
     private static boolean isWholeNumber(String text)
     {
         if(text.isEmpty()) return true;

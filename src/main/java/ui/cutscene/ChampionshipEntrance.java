@@ -31,6 +31,7 @@ public final class ChampionshipEntrance extends Pane
     private static final double FLOOR = 610;
     private static final double OFFSTAGE = -150;
     private static final double MARK = 504;
+    // The ceremony's cues, in seconds. Each is set from the one before it, so moving one carries the rest along.
     private static final double WALK_IN = 0.37;
     private static final double ARRIVE = WALK_IN + 2.28;
     private static final double LEFT_SPOTLIGHT = ARRIVE + 0.40;
@@ -149,6 +150,7 @@ public final class ChampionshipEntrance extends Pane
         audio.startWhenReady(this::startMotion);
     }
 
+    /** Begins the ceremony from the still frame that the sweep revealed. */
     private void startMotion()
     {
         if(stopped) return;
@@ -165,6 +167,7 @@ public final class ChampionshipEntrance extends Pane
         audio.pause();
     }
 
+    /** Ends the entrance for good and releases its sounds. */
     public void stop()
     {
         if(stopped) return;
@@ -182,6 +185,7 @@ public final class ChampionshipEntrance extends Pane
         theater.setLayoutY((getHeight() - HEIGHT * scale) / 2);
     }
 
+    /** Seats two of the musicians on the ledge of the arena. */
     private static Canvas ledgeBand()
     {
         Canvas ledge = new Canvas(WIDTH, 212);
@@ -192,11 +196,16 @@ public final class ChampionshipEntrance extends Pane
         return ledge;
     }
 
+    /**
+     * Works out where the ceremony has got to and draws it. Every pose comes from the time alone, so a skipped
+     * frame never leaves an athlete out of step.
+     */
     private void drawFrame(double time)
     {
         double approach = travel(WALK_IN, ARRIVE, time);
         double departure = travel(WALK_OFF, EXIT, time);
         double x = OFFSTAGE + (MARK - OFFSTAGE) * (approach - departure);
+        // The stride follows the distance walked, so the boots do not slide along the floor.
         double distance = (MARK - OFFSTAGE) * (time < WALK_OFF ? approach : departure);
         double phase = distance * Math.TAU / 136;
         double walk = Math.max(envelope(WALK_IN, 0.16, ARRIVE, 0.27, time),
@@ -208,6 +217,7 @@ public final class ChampionshipEntrance extends Pane
         double fadeOut = 1 - ease(EXIT - 0.32, EXIT + 0.23, time);
         double leftLight = Math.max(first, together) * fadeOut;
         double rightLight = second * fadeOut;
+        // Each of these goes from 0 to 1 and back as its pose is taken up and let go.
         double leftWave = envelope(LEFT_WAVE, WAVE_LIFT, LEFT_WAVE + 1.96, WAVE_LIFT, time);
         double rightWave = envelope(RIGHT_WAVE, WAVE_LIFT, RIGHT_WAVE + 2.12, WAVE_LIFT, time);
         double salute = envelope(SALUTE, 0.55, SALUTE_END, 0.32, time);
@@ -216,6 +226,7 @@ public final class ChampionshipEntrance extends Pane
         dimmer.setOpacity(0.78 - 0.10 * Math.max(leftLight, rightLight) - 0.085 * together);
         band.setOpacity(0.39 + 0.13 * together);
         zeppelin.render(time);
+        // Once the athletes have left, only the Zeppelin keeps drifting.
         if(!ready)
         {
             GraphicsContext art = lighting.getGraphicsContext2D();
@@ -230,6 +241,7 @@ public final class ChampionshipEntrance extends Pane
         }
     }
 
+    /** Lights one athlete with a glow behind them and a pool on the floor. Their shadow stays faintly in the dark. */
     private static void drawLight(GraphicsContext art, double x, double intensity, RadialGradient spill, RadialGradient pool)
     {
         if(x < -190 || x > WIDTH + 190) return;
@@ -244,6 +256,7 @@ public final class ChampionshipEntrance extends Pane
         art.setGlobalAlpha(1);
     }
 
+    /** A light that is brightest in the middle and gone by its edge. */
     private static RadialGradient glow(Color tint, double center, double spill)
     {
         return new RadialGradient(0, 0, 0.5, 0.5, 0.5, true, CycleMethod.NO_CYCLE,
@@ -251,25 +264,30 @@ public final class ChampionshipEntrance extends Pane
             new Stop(0.54, tint.deriveColor(0, 1, 1, spill)), new Stop(1, Color.TRANSPARENT));
     }
 
+    /** Whether a cue fell between two frames, so that it is acted on exactly once. */
     private static boolean crossed(double before, double after, double mark) { return before < mark && after >= mark; }
 
+    /** Goes smoothly from 0 to 1 between two times, and holds those values outside them. */
     private static double ease(double start, double end, double time)
     {
         double t = Math.clamp((time - start) / (end - start), 0, 1);
         return t * t * (3 - 2 * t);
     }
 
+    /** Eases only half as much as {@link #ease}, which keeps a walk at a steady pace through its middle. */
     private static double travel(double start, double end, double time)
     {
         double t = Math.clamp((time - start) / (end - start), 0, 1);
         return (t + ease(start, end, time)) * 0.5;
     }
 
+    /** Rises from 0 to 1 at the start, holds, and falls back to 0 by the end. */
     private static double envelope(double start, double rise, double end, double fall, double time)
     {
         return ease(start, start + rise, time) * (1 - ease(end - fall, end, time));
     }
 
+    /** One finalist, with the light falling on them and their nameplate. */
     private static final class Performer
     {
         private static final double SIZE = 340;
@@ -293,6 +311,7 @@ public final class ChampionshipEntrance extends Pane
             name.setOpacity(0);
         }
 
+        /** Sizes the nameplate, since nothing else lays it out. */
         void prepareName()
         {
             name.applyCss();
@@ -300,6 +319,7 @@ public final class ChampionshipEntrance extends Pane
             name.layout();
         }
 
+        /** Draws the athlete where they stand, dark and washed out until their spotlight reaches them. */
         void render(double x, double facing, double phase, double walk, double salute, double bow, double wave,
             double wavePhase, double light)
         {
@@ -321,6 +341,7 @@ public final class ChampionshipEntrance extends Pane
         }
     }
 
+    /** The airship drifting over the arena, with the round's name on its side and a guitarist riding on top. */
     private static final class Zeppelin
     {
         private static final double SHIP_WIDTH = 496;
@@ -354,6 +375,7 @@ public final class ChampionshipEntrance extends Pane
             view.getChildren().addAll(body, sign, guitarist);
         }
 
+        /** Drifts slowly forward while swaying, slowly enough never to draw the eye from the athletes. */
         void render(double time)
         {
             view.setLayoutX(336 + 94 * ease(0, 21.5, time) + 8 * Math.sin(time * 0.23));

@@ -93,6 +93,7 @@ public final class PodiumIntro extends Pane implements Cutscene
             new Stop(0.57, Color.web("#0e0b24", 0.40)), new Stop(1, Color.TRANSPARENT)));
         audienceShade.setMouseTransparent(true);
 
+        // The opening in the stage floor, covered by two doors until the podium rises through it.
         Polygon pit = aperture();
         pit.setFill(new LinearGradient(0, 0, 0, 1, true, CycleMethod.NO_CYCLE,
             new Stop(0, Color.web("#0f1228")), new Stop(0.72, Color.web("#070819")),
@@ -105,6 +106,7 @@ public final class PodiumIntro extends Pane implements Cutscene
         Group doors = new Group(leftDoor, rightDoor);
         doors.setClip(aperture());
 
+        // The podium starts below the stage. The clip hides whatever is under the front edge of the opening.
         Group lift = new Group();
         lift.setTranslateY(SUNKEN);
         Group well = new Group(lift);
@@ -120,6 +122,7 @@ public final class PodiumIntro extends Pane implements Cutscene
         continueButton.resizeRelocate(WIDTH - 190, HEIGHT - 69, 163, 45);
         frame.getChildren().addAll(arena, shade, audienceShade, pit, well, doors, continueButton);
 
+        // The doors slide apart, the lift carries the podium up, and the musicians can then be clicked.
         entrance.getKeyFrames().addAll(
             new KeyFrame(Duration.seconds(0.35), new KeyValue(leftDoor.translateXProperty(), 0),
                 new KeyValue(rightDoor.translateXProperty(), 0)),
@@ -136,6 +139,10 @@ public final class PodiumIntro extends Pane implements Cutscene
         return new Polygon(226, 548, 1054, 548, 1106, FLOOR_EDGE, 174, FLOOR_EDGE);
     }
 
+    /**
+     * Builds the podium and puts a musician on it for each place, in a random line-up. Third place is
+     * left out when there is nobody to fill it.
+     */
     private void buildLineup(List<String> names, Group lift)
     {
         var lineup = new ArrayList<>(List.of(PodiumPerformer.Musician.values()));

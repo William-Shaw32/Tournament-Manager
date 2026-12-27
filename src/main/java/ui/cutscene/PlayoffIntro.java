@@ -131,6 +131,7 @@ public final class PlayoffIntro extends BorderPane implements Cutscene
         ViewerPortal.show(window, VORTEX_SCALE, this::play);
     }
 
+    /** Allows skipping, then starts the drops once the bracket has been painted. */
     private void play()
     {
         if(playRequested || complete || dismissed) return;
@@ -140,6 +141,7 @@ public final class PlayoffIntro extends BorderPane implements Cutscene
         waitForPaint.start();
     }
 
+    /** Lines up every card's drop on one timeline and plays it. */
     private void startDrops()
     {
         if(complete || dismissed) return;
@@ -156,6 +158,11 @@ public final class PlayoffIntro extends BorderPane implements Cutscene
         else timeline.play();
     }
 
+    /**
+     * Adds one card to the timeline. Light sweeps it into being above its slot, then it falls in and lands.
+     * @param start When the card's turn begins, in seconds
+     * @param timeScale How much of its usual time each step takes, which is less in a large bracket
+     */
     private void animateDrop(RevealSlot reveal, double start, double timeScale)
     {
         Label target = reveal.label();
@@ -180,6 +187,7 @@ public final class PlayoffIntro extends BorderPane implements Cutscene
         flight.setManaged(false);
         flight.setAutoSizeChildren(false);
         flight.setMouseTransparent(true);
+        // Hover above the slot without leaving the bracket, leaning in from alternate sides.
         double dropHeight = Math.min(slot.getMinY() - 4, 100 + slot.getHeight());
         double drift = (reveal.order() % 2 == 0 ? -1 : 1) * 20;
         flight.setTranslateY(-dropHeight);
@@ -196,6 +204,7 @@ public final class PlayoffIntro extends BorderPane implements Cutscene
         double impact = start + IMPACT * timeScale;
         // Keep the short whirl close to contact at every bracket speed.
         double fallSoundStart = Math.max(dropStart, impact - FALL_SOUND_LEAD);
+        // Generate, hover, fall just past the slot, bounce back over it, and settle.
         timeline.getKeyFrames().addAll(
             new KeyFrame(Duration.seconds(start), event -> highlightSlot(reveal),
                 new KeyValue(generated, 0)),
@@ -239,6 +248,7 @@ public final class PlayoffIntro extends BorderPane implements Cutscene
         art.restore();
     }
 
+    /** Moves the highlight to the slot about to be filled, or removes it when given null. */
     private void highlightSlot(RevealSlot reveal)
     {
         if(featuredSlot != null) featuredSlot.label().pseudoClassStateChanged(QUALIFYING, false);
@@ -246,6 +256,7 @@ public final class PlayoffIntro extends BorderPane implements Cutscene
         if(reveal != null) reveal.label().pseudoClassStateChanged(QUALIFYING, true);
     }
 
+    /** Fills a slot with its player, once. */
     private void place(RevealSlot reveal)
     {
         Label target = reveal.label();
@@ -255,6 +266,7 @@ public final class PlayoffIntro extends BorderPane implements Cutscene
         target.pseudoClassStateChanged(PLACED, true);
     }
 
+    /** Shows the finished bracket and offers Continue, whether every card has landed or the rest were skipped. */
     private void finishPlacement()
     {
         if(complete || dismissed) return;

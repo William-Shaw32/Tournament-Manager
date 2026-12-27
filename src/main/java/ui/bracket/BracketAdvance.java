@@ -123,6 +123,7 @@ final class BracketAdvance
         emptySlots = new HashMap<>();
     }
 
+    /** Covers a slot with a copy of how it looked empty, for the arriving player's light to sweep away. */
     private Slot slot(String key, EmptySlot before, Color colour)
     {
         Label copy = new Label(before.text());

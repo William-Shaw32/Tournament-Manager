@@ -74,11 +74,13 @@ public final class ScheduleReveal
     private boolean clearing;
     private int firstPendingRow;
     private long lastFrame;
+    // Milliseconds into the reveal. Clearing runs it backward to zero.
     private double playhead;
     private double targetHeight;
     private double clearStartHeight;
     private double clearStartPlayhead;
     private double clearScrollOffset;
+    // Set only while the list is getting taller to fit the rows being revealed.
     private Growth growth;
     /** Holds the reveal at its start, rows hidden, until this reports it may go. */
     private BooleanSupplier held;
@@ -137,6 +139,10 @@ public final class ScheduleReveal
         list.pseudoClassStateChanged(HIDE_SCROLLBARS, isPlaying() || heightChange.getStatus() == Animation.Status.RUNNING);
     }
 
+    /**
+     * Sets the list's height. It eases down to a smaller one and takes a taller one at once. A reveal that is
+     * already growing the list ends first, and then the height eases either way.
+     */
     public void resizeTo(double height)
     {
         if(growth != null)
@@ -166,6 +172,10 @@ public final class ScheduleReveal
         resizeHeight(height, easeGrowth, ROW_MILLIS);
     }
 
+    /**
+     * Moves the list to a new height
+     * @param easeGrowth Whether to ease into a taller list as well as a shorter one
+     */
     private void resizeHeight(double height, boolean easeGrowth, double millis)
     {
         if(clearing || (height == targetHeight
@@ -186,6 +196,7 @@ public final class ScheduleReveal
         heightChange.playFromStart();
     }
 
+    /** Sweeps in every game of the round. */
     public void play()
     {
         start(false, -1);
@@ -203,6 +214,7 @@ public final class ScheduleReveal
         if(!isPlaying()) held = null;
     }
 
+    /** Sweeps the games away and empties the list. A reveal still under way turns around where it is. */
     public void playClear()
     {
         if(clearing) return;
@@ -233,6 +245,10 @@ public final class ScheduleReveal
         updateControls.run();
     }
 
+    /**
+     * Sets up a reveal or a clear, which begins once the rows have been laid out
+     * @param firstPendingRow The first row to sweep in, or -1 for all of them
+     */
     private void start(boolean clearing, int firstPendingRow)
     {
         Scene scene = list.getScene();
@@ -261,6 +277,7 @@ public final class ScheduleReveal
         Platform.requestNextPulse();
     }
 
+    /** Ends the animation at once and leaves the list as it would have finished. */
     public void stop()
     {
         held = null;
@@ -286,6 +303,7 @@ public final class ScheduleReveal
         updateControls.run();
     }
 
+    /** Runs after the first layout, once the rows exist, to choose those that take part and paint them at the start. */
     private void prepareRows()
     {
         if(growth != null && targetHeight <= growth.startHeight + 0.5)
@@ -324,6 +342,7 @@ public final class ScheduleReveal
         paintRows();
     }
 
+    /** Moves the sweep on by one frame, and ends it once every row is done. */
     private void paint()
     {
         if(lastFrame == 0) return;
@@ -370,6 +389,7 @@ public final class ScheduleReveal
         list.setPrefHeight(clearStartHeight);
     }
 
+    /** Closes the list up as its rows leave. */
     private void paintClearHeight()
     {
         double minimum = list.getMinHeight();
@@ -420,6 +440,7 @@ public final class ScheduleReveal
             rows.get(index).paint(Math.clamp((playhead - index * ROW_STAGGER_MILLIS) / ROW_MILLIS, 0, 1));
     }
 
+    /** Finds the rows on screen that take part. A reveal of the remaining games leaves out those already played. */
     private void collectVisibleRows()
     {
         if(!(list.lookup(".virtual-flow") instanceof VirtualFlow<?> flow)) return;
@@ -440,6 +461,7 @@ public final class ScheduleReveal
         }
     }
 
+    /** Whether a whole row is on screen, and still will be if the list is about to get shorter. */
     private boolean isFullyVisible(int index)
     {
         if(!(list.lookup(".virtual-flow") instanceof VirtualFlow<?> flow)) return false;
@@ -466,6 +488,10 @@ public final class ScheduleReveal
 
         Growth(double startHeight) { this.startHeight = startHeight; }
 
+        /**
+         * Works out which rows will show at full height, and when the list should grow to fit them
+         * @return False when there is nothing to reveal
+         */
         boolean prepare()
         {
             if(!(list.lookup(".virtual-flow") instanceof VirtualFlow<?> visibleFlow)) return false;
@@ -499,6 +525,10 @@ public final class ScheduleReveal
             list.setPrefHeight(Interpolator.EASE_BOTH.interpolate(startHeight, targetHeight, progress));
         }
 
+        /**
+         * Paints each row now on screen at its own point in the sweep. Cells are reused as the list grows, so one
+         * that now shows a game outside the sweep goes back to normal.
+         */
         void paintVisibleRows()
         {
             // Hold the top of the final visible slice as the viewport grows.
@@ -524,6 +554,7 @@ public final class ScheduleReveal
         }
     }
 
+    /** The moving part of a row, with how it looked before so that it can be put back. */
     private record Row(Node graphic, Node originalClip, double opacity, double y, Rectangle mask)
     {
         Row(Node graphic)
@@ -531,6 +562,7 @@ public final class ScheduleReveal
             this(graphic, graphic.getClip(), graphic.getOpacity(), graphic.getTranslateY(), new Rectangle());
         }
 
+        /** Raises the row into place as it appears from left to right behind a soft edge. */
         void paint(double progress)
         {
             if(progress >= 1)

@@ -28,6 +28,7 @@ final class RosterEditor
         this.flow = flow;
     }
 
+    /** Adds a player. During a tournament this first shows what the change would do, and waits to be confirmed. */
     void add()
     {
         if(tournament.isActive())
@@ -47,6 +48,7 @@ final class RosterEditor
         screen.refreshSchedule();
     }
 
+    /** Removes a player. During a tournament this first shows what the change would do, and waits to be confirmed. */
     void remove(Player departing)
     {
         if(tournament.isActive())
@@ -64,6 +66,7 @@ final class RosterEditor
         screen.refreshSchedule();
     }
 
+    /** Changes a player's name everywhere it is shown. */
     void rename(Player player, String name)
     {
         String before = player.getName();

@@ -54,6 +54,7 @@ public final class ScrollBarFade
         Platform.runLater(() -> watchStyled(view));
     }
 
+    /** Has the stylesheet fade in each of a view's scroll bars whenever it appears. Each bar is watched only once. */
     private static void watchStyled(Control view)
     {
         for(Node node : view.lookupAll(".scroll-bar"))
@@ -78,6 +79,7 @@ public final class ScrollBarFade
         }
     }
 
+    /** Fades in each of a view's scroll bars whenever it appears. Each bar is watched only once. */
     private static void watch(Control view)
     {
         for(Node node : view.lookupAll(".scroll-bar"))

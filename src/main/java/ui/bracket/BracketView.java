@@ -19,7 +19,7 @@ import ui.motion.TextMotion;
 import ui.style.ViewerHeading;
 
 /**
- * This class displays the existing playoff games in a separate read-only window
+ * Displays the existing playoff games in a separate read-only window
  * It follows winner connections rather than the editable schedule order
  * @author William Shaw
  */
@@ -47,7 +47,7 @@ public final class BracketView
     private int numPlayers;
 
     /**
-     * This function redraws the bracket when the available window space changes
+     * Adds the heading and prepares names to animate when they change
      */
     @FXML
     private void initialize()
@@ -66,7 +66,7 @@ public final class BracketView
     }
 
     /**
-     * This function refreshes the bracket from the same games used by the main schedule
+     * Refreshes the bracket from the same games used by the main schedule
      * @param schedule The current tournament schedule
      */
     public void refreshBracket(Schedule schedule)
@@ -170,7 +170,7 @@ public final class BracketView
     }
 
     /**
-     * This function lays out actual matches without drawing empty bye games
+     * Lays out actual matches without drawing empty bye games
      * It reduces card sizes for larger brackets and preserves readable minimum sizes when the window is small
      */
     private void drawBracket()

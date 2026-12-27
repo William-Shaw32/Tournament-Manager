@@ -18,6 +18,7 @@ public class Trophies
     private static final Medal SILVER = new Medal("2nd", Color.web("#d4e9f6"));
     private static final Medal BRONZE = new Medal("3rd", Color.web("#f4b393"));
 
+    /** Draws the trophy for first, second, or third place. */
     public static Pane createTrophy(int placement)
     {
         Medal medal = placement == 1 ? GOLD : placement == 2 ? SILVER : BRONZE;

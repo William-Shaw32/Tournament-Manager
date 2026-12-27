@@ -5,8 +5,7 @@ import java.util.Collections;
 import java.util.HashMap;
 
 /**
- * This class is responsible for constructing schedule objects
- * It follows the builder design pattern
+ * Constructs schedules, following the builder design pattern
  * It uses a greedy search algorithm to schedule games according to heuristics like numMatchesIn and lastMatchIndex
  */
 public class ScheduleBuilder 

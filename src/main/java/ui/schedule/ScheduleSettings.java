@@ -47,6 +47,7 @@ public final class ScheduleSettings
     /** Whether Generate gave up focus while it was disabled for the reveal, to take it back afterwards. */
     private boolean generateFocusResting;
 
+    /** Sets the settings up as they look before there are any players. */
     @FXML private void initialize()
     {
         gamesEachSpinner.setValueFactory(

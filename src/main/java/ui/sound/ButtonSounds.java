@@ -37,6 +37,7 @@ public final class ButtonSounds
     private static final Object MUTE_CONDITION = new Object();
     private static final EventType<SoundRequest> PLAY_SOUND = new EventType<>(Event.ANY, "PLAY_SOUND");
 
+    /** Every sound and its recording, with any change to its volume. */
     private enum Sound
     {
         UP("/audio/button-press.wav"),
@@ -82,6 +83,7 @@ public final class ButtonSounds
         }
     }
 
+    /** Asks for a sound from anywhere in a window, so that callers need only something in that window. */
     private static final class SoundRequest extends Event
     {
         private final Sound sound;
@@ -171,6 +173,7 @@ public final class ButtonSounds
         Event.fireEvent(source, new SoundRequest(Sound.WARNING_ALERT));
     }
 
+    /** Keeps a button silent for as long as a condition holds. */
     public static void muteWhile(ButtonBase button, ObservableBooleanValue condition)
     {
         button.getProperties().put(MUTE_CONDITION, condition);
@@ -222,6 +225,7 @@ public final class ButtonSounds
         Event.fireEvent(source, new SoundRequest(Sound.SCHEDULE_DROP));
     }
 
+    /** Loads the sounds and starts listening to every window, including those opened later. */
     public void install()
     {
         transitionAudio.prepare(Arrays.stream(Sound.values()).filter(Sound::isPaced)
@@ -231,6 +235,7 @@ public final class ButtonSounds
         for(Window window : Window.getWindows()) attach(window.getScene());
     }
 
+    /** Stops listening, and releases the audio once the last sound asked for has been started. */
     public void close()
     {
         Window.getWindows().removeListener(windowsChanged);
@@ -243,6 +248,7 @@ public final class ButtonSounds
         });
     }
 
+    /** Listens to the controls in a window and answers its requests for sounds. */
     private void attach(Scene scene)
     {
         if(scene == null) return;
@@ -265,6 +271,7 @@ public final class ButtonSounds
         scene.removeEventHandler(PLAY_SOUND, soundRequested);
     }
 
+    /** The sound for a press, or null for a button that stays silent. */
     private static Sound buttonSound(ButtonBase button)
     {
         if(button.getProperties().get(MUTE_CONDITION) instanceof ObservableBooleanValue muted && muted.get())
@@ -293,6 +300,7 @@ public final class ButtonSounds
         return null;
     }
 
+    /** Plays a sound for a press on either of a spinner's arrows. */
     private void playSpinnerPress(MouseEvent event)
     {
         if(event.getButton() != MouseButton.PRIMARY || !(event.getTarget() instanceof Node target)) return;
@@ -309,6 +317,7 @@ public final class ButtonSounds
         }
     }
 
+    /** Plays the same sounds when the arrow keys step a spinner or turn a page. */
     private void playNavigationKey(KeyEvent event)
     {
         if(event.isControlDown() || event.isAltDown() || event.isMetaDown() || event.isShiftDown()) return;
@@ -348,6 +357,7 @@ public final class ButtonSounds
         if(sound == Sound.SCHEDULE_COMPLETE) scheduleCue = cue;
     }
 
+    /** Plays a sound on a free voice, or starts the first one again when all are busy. */
     private void playClip(Sound sound)
     {
         List<Clip> voices = clips.get(sound);
@@ -367,6 +377,7 @@ public final class ButtonSounds
         loadVoice(Sound.DOWN);
     }
 
+    /** Loads one copy of a sound. One that cannot be opened is simply never heard. */
     private void loadVoice(Sound sound)
     {
         var source = ButtonSounds.class.getResource(sound.resource);

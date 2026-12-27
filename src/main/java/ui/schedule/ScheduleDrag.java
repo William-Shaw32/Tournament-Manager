@@ -86,6 +86,7 @@ public final class ScheduleDrag
         void slotsChanged();
     }
 
+    /** A press arms a row, moving far enough holds it, and letting go settles it into its slot. */
     private enum State { IDLE, ARMED, HELD, SETTLING }
 
     private final ListView<Game> list;
@@ -124,6 +125,7 @@ public final class ScheduleDrag
     private Cursor sceneCursor;
     private List<Game> originalOrder = List.of();
     private int origin;
+    // The row left open for the held game, or -1 while it is outside the list.
     private int slot;
     private int firstOpenSlot;
     private int scoreLockedRow = -1;
@@ -183,6 +185,7 @@ public final class ScheduleDrag
         armedCell = null;
     }
 
+    /** Remembers the row under a press, which becomes a drag only if the pointer then moves. */
     private void pressed(MouseEvent event)
     {
         if(state == State.SETTLING) finish();
@@ -206,6 +209,7 @@ public final class ScheduleDrag
         }
     }
 
+    /** Picks the row up once the pointer has moved too far to be a click. */
     private void armedDrag(MouseEvent event)
     {
         if(state != State.ARMED) return;
@@ -217,6 +221,7 @@ public final class ScheduleDrag
         if(host.isReordering() && !host.isBusy()) pickUp(game, cell, event);
     }
 
+    /** Lifts a game out of the list, or explains why it has to stay where it is. */
     private void pickUp(Game game, ListCell<?> cell, MouseEvent event)
     {
         Scene scene = list.getScene();
@@ -235,6 +240,7 @@ public final class ScheduleDrag
             showScoreLocked(current);
             return;
         }
+        // Played games keep their places, as does the current game once it has a score.
         int firstOpen = locked ? current + 1 : 0;
         for(int row = 0; row < list.getItems().size(); row++)
             if(list.getItems().get(row).getPlayed()) firstOpen = Math.max(firstOpen, row + 1);
@@ -276,6 +282,7 @@ public final class ScheduleDrag
         ButtonSounds.playSchedulePickup(list);
     }
 
+    /** Creates the copy of the row that follows the pointer. */
     private StackPane createFloater(Game game, Bounds row)
     {
         StackPane card = new StackPane(ScheduleRows.matchup(game));
@@ -321,6 +328,7 @@ public final class ScheduleDrag
         if(event.getEventType() == KeyEvent.KEY_PRESSED && event.getCode() == KeyCode.ESCAPE) returnToOrigin();
     }
 
+    /** Moves the game to its open slot, or back to where it came from if it is outside the list. */
     private void drop()
     {
         if(slot < 0) moveSlot(origin);
@@ -338,12 +346,14 @@ public final class ScheduleDrag
         settle();
     }
 
+    /** Gives up the drag and sends the row back to where it came from. */
     private void returnToOrigin()
     {
         moveSlot(origin);
         settle();
     }
 
+    /** Starts the held row gliding from where it was let go into its slot. */
     private void settle()
     {
         settleFromX = floater.getLayoutX();
@@ -354,6 +364,7 @@ public final class ScheduleDrag
         state = State.SETTLING;
     }
 
+    /** Moves everything on by one frame, with displaced rows easing toward their new places. */
     private void frame(long now)
     {
         double elapsed = Math.max(0, (now - lastFrame) / 1_000_000.0);
@@ -374,6 +385,7 @@ public final class ScheduleDrag
         paintFloater(now);
     }
 
+    /** Draws the held row under the pointer, or on its way into its slot once it has been let go. */
     private void paintFloater(long now)
     {
         double elapsed = (now - startedAt) / 1_000_000.0;
@@ -411,6 +423,7 @@ public final class ScheduleDrag
         applyLift(lift);
     }
 
+    /** Enlarges the held row and deepens its shadow as it rises. */
     private void applyLift(double lift)
     {
         floater.setScaleX(1 + lift);
@@ -420,6 +433,7 @@ public final class ScheduleDrag
         liftShadow.setOffsetY(7 * strength);
     }
 
+    /** Scrolls the list while the row is held near its top or bottom, faster the closer it is to the edge. */
     private void autoScroll(double elapsedMillis)
     {
         if(slot < 0 || !(list.lookup(".virtual-flow") instanceof VirtualFlow<?> flow)) return;
@@ -439,6 +453,7 @@ public final class ScheduleDrag
 
     private double floaterCenterY() { return pointerY - grabY + floater.getHeight() / 2; }
 
+    /** Opens the slot nearest the held row, or closes it while the row is outside the list. */
     private void updateSlot()
     {
         if(!(list.lookup(".virtual-flow") instanceof VirtualFlow<?> flow)) return;
@@ -493,6 +508,7 @@ public final class ScheduleDrag
         if(items.size() != oldSize) host.slotsChanged();
     }
 
+    /** Shifts each displaced row by however far it still has to travel. */
     private void paintRows()
     {
         for(Node node : list.lookupAll(".list-cell"))
@@ -504,6 +520,7 @@ public final class ScheduleDrag
         }
     }
 
+    /** Where the open slot sits in the scene, kept within the part of the list on screen. */
     private Point2D slotPosition()
     {
         if(slot < 0 || !(list.lookup(".virtual-flow") instanceof VirtualFlow<?> flow)) return null;
@@ -522,6 +539,7 @@ public final class ScheduleDrag
         return first == null ? 0 : first.getIndex() * list.getFixedCellSize() - first.getLayoutY();
     }
 
+    /** Puts everything back to normal after a drag, however it ended. */
     private void finish()
     {
         animation.stop();
@@ -563,6 +581,7 @@ public final class ScheduleDrag
         shakeRow(cell);
     }
 
+    /** Shakes a row from side to side, dying away. */
     private void shakeRow(Node row)
     {
         if(shake != null) shake.stop();

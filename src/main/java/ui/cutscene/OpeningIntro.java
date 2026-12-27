@@ -34,6 +34,7 @@ public final class OpeningIntro extends StackPane implements Cutscene
     private static final double FLOOR = 598;
     private static final double OUTSIDE = -150;
     private static final double MEETING_X = 500;
+    // The ceremony's cues, in seconds from its first moving frame.
     private static final double WALK_IN = 0.37;
     private static final double MEET = 2.65;
     private static final double TURN = 4.76;
@@ -168,6 +169,10 @@ public final class OpeningIntro extends StackPane implements Cutscene
         super.layoutChildren();
     }
 
+    /**
+     * Works out where the ceremony has got to and draws it. Every pose comes from the time alone, so a skipped
+     * frame never leaves an athlete out of step.
+     */
     private void drawFrame(double time)
     {
         GraphicsContext art = action.getGraphicsContext2D();
@@ -177,6 +182,7 @@ public final class OpeningIntro extends StackPane implements Cutscene
         double approach = travel(WALK_IN, MEET, time);
         double exit = travel(WALK_OUT, EXIT, time);
         double x = OUTSIDE + (MEETING_X - OUTSIDE) * (approach - exit);
+        // The stride follows the distance walked, so the boots do not slide along the floor.
         double phaseDistance = (MEETING_X - OUTSIDE) * (time < WALK_OUT ? approach : exit);
         double phase = phaseDistance * Math.TAU / 136;
         double walkIn = ease(WALK_IN, WALK_IN + 0.16, time) * (1 - ease(MEET - 0.27, MEET, time));
@@ -190,6 +196,7 @@ public final class OpeningIntro extends StackPane implements Cutscene
         drawAthlete(art, right, rightName, WIDTH - x, -facing, phase + 0.5, stride, salute, bow);
     }
 
+    /** Draws one athlete over their shadow, with their name following them through the bow. */
     private static void drawAthlete(GraphicsContext art, OpeningAthlete athlete, Label name, double x,
         double facing, double phase, double walk, double salute, double bow)
     {
@@ -199,6 +206,7 @@ public final class OpeningIntro extends StackPane implements Cutscene
         name.relocate(x - name.getWidth() / 2 + facing * bow * 12, FLOOR - 305 + bow * 20);
     }
 
+    /** Creates a nameplate, which the ceremony places by itself. */
     private static Label nameTag(String name, String id, String side)
     {
         Label label = new Label(name);
@@ -210,6 +218,7 @@ public final class OpeningIntro extends StackPane implements Cutscene
         return label;
     }
 
+    /** Sizes a nameplate and draws it ahead of time, so that the walk begins without a stutter. */
     private static void prepareNameTag(Label label)
     {
         label.applyCss();
@@ -221,18 +230,21 @@ public final class OpeningIntro extends StackPane implements Cutscene
         label.snapshot(parameters, null);
     }
 
+    /** Goes smoothly from 0 to 1 between two times, and holds those values outside them. */
     private static double ease(double start, double end, double time)
     {
         double position = Math.clamp((time - start) / (end - start), 0, 1);
         return position * position * (3 - 2 * position);
     }
 
+    /** Eases only half as much as {@link #ease}, which keeps a walk at a steady pace through its middle. */
     private static double travel(double start, double end, double time)
     {
         double position = Math.clamp((time - start) / (end - start), 0, 1);
         return 0.5 * (position + position * position * (3 - 2 * position));
     }
 
+    /** Blinks camera flashes in the stands, fading them in and out with the ceremony. */
     private static void drawCrowd(GraphicsContext art, double time)
     {
         for(Flash flash : AUDIENCE_FLASHES)
@@ -249,6 +261,7 @@ public final class OpeningIntro extends StackPane implements Cutscene
         art.setGlobalAlpha(1);
     }
 
+    /** Scatters the flashes over three rows of the stands. The fixed seed puts them in the same places every time. */
     private static Flash[] createFlashes()
     {
         Random random = new Random(438711);
@@ -258,6 +271,7 @@ public final class OpeningIntro extends StackPane implements Cutscene
         {
             double x = 18 + random.nextDouble() * (WIDTH - 36);
             double edge = Math.abs(x - WIDTH / 2) / (WIDTH / 2);
+            // The rows of seats curve upward toward the sides of the arena.
             double y = 238 + (i % 3) * 105 - 72 * edge * edge + random.nextDouble() * 27;
             flashes[i] = new Flash(x, y, 1.6 + random.nextDouble() * 3.2, random.nextDouble() * 4.8,
                 colours[i % colours.length]);
@@ -265,6 +279,7 @@ public final class OpeningIntro extends StackPane implements Cutscene
         return flashes;
     }
 
+    /** Loads the crowd away from the JavaFX thread, and starts it if the ceremony has already begun. */
     private void loadCrowd()
     {
         Clip clip = null;
@@ -290,6 +305,7 @@ public final class OpeningIntro extends StackPane implements Cutscene
         }
     }
 
+    /** Starts the crowd from the moment the ceremony has reached, in case it finished loading late. */
     private void startCrowd()
     {
         if(crowd == null) return;

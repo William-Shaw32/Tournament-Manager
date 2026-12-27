@@ -57,6 +57,7 @@ final class ScheduleEditor
         screen.refreshSchedule();
     }
 
+    /** Makes a new schedule from the settings and reveals it. */
     private void generate()
     {
         if(screen.schedule().isRevealing()) return;

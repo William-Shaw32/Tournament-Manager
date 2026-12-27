@@ -33,6 +33,7 @@ final class PodiumEmoteEffects
     private static final Color LAVENDER = Color.web("#c3a4ff");
     private static final Color MINT = Color.web("#a5ffc4");
 
+    /** Each musician's glow, how long it lasts, and how far it drifts and turns as it fades. */
     enum Style
     {
         HOVERBOARD(AQUA, 450, -16, 7, 5),
@@ -60,6 +61,11 @@ final class PodiumEmoteEffects
 
     private PodiumEmoteEffects() {}
 
+    /**
+     * Adds an instrument's burst of light to a layer. It pops in, grows as it drifts away, and removes itself
+     * @param x The centre of the instrument
+     * @return The burst, ready to be played
+     */
     static Animation flash(Group layer, Style style, double x, double y)
     {
         Group marks = switch(style)
@@ -101,6 +107,7 @@ final class PodiumEmoteEffects
         return sequence;
     }
 
+    /** Trails of light streaming off the board. */
     private static Group hoverboard()
     {
         return new Group(
@@ -114,6 +121,7 @@ final class PodiumEmoteEffects
             star(84, -11, 7, WARM_WHITE));
     }
 
+    /** Arcs of sound and jagged bolts off the strings. */
     private static Group guitar()
     {
         return new Group(
@@ -126,6 +134,7 @@ final class PodiumEmoteEffects
             star(82, -38, 6, PINK));
     }
 
+    /** Waves of sound that widen as they leave the bell. */
     private static Group sax()
     {
         return new Group(
@@ -138,6 +147,7 @@ final class PodiumEmoteEffects
             star(84, -62, 7, GOLD));
     }
 
+    /** A ring around the drum, with streaks flying up from it. */
     private static Group drums()
     {
         Ellipse impact = new Ellipse(0, 0, 53, 16);
@@ -153,6 +163,7 @@ final class PodiumEmoteEffects
             star(65, -43, 8, GOLD));
     }
 
+    /** Rings and stars around the microphone. */
     private static Group singer()
     {
         return new Group(
@@ -166,6 +177,7 @@ final class PodiumEmoteEffects
             new Circle(29, -7, 2.1, AQUA));
     }
 
+    /** A sound wave running along the keys, with bars rising from it. */
     private static Group keytar()
     {
         return new Group(

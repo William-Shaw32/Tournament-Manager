@@ -127,6 +127,7 @@ final class ScoreboardTransition
         return capture(firstColour, secondColour, firstWon, !firstWon);
     }
 
+    /** Takes pictures of both cards and scores, or returns null when the window is not showing. */
     private FinishedGame capture(Color firstColour, Color secondColour, boolean firstWon, boolean secondWon)
     {
         Scene scene = root.getScene();
@@ -237,6 +238,7 @@ final class ScoreboardTransition
         if(next != null && scene != null && scene.getWindow() != null && scene.getWindow().isShowing()) next.run();
     }
 
+    /** Paints the next frame, or finishes when the time is up or the window has closed. */
     private void frame()
     {
         Scene scene = root.getScene();
@@ -255,6 +257,7 @@ final class ScoreboardTransition
         second.paint(time);
     }
 
+    /** Takes a picture of a control at the screen's own resolution. */
     private static Image snapshot(Region node)
     {
         double scaleX = node.getScene().getWindow().getOutputScaleX();
@@ -306,6 +309,7 @@ final class ScoreboardTransition
             layer.getChildren().addAll(empty, old, flare, light);
         }
 
+        /** Sets up the pictures for one change and hides the real score behind them. */
         void prepare(Image cardImage, Image scoreImage, Color oldColour, Color nextColour, boolean won, boolean lost)
         {
             this.oldColour = oldColour;
@@ -319,6 +323,7 @@ final class ScoreboardTransition
             spinner.getEditor().setOpacity(0);
         }
 
+        /** Takes a picture of an empty card, to show between the two games. */
         private Image emptyCard()
         {
             Region surface = new Region();
@@ -335,6 +340,7 @@ final class ScoreboardTransition
             return surface.snapshot(parameters, null);
         }
 
+        /** Clears the pictures away, leaving the real card and score. */
         void reset()
         {
             spinner.getEditor().setOpacity(1);
@@ -349,6 +355,10 @@ final class ScoreboardTransition
             flare.getGraphicsContext2D().clearRect(0, 0, flare.getWidth(), flare.getHeight());
         }
 
+        /**
+         * Draws this card at a time in the change. The winner flares, the old card is swept away from right to left
+         * to show the empty one, and the new card is swept in from left to right.
+         */
         void paint(double time)
         {
             Bounds bounds = root.sceneToLocal(card.localToScene(card.getLayoutBounds()));
@@ -400,6 +410,7 @@ final class ScoreboardTransition
             paintScore(time, unloadStart);
         }
 
+        /** Lights up the winner's card, which swells and throws off sparks, while the loser's card dims. */
         private void paintFlare(double time, double width, double height)
         {
             GraphicsContext art = flare.getGraphicsContext2D();
@@ -412,6 +423,7 @@ final class ScoreboardTransition
                 settleFlare();
                 return;
             }
+            // The light catches quickly and fades slowly. The swell peaks a little later and is over sooner.
             double ignite = progress < 0.12 ? ease(progress / 0.12) : Math.pow(1 - (progress - 0.12) / 0.88, 1.6);
             double punch = progress < 0.2 ? ease(progress / 0.2) : 1 - ease(Math.min(1, (progress - 0.2) / 0.6));
             Color bright = glowOf(oldColour).interpolate(Color.WHITE, 0.3);
@@ -435,6 +447,7 @@ final class ScoreboardTransition
                 new Stop(1, bright.deriveColor(0, 1, 1, 0.3))));
             art.fillRoundRect(0, 0, width, height, 22, 22);
 
+            // A bright streak crosses the card.
             double sweep = -0.3 * width + 1.6 * width * ease(Math.min(1, progress / 0.62));
             art.setGlobalAlpha(Math.min(1, 1.5 * (1 - progress)));
             art.setFill(new LinearGradient(sweep - 95, 0, sweep + 65, height * 0.55, false, CycleMethod.NO_CYCLE,
@@ -449,6 +462,10 @@ final class ScoreboardTransition
             art.restore();
         }
 
+        /**
+         * Throws small stars outward from the edge of the card. Each one's path comes from its number, so the burst
+         * looks random but is the same every time.
+         */
         private void paintSparks(GraphicsContext art, double progress, double width, double height, Color bright)
         {
             double perimeter = 2 * (width + height);
@@ -456,6 +473,7 @@ final class ScoreboardTransition
             {
                 double life = (progress - (i % 4) * 0.025) / (0.62 + (i % 5) * 0.07);
                 if(life <= 0 || life >= 1) continue;
+                // Steps of the golden ratio spread the sparks evenly around the edge without a visible pattern.
                 double along = (i * 0.618034 % 1) * perimeter;
                 double x;
                 double y;
@@ -480,6 +498,7 @@ final class ScoreboardTransition
             }
         }
 
+        /** Takes away everything the flare added. */
         private void settleFlare()
         {
             layer.setScaleX(1);
@@ -490,6 +509,7 @@ final class ScoreboardTransition
             score.setEffect(null);
         }
 
+        /** Draws the light at the moving edge of a sweep, kept inside the card. */
         private void ribbons(GraphicsContext art, double width, double height, double head, double revealed, Color colour)
         {
             Color glow = glowOf(colour);
@@ -514,6 +534,7 @@ final class ScoreboardTransition
             if(view.getClip() != clip) view.setClip(clip);
         }
 
+        /** Fades out the finished score, then fades in the field for the next game. */
         private void paintScore(double time, double unloadStart)
         {
             Bounds field = root.sceneToLocal(spinner.getEditor().localToScene(spinner.getEditor().getLayoutBounds()));

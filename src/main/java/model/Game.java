@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * This class represents a game between two players
+ * A game between two players
  * Playoff games resolve their players from seeds or the winners of earlier games
  * @author William Shaw
  */
@@ -25,7 +25,7 @@ public class Game
     private static final AtomicLong GAMES_PLAYED = new AtomicLong();
 
     /**
-     * This class represents a seed or the winner of an earlier playoff game
+     * A place in a playoff game, filled by a seed or by a player from an earlier game
      */
     public static class Slot
     {

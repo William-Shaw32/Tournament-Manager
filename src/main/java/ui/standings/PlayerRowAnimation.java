@@ -97,6 +97,7 @@ final class PlayerRowAnimation
         stopPulses();
     }
 
+    /** Adds an animation, which starts with the next layout. */
     private void enqueue(Swirl swirl)
     {
         Scene scene = root.getScene();
@@ -118,6 +119,7 @@ final class PlayerRowAnimation
         pulseScene = null;
     }
 
+    /** Paints every animation after layout, dropping those that are done or have scrolled out of sight. */
     private void paint()
     {
         long now = System.nanoTime();
@@ -138,6 +140,7 @@ final class PlayerRowAnimation
         else Platform.requestNextPulse();
     }
 
+    /** Where a player's row is on screen, or null when it is scrolled out of sight. */
     private RowFrame visibleRow(Player player)
     {
         int index = table.getItems().indexOf(player);
@@ -154,10 +157,13 @@ final class PlayerRowAnimation
         return new RowFrame(rowBounds, viewportBounds);
     }
 
+    /** A row's place on screen, and the part of the table that it can be seen in. */
     private record RowFrame(Bounds bounds, Bounds viewport) {}
 
+    /** The table as it looked before a row was removed. It is drawn in slices so that the gap can close up. */
     private record Departure(RowFrame row, Bounds table, Image snapshot)
     {
+        /** Draws a band of the old table, moved or squeezed to a new place. */
         void drawSlice(GraphicsContext art, double sourceTop, double sourceHeight, double y, double height)
         {
             if(sourceHeight <= 0 || height <= 0) return;
@@ -167,6 +173,7 @@ final class PlayerRowAnimation
         }
     }
 
+    /** Light crossing one row, either as it arrives or as it leaves. */
     private static final class Swirl
     {
         private final Player player;
@@ -188,6 +195,10 @@ final class PlayerRowAnimation
 
         boolean isDeparture() { return departure != null; }
 
+        /**
+         * Draws a frame. An arriving row is uncovered from left to right behind the ribbons
+         * @return False once the animation is over
+         */
         boolean paint(RowFrame frame, long now, double tableHeight)
         {
             if(started == 0) started = now;
@@ -219,6 +230,7 @@ final class PlayerRowAnimation
             return true;
         }
 
+        /** Covers the part of the row that the light has not reached yet. */
         private void drawVeil(GraphicsContext art, double width, double height, double head)
         {
             art.setFill(new LinearGradient(head - 14, 0, head + 30, 0, false, CycleMethod.NO_CYCLE,
@@ -226,6 +238,10 @@ final class PlayerRowAnimation
             art.fillRect(0, 0, width, height);
         }
 
+        /**
+         * Draws a frame of a row leaving. Its light retreats to the left, and then the gap it leaves closes up
+         * @return False once the animation is over
+         */
         private boolean paintDeparture(RowFrame frame, double elapsed, double liveTableHeight)
         {
             if(elapsed >= RETREAT_NANOS + COLLAPSE_NANOS) return false;
@@ -256,6 +272,7 @@ final class PlayerRowAnimation
                 art.clip();
                 tailEnd = viewport.getMaxY() - table.getMinY();
             }
+            // The rows above stay where they are, while those below move up as the gap closes.
             departure.drawSlice(art, 0, top, 0, top);
             departure.drawSlice(art, bottom, tailEnd - bottom, top + gapLeft, tailEnd - bottom);
             departure.drawSlice(art, top, gap, top, gapLeft);

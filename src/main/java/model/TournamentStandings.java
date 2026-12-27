@@ -9,6 +9,10 @@ public final class TournamentStandings
 {
     private TournamentStandings() {}
 
+    /**
+     * Adds up everyone's statistics from the round robin games that count, without changing the players
+     * @param baseline Statistics kept from before this tournament, which the results are added to
+     */
     public static Map<Player, Player.Statistics> calculate(List<Player> roster, Schedule schedule,
         Map<Player, Player.Statistics> baseline)
     {

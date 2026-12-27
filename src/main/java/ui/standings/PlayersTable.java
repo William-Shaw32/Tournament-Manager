@@ -171,6 +171,7 @@ final class PlayersTable
             updateTrophy();
         }
 
+        /** Shows the trophy a player has earned, unless their name is being edited or the award is still to come. */
         private void updateTrophy()
         {
             if(isEditing()) return;

@@ -87,6 +87,7 @@ public final class BracketDiagram
      */
     private record RoundReveal(List<Game> completedGames, List<Game> openingGames, List<RevealSlot> slots)
     {
+        /** When a slot is filled, counting from 1, or 0 when it takes no part in this reveal. */
         int order(Game game, Game.Slot slot, Player player)
         {
             if(player == null) return 0;

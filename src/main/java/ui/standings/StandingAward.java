@@ -166,6 +166,7 @@ final class StandingAward
         Platform.requestNextPulse();
     }
 
+    /** Takes pictures of the rows as they are, then lets them change underneath. */
     private void start()
     {
         Scene scene = root.getScene();
@@ -207,6 +208,7 @@ final class StandingAward
         pulseScene = null;
     }
 
+    /** Runs after each layout. New animations are built once their rows have their final look, then all are painted. */
     private void pulse()
     {
         if(!rowsBeforeRestore.isEmpty())
@@ -258,6 +260,7 @@ final class StandingAward
         return true;
     }
 
+    /** Covers an eliminated player's row with its old picture, which drains away. */
     private SweptRow buildDrain(Player player)
     {
         Image before = rowsBeforeDrain.remove(player);
@@ -310,6 +313,10 @@ final class StandingAward
         return null;
     }
 
+    /**
+     * Takes apart a row that has just earned a trophy, so that its light, trophy, and name can move separately
+     * @return The animation, or null when the row is out of sight or cannot be animated
+     */
     private AwardRow build(Player player)
     {
         Placed restingName = restingNames.remove(player);
@@ -321,6 +328,7 @@ final class StandingAward
         Text name = nameText(nameCell);
         if(trophy == null || name == null || !trophy.getStyleClass().contains("placement-trophy")) return null;
 
+        // Picture the name and trophy on their own, then the rest of the row with both of them hidden.
         Placed nameImage = capture(name, row);
         Placed trophyImage = capture(trophy, row);
         Background medal = row.getBackground();
@@ -356,6 +364,7 @@ final class StandingAward
 
     private double outputScale() { return root.getScene().getWindow().getOutputScaleX(); }
 
+    /** Takes a picture of a row or part of one, at the screen's own resolution. */
     private Placed capture(Node node, TableRow<?> row)
     {
         double scale = outputScale();
@@ -368,6 +377,7 @@ final class StandingAward
         return new Placed(image, bounds);
     }
 
+    /** Takes a picture of a row background on its own. */
     private Image render(Background background, double width, double height)
     {
         double scale = outputScale();

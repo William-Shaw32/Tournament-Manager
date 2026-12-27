@@ -103,6 +103,10 @@ public final class SpinnerMotion
         if(spinner.getProperties().get(MOTION) instanceof SpinnerMotion motion) motion.stop();
     }
 
+    /**
+     * Animates one number turning into another. A copy of the old one fades out over the field as the real one
+     * fades in.
+     */
     private void changed(String before, String after)
     {
         stop();
@@ -152,6 +156,7 @@ public final class SpinnerMotion
         timeline.play();
     }
 
+    /** Ends a change still in flight and leaves the new number in place. */
     private void stop()
     {
         if(timeline != null) timeline.stop();

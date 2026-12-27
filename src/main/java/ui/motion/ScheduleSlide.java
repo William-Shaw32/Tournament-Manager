@@ -154,6 +154,7 @@ public final class ScheduleSlide
 
     private static double ease(double progress) { return 1 - (1 - progress) * (1 - progress); }
 
+    /** Slides away and fades the picture of the page that was showing. */
     private void paintLeaving()
     {
         double progress = Math.clamp(elapsed() / DURATION_MILLIS, 0, 1);
@@ -170,6 +171,7 @@ public final class ScheduleSlide
         leaving.setOpacity(1 - ease(Math.min(1, progress / OUTGOING_CLEARS)));
     }
 
+    /** Slides the new page's rows in behind it, waiting a moment before they start to show. */
     private void paintRows()
     {
         if(!playing) return;

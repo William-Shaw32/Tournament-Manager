@@ -72,6 +72,7 @@ public final class ScoreboardPanel
     private boolean endGameAvailable;
     private boolean endGameNeedsScore;
 
+    /** Sets the scoreboard up empty, before there is a game to play. */
     @FXML private void initialize()
     {
         startEndTournamentButton.setDisable(true);
@@ -234,6 +235,7 @@ public final class ScoreboardPanel
         player2Spinner.getValueFactory().setValue(0);
     }
 
+    /** The heading over a playoff game, or nothing during the round robin. */
     private String roundHeading(Game game)
     {
         if(!game.isPlayoff()) return "";

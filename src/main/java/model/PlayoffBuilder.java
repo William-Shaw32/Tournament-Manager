@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * This class constructs seeded playoff rounds using recursive bracket expansion
+ * Constructs seeded playoff rounds using recursive bracket expansion
  * Empty seed positions advance their opponents without creating a scheduled game
  * @author William Shaw
  */

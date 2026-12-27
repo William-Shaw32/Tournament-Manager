@@ -53,6 +53,7 @@ public final class BracketWindow
         if(view != null) view.renamed(before, after);
     }
 
+    /** Opens the bracket, or brings it forward when it is already open. */
     private void show(Stage owner)
     {
         if(!BracketDiagram.isShowable(schedule.get())) return;
@@ -73,6 +74,7 @@ public final class BracketWindow
         stage.requestFocus();
     }
 
+    /** Creates the window once, sized for the bracket and centred on the screen the main window is on. */
     private void create(Stage owner) throws IOException
     {
         FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/bracket-view.fxml"));

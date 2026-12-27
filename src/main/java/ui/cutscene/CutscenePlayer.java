@@ -133,6 +133,12 @@ public final class CutscenePlayer
         }));
     }
 
+    /**
+     * Opens a cutscene in a window of its own over the main one
+     * @param create Builds the cutscene, given what it should call once it is over
+     * @param onOpening Called just before the cutscene appears
+     * @param onFinished Called once its window has closed
+     */
     private <C extends Parent & Cutscene> void open(Kind kind, Window owner, String title, Size size,
         Color backdrop, Function<Runnable, C> create, Runnable onOpening, Runnable onFinished)
     {

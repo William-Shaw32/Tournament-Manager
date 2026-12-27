@@ -92,6 +92,7 @@ final class ChampionshipAudio
         }
     }
 
+    /** Restarts one of the crowd recordings, either once or on a loop. */
     private void play(int track, boolean loop)
     {
         if(ready == null) return;
@@ -132,6 +133,7 @@ final class ChampionshipAudio
         }));
     }
 
+    /** Opens a recording, or returns null so that the ceremony goes ahead without it. */
     private static Clip loadClip(String path)
     {
         var source = ChampionshipAudio.class.getResource(path);

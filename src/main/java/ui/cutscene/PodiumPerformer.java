@@ -98,6 +98,10 @@ final class PodiumPerformer
     private record Pose(double seconds, double amount) {}
     private record Gesture(List<Movement> movement, List<Pose> poses, double accent) {}
 
+    /**
+     * The moves in each musician's emote. Movements travel and lean, poses blend into the second drawing and back,
+     * and the accent is when the instrument lights up.
+     */
     private static Gesture choreography(Musician musician)
     {
         return switch(musician)
@@ -167,6 +171,7 @@ final class PodiumPerformer
         actor.setMouseTransparent(true);
         actor.getTransforms().add(tilt);
         motion.getTransforms().add(travel);
+        // The three drawings lie on top of one another, and only their opacity decides which is seen.
         normal = sprite(MusicianSprite.portraits(), musician);
         middle = sprite(artwork.transitionPoses, musician);
         pose = sprite(artwork.emotes, musician);
@@ -176,6 +181,7 @@ final class PodiumPerformer
 
         name = new Label(player);
         name.getStyleClass().add("podium-name");
+        // A long name gets smaller lettering to fit the nameplate.
         Text measure = new Text(player);
         measure.setFont(Font.font("Segoe UI", FontWeight.BOLD, NAME_FONT_SIZE));
         double fit = Math.clamp(NAME_FONT_SIZE * ((NAME_WIDTH - 28) / Math.max(1, measure.getLayoutBounds().getWidth())),
@@ -197,6 +203,7 @@ final class PodiumPerformer
         medalFlash.setOpacity(0);
         medalFlash.setMouseTransparent(true);
 
+        // The button that plays the emote. It covers the musician and their nameplate.
         hit.setId("podiumPerformer" + rank);
         hit.getStyleClass().add("podium-performer");
         hit.setAccessibleText(player + ", " + PLACES[rank - 1] + ", " + musician.name().toLowerCase(java.util.Locale.ROOT));
@@ -224,6 +231,7 @@ final class PodiumPerformer
         poseAmount.addListener((obs, oldAmount, amount) -> blendPose(amount.doubleValue()));
         actor.localToParentTransformProperty().addListener(obs -> followHelmet());
         travel.xProperty().addListener(obs -> followHelmet());
+        // Each musician bobs gently while idle, at a slightly different pace for each place.
         double sway = switch(musician)
         {
             case BASS -> 8;
@@ -240,6 +248,7 @@ final class PodiumPerformer
     private double atX(double atlasX) { return (atlasX / 512 - 0.5) * SPRITE_SIZE; }
     private double atY(double atlasY) { return (atlasY - musician.baseY) * SPRITE_SIZE / 512; }
 
+    /** Keeps the nameplate above the helmet as the musician moves. */
     private void followHelmet()
     {
         double mix = poseAmount.get();
@@ -251,6 +260,11 @@ final class PodiumPerformer
         name.setLayoutY(head.getY() - 54);
     }
 
+    /**
+     * Crossfades from the resting drawing through a halfway one to the full pose. Each is stretched so that their
+     * helmets meet, which makes the change read as one movement
+     * @param mix 0 at rest and 1 in the full pose
+     */
     private void blendPose(double mix)
     {
         double x = atX(musician.headX);
@@ -280,6 +294,7 @@ final class PodiumPerformer
         }
     }
 
+    /** Creates one drawing of a musician, with its feet at the origin so that it bends from the floor. */
     private SpriteLayer sprite(Image image, Musician musician)
     {
         ImageView view = new ImageView(image);
@@ -294,6 +309,7 @@ final class PodiumPerformer
         return new SpriteLayer(view, bend, height);
     }
 
+    /** Fades in the name and drops the medal onto the collar, on the beat for this place. */
     void addRevealFrames(Timeline reveal)
     {
         double impact = MEDAL_BEATS[rank - 1];
@@ -315,6 +331,7 @@ final class PodiumPerformer
         hit.setDisable(false);
     }
 
+    /** Plays the musician's emote, unless one is already under way. */
     void emote()
     {
         if(emote != null) return;
@@ -340,6 +357,7 @@ final class PodiumPerformer
             new KeyValue(tilt.angleProperty(), movement.lean(), Interpolator.EASE_BOTH));
     }
 
+    /** Lights up the instrument wherever it is at this point in the emote. */
     private void showAccent()
     {
         Point2D prop = motion.localToParent(actor.localToParent(atX(musician.accentX), atY(musician.accentY)));
@@ -367,6 +385,7 @@ final class PodiumPerformer
         accents.getChildren().clear();
     }
 
+    /** Draws a medal on its ribbon, placed by the point where it hangs from the collar. */
     private static Group medal(Color metal)
     {
         Polygon ribbon = new Polygon(-13, -4, -6, -5, 0, 9, 6, -5, 13, -4, 5, 17, -5, 17);

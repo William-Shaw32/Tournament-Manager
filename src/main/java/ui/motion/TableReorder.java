@@ -263,6 +263,7 @@ public final class TableReorder<T>
         return finalOrder.indexOf(item);
     }
 
+    /** The move under way at a time, or -1 between moves. */
     private int activeMove(double time)
     {
         for(int index = 0; index < moves.size(); index++)
@@ -273,6 +274,10 @@ public final class TableReorder<T>
         return -1;
     }
 
+    /**
+     * Draws every row where it has got to. The table already holds the final order, so each row is shifted
+     * from its final place.
+     */
     private void applyRows()
     {
         if(!playing || !(table.lookup(".virtual-flow") instanceof VirtualFlow<?> flow)) return;
@@ -312,6 +317,7 @@ public final class TableReorder<T>
         return (T)row.getItem();
     }
 
+    /** Takes a picture of the row about to move, to carry above the table. */
     private void captureMover(Move<T> move)
     {
         if(!(table.lookup(".virtual-flow") instanceof VirtualFlow<?> flow)) return;
@@ -335,6 +341,7 @@ public final class TableReorder<T>
         overlay.toFront();
     }
 
+    /** Carries the moving row's picture along its path, lifted a little and kept inside the table. */
     private void paintFloaters(VirtualFlow<?> flow, double time, int active, double rowHeight)
     {
         Node viewport = flow.lookup(".clipped-container");

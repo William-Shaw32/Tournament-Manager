@@ -221,6 +221,11 @@ public final class TextMotion
         });
     }
 
+    /**
+     * Animates a column's text whenever a row's own value changes. Cells are reused for other rows, so what each
+     * row last showed is remembered by row rather than by cell
+     * @param numbersSpin Whether a game result spins the numbers instead of crossfading them
+     */
     private <S, T> void animateColumn(TableColumn<S, T> column, boolean numbersSpin)
     {
         Map<Object, String> shownByRow = new IdentityHashMap<>();
@@ -275,6 +280,11 @@ public final class TextMotion
         Platform.requestNextPulse();
     }
 
+    /**
+     * Moves a label from its old text to the new text it already holds, using copies drawn over the screen
+     * @param beforeFont The old text's font, or null when it is the same as the new
+     * @param beforeFill The old text's colour, or null when it is the same as the new
+     */
     private void start(Labeled owner, String before, String after, Motion motion, Font beforeFont, Paint beforeFill)
     {
         String shownText = owner.getText() == null ? "" : owner.getText();
@@ -362,6 +372,11 @@ public final class TextMotion
         return shown;
     }
 
+    /**
+     * Makes a copy of the shown text that can move freely
+     * @param font Its font, or null to keep the same one
+     * @param fill Its colour, or null to keep the same one
+     */
     private static Text copy(Text shown, String content, double opacity, Font font, Paint fill)
     {
         Text copy = new Text(content);

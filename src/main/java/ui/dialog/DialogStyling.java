@@ -5,10 +5,12 @@ import javafx.scene.control.Dialog;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
 
+/** Gives every dialog the app's own look. */
 public final class DialogStyling
 {
     private DialogStyling() {}
 
+    /** Styles a dialog, and gives an alert the symbol for its type. */
     public static void apply(Dialog<?> dialog)
     {
         DialogPane pane = dialog.getDialogPane();

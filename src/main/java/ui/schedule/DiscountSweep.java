@@ -121,6 +121,7 @@ public final class DiscountSweep
         list.refresh();
     }
 
+    /** Strikes out the waiting games from the top down, each starting shortly after the one above it. */
     private void sweep()
     {
         List<Game> order = new ArrayList<>();
@@ -182,6 +183,7 @@ public final class DiscountSweep
             this.line = line;
         }
 
+        /** Uncovers the line from left to right. */
         void play()
         {
             reveal.setX(-GLOW);
@@ -199,6 +201,7 @@ public final class DiscountSweep
             timeline.play();
         }
 
+        /** Shows the whole line at once, and stops watching whether its row is reused. */
         void end()
         {
             if(!drawing.remove(this)) return;

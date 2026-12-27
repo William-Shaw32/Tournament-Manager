@@ -30,6 +30,7 @@ public final class MainController
     private RosterEditor roster;
     private ScheduleEditor scheduleEditor;
 
+    /** Creates the parts of the app and gives each the others it works with. */
     @FXML private void initialize()
     {
         CutscenePlayer.preloadForLaunch();

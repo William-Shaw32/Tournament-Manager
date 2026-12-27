@@ -408,6 +408,7 @@ public final class Tournament
         }
     }
 
+    /** Records first, second, and third place as far as the playoffs have decided them. */
     private void placePlayoffFinishers()
     {
         Game championship = schedule.getChampionshipGame();

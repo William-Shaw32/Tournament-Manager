@@ -81,6 +81,7 @@ public final class PageMarker
         return slide != null;
     }
 
+    /** Slides the marker from the page that was showing to the new one. */
     private void moved(int from, int to)
     {
         // A slide still in flight carries on from where the marker has got to.
@@ -194,6 +195,7 @@ public final class PageMarker
             Math.max(a.getMaxX(), b.getMaxX()) - minX, Math.max(a.getMaxY(), b.getMaxY()) - minY);
     }
 
+    /** Runs an action once the next layout is done. */
     private void afterLayout(Runnable action)
     {
         Scene scene = pages.getScene();

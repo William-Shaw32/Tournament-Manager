@@ -5,7 +5,7 @@ import java.math.RoundingMode;
 import javafx.scene.paint.Color;
 
 /**
- * This class represents a player in the tournament
+ * A player in the tournament
  * The player has a name and colour as well as stats which evolve as the tournament progresses
  * @author William Shaw
  * @author Gavin Pitcher
