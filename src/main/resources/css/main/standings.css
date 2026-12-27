@@ -1,0 +1,147 @@
+/* The players table. */
+
+.table-cell {
+    -fx-border-color: #243847 #243847 #243847 #243847;
+}
+
+.table-row-cell:selected .table-cell {
+    -fx-border-color: #e6e6e6 #e6e6e6 #e6e6e6 #e6e6e6;
+}
+
+.table-view .column-header-background {
+    -fx-background-color: #1e2b36;
+}
+
+.table-view .column-header {
+    -fx-background-color: #1e2b36;
+}
+
+.table-view .column-header .label {
+    -fx-alignment: CENTER;
+    -fx-text-fill: #3eb9f2;
+    -fx-font-size: 16px;
+    -fx-font-family: "Segoe UI"
+}
+
+.table-view .filler {
+    -fx-background-color: #1e2b36;
+    -fx-font-family: "Gill Sans Ultra Bold";
+}
+
+.table-row-cell {
+    -fx-font-family: "Segoe UI Black";
+}
+
+.table-view .table-cell {
+    -fx-alignment: CENTER;
+}
+
+/* Fades frozen playoff stats while keeping player names and row colours unchanged */
+.table-view:stats-frozen .table-cell.stats-column .text,
+.table-view:stats-frozen .column-header.stats-column .label {
+    -fx-opacity: 0.55;
+}
+
+/* Stats settle into and out of their frozen look rather than switching in one frame */
+.table-view .table-cell.stats-column .text,
+.table-view .column-header.stats-column .label {
+    transition: -fx-opacity 0.36s ease;
+}
+
+.table-cell .text {
+    -fx-fill: white;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.5), 4, 0.3, 2, 2);
+    -fx-font-size: 16px;
+    /* -fx-effect: dropshadow(gaussian, black, 3, 1.0, 0, 0); */
+}
+
+/* Podium lettering stays legible across the metallic reflections. */
+.table-view .table-row-cell:podium .table-cell .text {
+    -fx-fill: #fbf7ff;
+    -fx-effect: dropshadow(gaussian, rgba(9,8,26,0.72), 4, 0.26, 0, 2);
+    -fx-opacity: 1;
+}
+
+.table-view .table-row-cell:podium .table-cell.stats-column .text {
+    -fx-fill: #dfebff;
+    -fx-effect: null;
+}
+
+.table-view:stats-frozen .table-row-cell:podium .table-cell.stats-column .text {
+    -fx-opacity: 0.55;
+}
+
+/* The ordinal is printed on the cup rather than styled like the surrounding player name */
+.table-view .table-cell .trophy-ordinal,
+.table-view .table-row-cell:podium .table-cell .trophy-ordinal {
+    -fx-alignment: CENTER;
+    -fx-padding: 0;
+    -fx-font-family: "Segoe UI Black";
+    -fx-font-size: 11px;
+    -fx-text-fill: #493a2d;
+}
+
+.table-view .table-cell .trophy-ordinal .text,
+.table-view .table-row-cell:podium .table-cell .trophy-ordinal .text {
+    -fx-fill: #493a2d;
+    -fx-font-size: 11px;
+    -fx-effect: null;
+    -fx-opacity: 1;
+}
+
+.tournament-main .players-panel {
+    -fx-padding: 0 12px 0 24px;
+}
+
+.tournament-main .table-view .column-header-background,
+.tournament-main .table-view .column-header,
+.tournament-main .table-view .filler {
+    -fx-background-color: #1b2c47;
+}
+
+.tournament-main .table-view .column-header .label {
+    -fx-font-family: "Segoe UI Semibold";
+    -fx-font-size: 14px;
+    -fx-text-fill: -screen-accent;
+}
+
+.tournament-main .table-view .table-cell {
+    -fx-border-color: transparent rgba(10,17,31,0.25) rgba(130,165,209,0.22) transparent;
+}
+
+.tournament-main #playersTableView .table-row-cell:filled:not(:selected) .table-cell {
+    -fx-border-color: transparent transparent rgba(154,161,215,0.28) transparent;
+}
+
+.tournament-main .table-cell .text-field {
+    -fx-background-color: -screen-inset;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6px;
+    -fx-border-color: -screen-edge;
+    -fx-border-radius: 6px;
+    -fx-text-fill: -screen-text;
+    -fx-highlight-fill: #36577f;
+    -fx-highlight-text-fill: white;
+    -fx-alignment: center;
+    -fx-padding: 4px 8px;
+}
+
+.tournament-main .table-cell .text-field:focused {
+    -fx-border-color: -screen-focus;
+}
+
+.tournament-main .table-cell .text-field .text {
+    -fx-effect: null;
+}
+
+.tournament-main .table-view .table-row-cell:selected .table-cell {
+    -fx-border-color: -screen-focus transparent -screen-focus transparent;
+}
+
+.tournament-main .table-view .table-row-cell:selected .table-cell#nameColumn {
+    -fx-border-color: -screen-focus transparent -screen-focus -screen-focus;
+}
+
+.tournament-main .table-view .table-row-cell:selected .table-cell#ratioColumn {
+    -fx-border-color: -screen-focus -screen-focus -screen-focus transparent;
+}

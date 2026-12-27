@@ -1,0 +1,77 @@
+/* The opening ceremony and championship cutscenes. */
+
+.opening-intro {
+    -fx-background-color: #08091d;
+    -fx-border-color: #665184;
+    -fx-border-width: 1;
+}
+
+.opening-intro .opening-name {
+    -fx-background-color: rgba(10, 9, 30, 0.94);
+    -fx-background-radius: 8px;
+    -fx-border-color: -opening-accent;
+    -fx-border-radius: 8px;
+    -fx-padding: 5px 15px 6px;
+    -fx-font-family: "Segoe UI Black";
+    -fx-font-size: 25px;
+    -fx-text-fill: -opening-text;
+}
+
+.opening-intro .opening-name-left {
+    -opening-accent: #6adcf8;
+    -opening-text: #e4fbff;
+}
+
+.opening-intro .opening-name-right {
+    -opening-accent: #f58fcb;
+    -opening-text: #ffe6f6;
+}
+
+.championship-entrance .championship-name {
+    -fx-background-color: rgba(9, 11, 32, 0.92);
+    -fx-background-radius: 10px;
+    -fx-border-color: -championship-name-accent;
+    -fx-border-radius: 10px;
+    -fx-padding: 6px 18px 7px;
+    -fx-font-family: "Segoe UI Black";
+    -fx-font-size: 27px;
+    -fx-text-fill: #fdf8ef;
+    -fx-text-overrun: ellipsis;
+}
+
+.championship-name-left {
+    -championship-name-accent: #9fe8f6;
+}
+
+.championship-name-right {
+    -championship-name-accent: #ffe0ac;
+}
+
+.final-intro {
+    -fx-background-color: #050511;
+    -fx-border-color: #66517f;
+    -fx-border-width: 1;
+    -intro-button-accent: #ffe69a;
+}
+
+.final-intro .final-intro-continue {
+    -fx-background-color: #101226;
+    -fx-background-radius: 18px;
+    -fx-border-color: -intro-button-accent;
+    -fx-border-radius: 18px;
+    -fx-padding: 8px 18px;
+    -fx-font-family: "Segoe UI";
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #fff5e6;
+}
+
+.final-intro .final-intro-continue:hover,
+.final-intro .final-intro-continue:focused {
+    -fx-background-color: #302543;
+}
+
+/* Eases its hover colour like the main screen */
+.final-intro .final-intro-continue {
+    transition: -fx-background-color 0.16s ease;
+}

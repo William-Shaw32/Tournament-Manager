@@ -1,0 +1,255 @@
+/* The schedule, its settings, and a game being dragged. */
+
+/* A discounted game is struck through by one bright line across the whole matchup */
+.list-cell .discount-strike {
+    visibility: hidden;
+    -fx-background-color: #ffffff;
+    -fx-background-radius: 2px;
+    -fx-effect: dropshadow(gaussian, rgba(225,236,255,0.85), 9, 0.45, 0, 0);
+}
+
+.list-cell:discounted-game .discount-strike {
+    visibility: visible;
+}
+
+/* Keeps the optional third place game visually grouped with playoff configuration */
+.schedule-checkbox {
+    -fx-font-family: "Segoe UI Black";
+    -fx-font-size: 14px;
+    -fx-text-fill: #3eb9f2;
+}
+
+.schedule-checkbox .box {
+    -fx-background-color: #243847;
+    -fx-border-color: #73909f;
+    -fx-border-radius: 3;
+    -fx-background-radius: 3;
+}
+
+.schedule-checkbox:selected .mark {
+    -fx-background-color: #c9a24d;
+}
+
+/* Keeps the schedule configuration spinners easy to read and interact with */
+.schedule-spinner .text-field {
+    -fx-font-size: 22px;
+    -fx-font-family: "Segoe UI Black";
+}
+
+.schedule-spinner .increment-arrow-button,
+.schedule-spinner .decrement-arrow-button {
+    -fx-padding: 7px 12px;
+}
+
+#scheduleListView {
+    -fx-control-inner-background: #243847;
+    -fx-background-color: #243847;
+}
+
+#scheduleListView .list-cell {
+    -fx-background-color: #243847;
+    -fx-alignment: center;
+}
+
+.list-cell .text {
+    -fx-font-family: "Segoe UI Black";
+    -fx-fill: white;
+    -fx-font-size: 16px;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.5), 4, 0.3, 2, 2);
+}
+
+#scheduleListView .list-cell:filled:selected {
+    -fx-background-color: #2f4a60;
+}
+
+/* Placement stripes are separate graphics so selection and focus cannot erase them */
+#scheduleListView .list-cell:placement-game {
+    -fx-padding: 0;
+}
+
+.list-view:edit-mode {
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-border-color: rgba(255, 224, 130, 0.6);
+    -fx-border-width: 1;
+    -fx-border-radius: 8;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.45), 18, 0.45, 0, 4);
+}
+
+.list-view:not(:focused) .list-cell:filled:selected {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+}
+
+.list-view:not(:focused) .list-cell:filled:selected .text {
+    -fx-fill: -fx-text-inner-color;
+}
+
+.tournament-main .schedule-panel {
+    -fx-padding: 0 24px 0 12px;
+}
+
+.tournament-main .schedule-setting-label {
+    -fx-font-size: 16px;
+}
+
+/* Faint stage headings and the T between them, labelling which stage each setting shapes */
+.tournament-main .schedule-stage-heading {
+    -fx-font-family: "Gill Sans Ultra Bold";
+    -fx-font-size: 12px;
+    -fx-text-fill: -screen-muted;
+    -fx-opacity: 0.55;
+}
+
+.tournament-main .schedule-stage-rule {
+    -fx-background-color: -screen-muted;
+    -fx-opacity: 0.22;
+}
+
+.tournament-main .schedule-checkbox .box {
+    -fx-background-color: -screen-inset;
+    -fx-border-color: -screen-edge;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
+}
+
+.tournament-main .schedule-checkbox:selected .mark {
+    -fx-background-color: -screen-accent;
+}
+
+/* The tick fades in and out rather than snapping, from a clear colour it can blend with */
+.tournament-main .schedule-checkbox .mark {
+    -fx-background-color: transparent;
+    transition: -fx-background-color 0.16s ease;
+}
+
+/* The light is painted once, behind the scrolling cells. */
+.tournament-main #scheduleListView {
+    -fx-background-color:
+        -screen-inset,
+        radial-gradient(center 50% 0%, radius 110%, derive(-screen-ambient-light, 12%) 0%,
+            derive(-screen-ambient-light, 4%) 28%, -screen-ambient-light 43%, -screen-inset 100%),
+        linear-gradient(from 0% 22% to 100% 0%,
+            transparent 9%, rgba(139,151,246,0.024) 16%, rgba(143,158,251,0.105) 21%,
+            rgba(143,158,251,0.056) 21.7%, transparent 24%,
+            transparent 47%, rgba(139,151,246,0.027) 53%, rgba(143,158,251,0.084) 56.5%, transparent 58.5%,
+            transparent 75%, rgba(139,151,246,0.047) 80%, transparent 83%),
+        linear-gradient(to bottom, transparent 37%, rgba(16,26,45,0.23) 78%, rgba(16,26,45,0.55) 100%);
+    -fx-border-color: linear-gradient(to bottom, #6b7aae 0%, #48537c 21%, -screen-edge 78%);
+    /* The gold edit border eases in and out, so both edges share the same three stops */
+    transition: -fx-border-color 0.3s ease;
+}
+
+.tournament-main #scheduleListView .list-cell {
+    -fx-background-color: transparent;
+}
+
+.tournament-main #scheduleListView .list-cell:filled:hover {
+    -fx-background-color: rgba(111,151,223,0.13);
+}
+
+.tournament-main #scheduleListView .list-cell:filled:selected {
+    -fx-background-color: rgba(111,151,223,0.24);
+}
+
+.tournament-main #scheduleListView .schedule-matchup .label,
+.tournament-main #scheduleListView .list-cell .text {
+    -fx-font-family: "Segoe UI Black";
+    -fx-font-size: 16px;
+}
+
+.tournament-main #scheduleListView .list-cell .text {
+    -fx-fill: #dbeafe;
+    -fx-effect: null;
+}
+
+.tournament-main #scheduleListView .schedule-matchup {
+    -fx-padding: 0 12px;
+}
+
+.tournament-main #scheduleListView .schedule-matchup .schedule-versus,
+.tournament-main #scheduleListView .list-cell .schedule-versus > .text {
+    -fx-fill: #afbee6;
+    -fx-font-size: 11px;
+}
+
+.tournament-main #scheduleListView:edit-mode {
+    -fx-border-color: linear-gradient(to bottom, #d9bc75 0%, #d9bc75 21%, #d9bc75 78%);
+    -fx-effect: null;
+}
+
+/* Rows make room for the held game without hover or selection marks. */
+.tournament-main #scheduleListView:reordering .list-cell:filled:hover,
+.tournament-main #scheduleListView:reordering .list-cell:filled:selected {
+    -fx-background-color: transparent;
+}
+
+/* The held game carries the schedule's surface and lettering outside the list. */
+.schedule-drag-row {
+    -fx-background-color: linear-gradient(to bottom, #272b55, #1d2342);
+    -fx-background-radius: 3px;
+}
+
+.schedule-drag-row .schedule-matchup {
+    -fx-padding: 0 12px;
+}
+
+.schedule-drag-row .label {
+    -fx-font-family: "Segoe UI Black";
+    -fx-font-size: 16px;
+    -fx-text-fill: #dbeafe;
+}
+
+.schedule-drag-row .schedule-versus {
+    -fx-font-size: 11px;
+    -fx-text-fill: #afbee6;
+}
+
+/* A small transmission beside the locked game. */
+.schedule-lock-notice {
+    -fx-padding: 6px 13px 6px 11px;
+    -fx-background-color: linear-gradient(to right, #342a68, #1c2a52 72%, #17233f);
+    -fx-background-radius: 14px;
+    -fx-border-color: linear-gradient(to right, #ffe173, #8b97f6 42%, #5a59c5);
+    -fx-border-radius: 14px;
+    -fx-effect: dropshadow(gaussian, rgba(116,138,243,0.58), 13, 0.2, 0, 2);
+}
+
+.schedule-lock-spark {
+    -fx-min-width: 7px;
+    -fx-pref-width: 7px;
+    -fx-max-width: 7px;
+    -fx-min-height: 7px;
+    -fx-pref-height: 7px;
+    -fx-max-height: 7px;
+    -fx-background-color: radial-gradient(center 50% 50%, radius 60%, #fff6a2, #f5af32);
+    -fx-background-radius: 4px;
+    -fx-effect: dropshadow(gaussian, #f5af32, 6, 0.45, 0, 0);
+}
+
+.schedule-lock-text {
+    -fx-font-family: "Segoe UI Semibold";
+    -fx-font-size: 13px;
+    -fx-font-style: italic;
+    -fx-text-fill: #e2f5ff;
+}
+
+/* Keep VirtualFlow's layout stable while its scrollbar is visually hidden. It slips away quickly as a
+   sweep starts and fades back in slowly once it ends, picking up from wherever it is if that flips again. */
+.tournament-main #scheduleListView .scroll-bar,
+.tournament-main #scheduleListView .corner {
+    -fx-opacity: 1;
+    transition: -fx-opacity 0.6s ease;
+}
+
+.tournament-main #scheduleListView:hide-scrollbars .scroll-bar,
+.tournament-main #scheduleListView:hide-scrollbars .corner {
+    -fx-opacity: 0;
+    transition: -fx-opacity 0.12s ease;
+}
+
+/* A scrollbar that appears outside a sweep, such as on a longer round, starts clear and fades in */
+.tournament-main #scheduleListView .scroll-bar:arriving {
+    -fx-opacity: 0;
+    transition: -fx-opacity 0s;
+}

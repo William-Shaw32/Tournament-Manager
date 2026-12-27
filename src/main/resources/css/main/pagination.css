@@ -1,0 +1,66 @@
+/* Page buttons, shared by the schedule and Game Log. */
+
+.pagination .pagination-control .control-box .number-button,
+.pagination .left-arrow-button,
+.pagination .right-arrow-button {
+    -fx-background-color: #c9a24d;
+    -fx-background-radius: 6;
+}
+
+.pagination .pagination-control .control-box .number-button {
+     -fx-text-fill: #e6edf3;
+     -fx-font-weight: normal;
+}
+
+.pagination .label {
+    -fx-opacity: 0;
+}
+
+.pagination .pagination-control .control-box .number-button:hover,
+.pagination .left-arrow-button:hover,
+.pagination .right-arrow-button:hover {
+    -fx-opacity: 0.92;
+}
+
+.pagination .pagination-control .control-box .number-button:pressed,
+.pagination .left-arrow-button:pressed,
+.pagination .right-arrow-button:pressed {
+    -fx-translate-y: 0.75;
+    -fx-background-insets: 0.75;
+    -fx-opacity: 0.85;
+}
+
+.pagination .pagination-control .control-box .number-button:pressed {
+    -fx-text-fill: #1b1f23;
+    -fx-font-weight: bold;
+}
+
+.pagination .pagination-control .control-box .number-button:selected {
+    -fx-text-fill: #1b1f23;
+    -fx-font-weight: bold;
+    -fx-background-insets: 0.75;
+}
+
+.gold-pagination .pagination-control .control-box .number-button,
+.gold-pagination .left-arrow-button,
+.gold-pagination .right-arrow-button {
+    -fx-background-color: -screen-gold;
+    -fx-background-radius: 5px;
+    -fx-text-fill: -screen-gold-ink;
+}
+
+.gold-pagination .pagination-control .control-box .number-button:hover,
+.gold-pagination .left-arrow-button:hover,
+.gold-pagination .right-arrow-button:hover {
+    -fx-background-color: -screen-gold-hover;
+}
+
+.gold-pagination .pagination-control .control-box .number-button:selected {
+    -fx-background-color: linear-gradient(to bottom, #fff3c5, #e8c168);
+}
+
+/* While the marker slides to a new page, that page looks plain until the marker arrives */
+.gold-pagination:marker-moving .pagination-control .control-box .number-button:selected {
+    -fx-background-color: -screen-gold;
+    -fx-font-weight: normal;
+}

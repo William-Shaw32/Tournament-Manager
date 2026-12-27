@@ -1,0 +1,271 @@
+/* Buttons, spinners, text fields, toggles and scrollbars. */
+
+.button:awaiting-playoffs {
+    -fx-font-family: "Segoe UI Black";
+    -fx-font-weight: bold;
+    -fx-font-style: italic;
+    -fx-font-size: 22px;
+}
+
+.spinner .text-field {
+    -fx-background-color:  #243847;
+    -fx-text-fill: #e6edf3;
+    -fx-alignment: center;
+}
+
+.spinner .increment-arrow-button,
+.spinner .decrement-arrow-button {
+    -fx-background-color: #c9a24d;
+    -fx-background-insets: 0;
+}
+
+.spinner {
+    -fx-font-family: "Gill Sans Ultra Bold";
+    -fx-font-size: 16px;
+}
+
+.spinner .increment-arrow-button:hover,
+.spinner .decrement-arrow-button:hover {
+    -fx-opacity: 0.92;
+}
+
+.spinner .increment-arrow-button:pressed,
+.spinner .decrement-arrow-button:pressed {
+    -fx-translate-y: 1;
+    -fx-background-insets: 1;
+    -fx-opacity: 0.85;
+}
+
+.spinner:disabled .text-field:disabled {
+    -fx-opacity: 1.0;
+}
+
+.button {
+    -fx-background-radius: 6;
+    -fx-background-insets: 0;
+}
+
+.button:hover {
+    -fx-opacity: 0.92;
+}
+
+.button:pressed {
+    -fx-translate-y: 1;
+    -fx-background-insets: 1;
+    -fx-opacity: 0.85;
+}
+
+.toggle-button {
+    -fx-padding: 0;
+    -fx-background-color: #243847;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+
+.dash-horizontal {
+    -fx-background-color: white;
+    -fx-background-radius: 1px;
+}
+
+.dash-vertical {
+    -fx-background-color: white;
+    -fx-background-radius: 1px;
+    -fx-opacity: 0;
+}
+
+.toggle-button:selected .dash-vertical {
+    -fx-opacity: 1;
+}
+
+.icon-toggle {
+    -fx-background-color: #243847;
+}
+
+.icon-toggle .edit-icon,
+.icon-toggle .history-icon,
+.icon-toggle .bracket-icon {
+    -fx-fill: white;
+}
+
+.icon-toggle:selected {
+    -fx-background-color: #243847;
+    -fx-border-color: rgba(255, 224, 130, 0.7);
+    -fx-border-width: 1;
+    -fx-border-width: 2;
+    -fx-border-radius: 6;
+}
+
+.text-field {
+    -fx-text-fill: #ffffff;
+}
+
+.tournament-main .main-control,
+.tournament-main .icon-toggle,
+.tournament-main .schedule-visibility {
+    -fx-background-color: -screen-control;
+    -fx-background-insets: 0;
+    -fx-background-radius: 8px;
+    -fx-border-color: -screen-edge;
+    -fx-border-radius: 8px;
+    -fx-text-fill: -screen-text;
+}
+
+.tournament-main .main-control {
+    -fx-font-family: "Segoe UI Black";
+    -fx-font-size: 18px;
+}
+
+.tournament-main .main-control:awaiting-playoffs {
+    -fx-font-style: italic;
+}
+
+.tournament-main .icon-toggle,
+.tournament-main .schedule-visibility {
+    -fx-background-radius: 5px;
+    -fx-border-radius: 5px;
+    -fx-border-width: 1px;
+    -fx-padding: 0;
+}
+
+.tournament-main .main-control:hover,
+.tournament-main .icon-toggle:hover,
+.tournament-main .schedule-visibility:hover {
+    -fx-background-color: -screen-control-hover;
+    -fx-opacity: 1;
+}
+
+.tournament-main .main-control:pressed,
+.tournament-main .icon-toggle:pressed,
+.tournament-main .schedule-visibility:pressed {
+    -fx-background-color: #172943;
+    -fx-background-insets: 0;
+    -fx-translate-y: 0;
+}
+
+.tournament-main .icon-toggle:selected,
+.tournament-main .schedule-visibility:selected {
+    -fx-background-color: #233b5c;
+    -fx-border-color: #9bb4dc;
+}
+
+.tournament-main .main-control:disabled,
+.tournament-main .icon-toggle:disabled,
+.tournament-main .schedule-visibility:disabled {
+    -fx-background-color: -screen-control;
+    -fx-opacity: 0.44;
+}
+
+/* Controls dim and brighten as they are disabled and enabled, quick enough never to feel slow.
+   Their hover, selected, and focus colours ease the same way. */
+.tournament-main .button,
+.tournament-main .toggle-button,
+.tournament-main .spinner,
+.tournament-main .text-field,
+.tournament-main .check-box,
+.tournament-main .pagination {
+    transition: -fx-opacity 0.22s ease, -fx-background-color 0.16s ease, -fx-border-color 0.16s ease;
+}
+
+.tournament-main .spinner .increment-arrow-button,
+.tournament-main .spinner .decrement-arrow-button,
+.tournament-main .pagination .left-arrow-button,
+.tournament-main .pagination .right-arrow-button,
+.tournament-main .schedule-checkbox .box,
+.tournament-main #scheduleListView .list-cell,
+.tournament-main #playersTableView .table-cell {
+    transition: -fx-background-color 0.16s ease, -fx-border-color 0.16s ease;
+}
+
+/* Pressing answers at once, so a click never feels delayed. Letting go eases back. */
+.tournament-main .button:pressed,
+.tournament-main .toggle-button:pressed {
+    transition: -fx-opacity 0.22s ease;
+}
+
+.tournament-main .spinner .increment-arrow-button:pressed,
+.tournament-main .spinner .decrement-arrow-button:pressed,
+.tournament-main .pagination .left-arrow-button:pressed,
+.tournament-main .pagination .right-arrow-button:pressed {
+    transition: -fx-background-color 0s;
+}
+
+.tournament-main .spinner,
+.tournament-main .score-target-field {
+    -fx-background-color: -screen-inset;
+    -fx-background-insets: 0;
+    -fx-background-radius: 9px;
+    -fx-border-color: -screen-edge;
+    -fx-border-radius: 9px;
+}
+
+.tournament-main .spinner .text-field {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-text-fill: -screen-text;
+}
+
+.tournament-main .spinner > .text-field:readonly {
+    -fx-cursor: inherit;
+}
+
+.tournament-main .spinner .increment-arrow-button,
+.tournament-main .spinner .decrement-arrow-button {
+    -fx-background-color: -screen-gold;
+}
+
+.tournament-main .spinner .increment-arrow-button {
+    -fx-background-radius: 0 8px 0 0;
+}
+
+.tournament-main .spinner .decrement-arrow-button {
+    -fx-background-radius: 0 0 8px 0;
+}
+
+.tournament-main .spinner .increment-arrow,
+.tournament-main .spinner .decrement-arrow,
+.gold-pagination .left-arrow,
+.gold-pagination .right-arrow {
+    -fx-background-color: -screen-gold-ink;
+    -fx-background-insets: 0;
+}
+
+.tournament-main .spinner .increment-arrow-button:hover,
+.tournament-main .spinner .decrement-arrow-button:hover {
+    -fx-background-color: -screen-gold-hover;
+}
+
+.tournament-main .main-control:focused,
+.tournament-main .icon-toggle:focused,
+.tournament-main .schedule-visibility:focused,
+.tournament-main .schedule-checkbox:focused .box,
+.tournament-main .spinner:focused,
+.tournament-main .score-target-field:focused {
+    -fx-border-color: -screen-focus;
+}
+
+.tournament-main .table-view,
+.tournament-main #scheduleListView {
+    -fx-control-inner-background: -screen-inset;
+    -fx-control-inner-background-alt: -screen-inset;
+    -fx-background-color: -screen-inset;
+    -fx-background-insets: 0;
+    -fx-background-radius: 8px;
+    -fx-border-color: -screen-edge;
+    -fx-border-radius: 8px;
+    -fx-padding: 1px;
+}
+
+.tournament-main .table-view .scroll-bar,
+.tournament-main .list-view .scroll-bar,
+.tournament-main .table-view .corner,
+.tournament-main .list-view .corner {
+    -fx-background-color: -screen-inset;
+}
+
+.tournament-main .table-view .scroll-bar .thumb,
+.tournament-main .list-view .scroll-bar .thumb {
+    -fx-background-color: #425f83;
+    -fx-background-radius: 6px;
+}

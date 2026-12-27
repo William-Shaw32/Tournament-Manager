@@ -1,0 +1,72 @@
+/* The main screen's backdrop, shared colours and headings. */
+
+/* Gold controls shared by the main screen and Game Log. */
+.tournament-main,
+.gold-pagination {
+    -screen-gold: linear-gradient(to bottom, #ead18b, #d7b360 52%, #b88b39);
+    -screen-gold-hover: linear-gradient(to bottom, #ffe6a1, #e4c372 52%, #c79b49);
+    -screen-gold-ink: #2b2518;
+}
+
+/* Main screen surfaces and controls. */
+.tournament-screen {
+    -screen-ambient-light: #232449;
+    -fx-background-color: radial-gradient(center 50% 20%, radius 82%, -screen-ambient-light 0%, #151d35 43%, #0e1627 73%, #0a101e 100%);
+}
+
+.tournament-backdrop {
+    /* Found from main-view.css, which imports this file. */
+    -fx-background-image: url("../images/space-nebula.png");
+    -fx-background-position: center;
+    -fx-background-repeat: no-repeat;
+    -fx-background-size: cover;
+    -fx-opacity: 0.28;
+}
+
+.tournament-main {
+    -screen-text: #e9f2ff;
+    -screen-muted: #afc1dc;
+    -screen-accent: #a6dcff;
+    -screen-focus: #91d8ff;
+    -screen-edge: #405775;
+    -screen-inset: #101a2d;
+    -screen-control: linear-gradient(to bottom, #29405f, #1c2c47);
+    -screen-control-hover: linear-gradient(to bottom, #344e73, #233955);
+}
+
+.tournament-main .tournament-center {
+    -fx-padding: 0 0 14px;
+}
+
+.tournament-main .tournament-title {
+    -fx-font-family: "Gill Sans Ultra Bold";
+    -fx-font-size: 38px;
+    -fx-text-fill: linear-gradient(to bottom, #f3f8ff 8%, #bce8ff 57%, #acb7fc 100%);
+    -fx-effect: dropshadow(gaussian, rgba(106,122,239,0.39), 15, 0.16, 0, 2);
+}
+
+.tournament-main .tournament-art {
+    -fx-effect: dropshadow(gaussian, rgba(125,106,218,0.39), 22, 0.10, 0, 3);
+}
+
+.tournament-main .panel-title {
+    -fx-alignment: center;
+    -fx-font-family: "Gill Sans Ultra Bold";
+    -fx-font-size: 25px;
+    -fx-text-fill: -screen-accent;
+}
+
+.tournament-main .panel-subtitle,
+.tournament-main .round-title {
+    -fx-font-family: "Segoe UI Black";
+    -fx-font-size: 20px;
+    -fx-text-fill: #c8def7;
+}
+
+.tournament-main .schedule-setting-label,
+.tournament-main .schedule-checkbox,
+.tournament-main .score-target-label,
+.tournament-main .remaining-label {
+    -fx-font-family: "Segoe UI Semibold";
+    -fx-text-fill: -screen-muted;
+}
