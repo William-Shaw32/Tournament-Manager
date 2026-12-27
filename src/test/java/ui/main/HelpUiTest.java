@@ -60,16 +60,16 @@ public class HelpUiTest extends MainScreenTest
                     .anyMatch(heading -> "Games Each".equals(heading.getText()) && heading.isVisible()));
                 // Text between double asterisks is set in bold, and the markers themselves never show.
                 var bold = mainInfo.getScene().getRoot().lookupAll(".datapad-strong").stream()
-                    .map(node -> ((javafx.scene.text.Text)node).getText()).toList();
+                    .map(node -> ((Text)node).getText()).toList();
                 assertTrue(bold.contains("A round is a stretch of play in which no matchup repeats."));
                 assertTrue(mainInfo.getScene().getRoot().lookupAll(".datapad-text").stream()
-                    .noneMatch(node -> ((javafx.scene.text.Text)node).getText().contains("*")));
+                    .noneMatch(node -> ((Text)node).getText().contains("*")));
                 // The total games formula is set with a stacked fraction, and its variables are italic in the text too.
                 var formula = mainInfo.getScene().getRoot().lookup(".datapad-formula");
                 assertNotNull("The formula is set on its own line", formula);
                 assertTrue("The fraction bar spans its parts", formula.lookup(".datapad-fraction-bar").getLayoutBounds().getWidth() > 8);
                 assertTrue(mainInfo.getScene().getRoot().lookupAll(".datapad-variable").stream()
-                    .anyMatch(node -> "pg".equals(((javafx.scene.text.Text)node).getText())));
+                    .anyMatch(node -> "pg".equals(((Text)node).getText())));
                 // Lines starting with a dash become bullets, and the dash itself never shows.
                 ((Button)mainInfo.getScene().lookup(".datapad-home")).fire();
                 letAnimationRun(0.45);
@@ -78,10 +78,10 @@ public class HelpUiTest extends MainScreenTest
                 letAnimationRun(0.45);
                 assertEquals(10, mainInfo.getScene().getRoot().lookupAll(".datapad-bullet").size());
                 assertTrue(mainInfo.getScene().getRoot().lookupAll(".datapad-text").stream()
-                    .noneMatch(node -> ((javafx.scene.text.Text)node).getText().startsWith("- ")));
+                    .noneMatch(node -> ((Text)node).getText().startsWith("- ")));
                 // A link turns to the section it names, already scrolled down to it.
-                var link = (javafx.scene.text.Text)mainInfo.getScene().getRoot().lookupAll(".datapad-link").stream()
-                    .filter(node -> "Parity Rule".equals(((javafx.scene.text.Text)node).getText())).findFirst().orElseThrow();
+                var link = (Text)mainInfo.getScene().getRoot().lookupAll(".datapad-link").stream()
+                    .filter(node -> "Parity Rule".equals(((Text)node).getText())).findFirst().orElseThrow();
                 javafx.event.Event.fireEvent(link, new MouseEvent(MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0, MouseButton.PRIMARY, 1,
                     false, false, false, false, true, false, false, false, false, true, null));
                 letAnimationRun(0.45);
@@ -95,8 +95,8 @@ public class HelpUiTest extends MainScreenTest
                 assertTrue("The linked heading sits at the top of the screen, not cut off: " + (headingTop - viewportTop),
                     headingTop >= viewportTop - 1 && headingTop <= viewportTop + 30);
                 // The link back to Fewer, Same, More does the same, unless the section is too near the end to reach the top.
-                var back = (javafx.scene.text.Text)mainInfo.getScene().getRoot().lookupAll(".datapad-link").stream()
-                    .filter(node -> "Fewer, Same, More".equals(((javafx.scene.text.Text)node).getText())).findFirst().orElseThrow();
+                var back = (Text)mainInfo.getScene().getRoot().lookupAll(".datapad-link").stream()
+                    .filter(node -> "Fewer, Same, More".equals(((Text)node).getText())).findFirst().orElseThrow();
                 javafx.event.Event.fireEvent(back, new MouseEvent(MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0, MouseButton.PRIMARY, 1,
                     false, false, false, false, true, false, false, false, false, true, null));
                 letAnimationRun(0.45);

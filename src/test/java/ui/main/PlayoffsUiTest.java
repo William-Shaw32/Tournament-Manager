@@ -27,7 +27,6 @@ import org.junit.Test;
 public class PlayoffsUiTest extends MainScreenTest
 {
     /** Plays four players straight from the round robin into a final, with or without a game for third. */
-    @SuppressWarnings("unchecked")
     private static void playStraightToTheFinal(boolean thirdPlaceGame) throws Exception
     {
         onFxThread(60, () ->
@@ -201,7 +200,6 @@ public class PlayoffsUiTest extends MainScreenTest
         });
     }
 
-    @SuppressWarnings("unchecked")
     @Test public void withNoRoundRobinSeedsThreeAndFourPlayForThird() throws Exception
     {
         onFxThread(60, () ->
