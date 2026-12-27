@@ -18,6 +18,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.stage.Window;
 import ui.help.HelpDatapad;
+import ui.help.HelpTopic;
 import ui.motion.ViewerPortal;
 
 /**
@@ -54,12 +55,12 @@ public final class GamesEachDialog extends Dialog<Integer>
             // Help opens on the Round Robin page, already down at the section on changing Games Each.
             dialog.addInfoButton("adjustGamesEachInfoButton", "About changing Games Each", window -> {
                 HelpDatapad.close(owner);
-                HelpDatapad.show(window, HelpDatapad.Topic.ROUND_ROBIN, "Changing Games Each");
+                HelpDatapad.show(window, HelpTopic.ROUND_ROBIN, "Changing Games Each");
             });
         else
             dialog.addInfoButton("rosterChangesInfoButton", "About roster changes", window -> {
                 HelpDatapad.close(owner);
-                HelpDatapad.show(window, HelpDatapad.Topic.ROSTER_CHANGES);
+                HelpDatapad.show(window, HelpTopic.ROSTER_CHANGES);
             });
         return ViewerPortal.showAndWait(dialog);
     }

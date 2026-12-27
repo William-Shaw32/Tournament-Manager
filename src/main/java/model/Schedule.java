@@ -514,10 +514,6 @@ public class Schedule
     }
 
     /**
-     * Gets the championship independently of its editable position beside a third place game
-     * @return The championship game, or null if no playoff bracket exists
-     */
-    /**
      * The first playoff round a bracket showing at most this many players begins with. A larger bracket
      * leaves out its opening rounds, which hold more players than fit.
      * @param maxPlayers The most players the bracket can show at once
@@ -545,6 +541,10 @@ public class Schedule
         return true;
     }
 
+    /**
+     * Gets the championship independently of its editable position beside a third place game
+     * @return The championship game, or null if no playoff bracket exists
+     */
     public Game getChampionshipGame()
     {
         if(!hasPlayoffs())
@@ -606,16 +606,4 @@ public class Schedule
      * @param index The global game index
      */
     public void markGamePlayed(int index) { getGame(index).markPlayed(); }
-
-    /**
-     * Prints all rounds for terminal inspection
-     */
-    public void printGames()
-    {
-        for(Round round : rounds)
-        {
-            System.out.println(round.name + ":");
-            for(Game game : round.games) System.out.println(game);
-        }
-    }
 }

@@ -10,7 +10,7 @@ import model.Game;
 import model.Player;
 import model.StandingsSnapshot;
 import model.Tournament;
-import ui.bracket.BracketController;
+import ui.bracket.BracketDiagram;
 import ui.cutscene.CutscenePlayer;
 import ui.dialog.Alerts;
 import ui.motion.ViewerPortal;
@@ -348,7 +348,7 @@ final class TournamentFlow
     private void playPlayoffIntro(int completedRound)
     {
         // A bracket too large to show has no round animation; the next game simply loads in.
-        if(!BracketController.isShowable(tournament.getSchedule()))
+        if(!BracketDiagram.isShowable(tournament.getSchedule()))
         {
             scoreboard.clear();
             startPlayoffGame();

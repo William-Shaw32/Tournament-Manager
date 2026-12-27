@@ -17,6 +17,7 @@ import model.Player;
 import model.Schedule;
 import model.Tournament;
 import ui.help.HelpDatapad;
+import ui.help.HelpTopic;
 import ui.input.ScoreSpinnerFactory;
 import ui.input.WholeNumberFormatter;
 import ui.motion.SpinnerMotion;
@@ -136,7 +137,7 @@ public final class ScoreboardPanel
 
     @FXML private void viewScoringHelp()
     {
-        HelpDatapad.show(root.getScene().getWindow(), HelpDatapad.Topic.SCORING);
+        HelpDatapad.show(root.getScene().getWindow(), HelpTopic.SCORING);
     }
 
     // ===== Controls =====

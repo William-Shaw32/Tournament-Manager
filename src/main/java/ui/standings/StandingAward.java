@@ -1,6 +1,5 @@
 package ui.standings;
 
-import ui.style.LightRibbons;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -8,7 +7,6 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import model.Player;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.geometry.BoundingBox;
@@ -18,26 +16,21 @@ import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.SnapshotParameters;
-import javafx.scene.canvas.Canvas;
-import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.skin.VirtualFlow;
 import javafx.scene.image.Image;
-import javafx.scene.image.ImageView;
 import javafx.scene.layout.Background;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
-import javafx.scene.paint.CycleMethod;
-import javafx.scene.paint.LinearGradient;
-import javafx.scene.paint.Stop;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Text;
 import javafx.scene.transform.Transform;
 import javafx.util.Duration;
+import model.Player;
 import ui.style.PlayerBackgrounds;
 
 /**
@@ -47,17 +40,8 @@ import ui.style.PlayerBackgrounds;
  */
 final class StandingAward
 {
-    private static final double UNLOAD_MILLIS = 200;
-    private static final double BETWEEN_MILLIS = 30;
-    private static final double LOAD_MILLIS = 320;
-    private static final double DRAIN_MILLIS = 320;
-    private static final double AWARD_MILLIS = UNLOAD_MILLIS + BETWEEN_MILLIS + LOAD_MILLIS;
     /** The time between neighbouring rows when standings change in sequence. */
     static final double SEQUENCE_STEP_MILLIS = 70;
-    private static final double SWEEP_FEATHER = 54;
-    private static final double RIBBON_SCALE = 1.1;
-    private static final Color TABLE_SURFACE = Color.web("#101a2d");
-    private static final Color[] MEDAL_LIGHT = {null, Color.web("#ffe173"), Color.web("#bceeff"), Color.web("#ffb785")};
 
     private final StackPane root;
     private final TableView<Player> table;
@@ -110,7 +94,7 @@ final class StandingAward
         double longest = 0;
         for(Player player : held)
             longest = Math.max(longest, delays.getOrDefault(player, 0.0)
-                + (player.getPlacement() > 0 ? AWARD_MILLIS : DRAIN_MILLIS));
+                + (player.getPlacement() > 0 ? AwardRow.DURATION_MILLIS : SweptRow.DURATION_MILLIS));
         return longest;
     }
 
@@ -231,10 +215,10 @@ final class StandingAward
             {
                 TableRow<?> row = visibleRow(before.getKey());
                 if(row == null || row.getWidth() <= 0) continue;
-                RestoreRow restore = new RestoreRow(before.getKey(), before.getValue(), row.getWidth(), row.getHeight());
+                SweptRow restore = SweptRow.restoring(before.getKey(), before.getValue(), row.getWidth(), row.getHeight());
                 overlay.getChildren().add(restore.layer);
                 overlay.toFront();
-                restore.paint(0);
+                paint(restore, 0);
                 rows.add(restore);
             }
             rowsBeforeRestore.clear();
@@ -258,21 +242,31 @@ final class StandingAward
     private void paintAt(double time)
     {
         rows.removeIf(row -> {
-            if(row.paint(time - delays.getOrDefault(row.player(), 0.0))) return false;
-            overlay.getChildren().remove(row.layer());
+            if(paint(row, time - delays.getOrDefault(row.player, 0.0))) return false;
+            overlay.getChildren().remove(row.layer);
             return true;
         });
     }
 
-    private DrainRow buildDrain(Player player)
+    /** @return False once the real row is showing the finished change, or has scrolled out of sight */
+    private boolean paint(StandingRow row, double time)
+    {
+        TableRow<?> shown = visibleRow(row.player);
+        if(shown == null || time >= row.durationMillis()) return false;
+        place(row.layer, row.viewportClip, shown);
+        row.paint(time);
+        return true;
+    }
+
+    private SweptRow buildDrain(Player player)
     {
         Image before = rowsBeforeDrain.remove(player);
         TableRow<?> row = visibleRow(player);
         if(before == null || row == null || row.getWidth() <= 0) return null;
-        DrainRow drain = new DrainRow(player, before, row.getWidth(), row.getHeight());
+        SweptRow drain = SweptRow.draining(player, before, row.getWidth(), row.getHeight());
         overlay.getChildren().add(drain.layer);
         overlay.toFront();
-        drain.paint(0);
+        paint(drain, 0);
         return drain;
     }
 
@@ -290,14 +284,6 @@ final class StandingAward
             viewportClip.setWidth(visible.getWidth());
             viewportClip.setHeight(visible.getHeight());
         }
-    }
-
-    /** Softly hides everything to the right of the moving edge of the light. */
-    private static void mask(ImageView view, Rectangle clip, double edge)
-    {
-        clip.setFill(new LinearGradient(edge - SWEEP_FEATHER / 2, 0, edge + SWEEP_FEATHER / 2, 0, false,
-            CycleMethod.NO_CYCLE, new Stop(0, Color.WHITE), new Stop(1, Color.TRANSPARENT)));
-        if(view.getClip() != clip) view.setClip(clip);
     }
 
     private TableRow<?> visibleRow(Player player)
@@ -364,7 +350,7 @@ final class StandingAward
         AwardRow award = new AwardRow(player, oldLight, newLight, foreground, trophyImage, nameImage, restingName, cellRight);
         overlay.getChildren().add(award.layer);
         overlay.toFront();
-        award.paint(0);
+        paint(award, 0);
         return award;
     }
 
@@ -395,263 +381,6 @@ final class StandingAward
         return surface.snapshot(parameters, null);
     }
 
-    private static double ease(double progress) { return progress * progress * (3 - 2 * progress); }
-
-    private static ImageView view(Image image, double width, double height)
-    {
-        ImageView view = new ImageView(image);
-        view.setFitWidth(width);
-        view.setFitHeight(height);
-        return view;
-    }
-
-    private record Placed(Image image, Bounds bounds) {}
-
-    private interface StandingRow
-    {
-        Group layer();
-        Player player();
-        /** @return False once the real row is showing the finished change */
-        boolean paint(double time);
-    }
-
-    /** The row as it looked before elimination, drawn over the real grey row and wiped away. */
-    private final class DrainRow implements StandingRow
-    {
-        private final Player player;
-        private final Group layer = new Group();
-        private final Rectangle viewportClip = new Rectangle();
-        private final ImageView before;
-        private final Rectangle beforeMask = new Rectangle();
-        private final Canvas ribbons;
-        private final double width;
-        private final double height;
-        private final Color glow;
-
-        DrainRow(Player player, Image image, double width, double height)
-        {
-            this.player = player;
-            this.width = width;
-            this.height = height;
-            glow = player.getColour().interpolate(Color.WHITE, 0.22);
-            before = view(image, width, height);
-            beforeMask.setWidth(width);
-            beforeMask.setHeight(height);
-            ribbons = new Canvas(width, height);
-            layer.setAutoSizeChildren(false);
-            layer.setClip(viewportClip);
-            layer.getChildren().addAll(before, ribbons);
-        }
-
-        @Override public Group layer() { return layer; }
-
-        @Override public Player player() { return player; }
-
-        @Override public boolean paint(double time)
-        {
-            TableRow<?> row = visibleRow(player);
-            if(row == null || time >= DRAIN_MILLIS) return false;
-            place(layer, viewportClip, row);
-            GraphicsContext art = ribbons.getGraphicsContext2D();
-            art.clearRect(0, 0, width, height);
-            double progress = Math.clamp(time / DRAIN_MILLIS, 0, 1);
-            double remaining = 1 - ease(progress);
-            double head = -18 + (width + 36) * remaining;
-            mask(before, beforeMask, head + 18);
-            if(progress > 0)
-            {
-                art.save();
-                LightRibbons.draw(art, width, height, head, remaining, glow, glow.interpolate(Color.WHITE, 0.65), RIBBON_SCALE);
-                art.restore();
-            }
-            return true;
-        }
-    }
-
-    /**
-     * The row as it looked before returning to its own colour, grey or with a medal, drawn over the
-     * restored row and swept away from left to right, like a game loading onto the scoreboard.
-     */
-    private final class RestoreRow implements StandingRow
-    {
-        private final Player player;
-        private final Group layer = new Group();
-        private final Rectangle viewportClip = new Rectangle();
-        private final ImageView before;
-        private final Rectangle beforeMask = new Rectangle();
-        private final Canvas ribbons;
-        private final double width;
-        private final double height;
-        private final Color glow;
-
-        RestoreRow(Player player, Image image, double width, double height)
-        {
-            this.player = player;
-            this.width = width;
-            this.height = height;
-            glow = player.getColour().interpolate(Color.WHITE, 0.22);
-            before = view(image, width, height);
-            beforeMask.setWidth(width);
-            beforeMask.setHeight(height);
-            before.setClip(beforeMask);
-            ribbons = new Canvas(width, height);
-            layer.setAutoSizeChildren(false);
-            layer.setClip(viewportClip);
-            layer.getChildren().addAll(before, ribbons);
-        }
-
-        @Override public Group layer() { return layer; }
-
-        @Override public Player player() { return player; }
-
-        @Override public boolean paint(double time)
-        {
-            TableRow<?> row = visibleRow(player);
-            if(row == null || time >= LOAD_MILLIS) return false;
-            place(layer, viewportClip, row);
-            GraphicsContext art = ribbons.getGraphicsContext2D();
-            art.clearRect(0, 0, width, height);
-            double revealed = ease(Math.clamp(time / LOAD_MILLIS, 0, 1));
-            double head = -18 + (width + 36) * revealed;
-            // The old look stays to the right of the light and is gone behind it.
-            double edge = head - 18;
-            beforeMask.setFill(new LinearGradient(edge - SWEEP_FEATHER / 2, 0, edge + SWEEP_FEATHER / 2, 0, false,
-                CycleMethod.NO_CYCLE, new Stop(0, Color.TRANSPARENT), new Stop(1, Color.WHITE)));
-            if(revealed > 0)
-            {
-                art.save();
-                LightRibbons.draw(art, width, height, head, revealed, glow, glow.interpolate(Color.WHITE, 0.65), RIBBON_SCALE);
-                art.restore();
-            }
-            return true;
-        }
-    }
-
-    /** One row's layers: surface, both lights, table text, trophy, name, and the leading ribbons. */
-    private final class AwardRow implements StandingRow
-    {
-        private final Player player;
-        private final Group layer = new Group();
-        private final Rectangle viewportClip = new Rectangle();
-        private final ImageView oldLight;
-        private final ImageView newLight;
-        private final ImageView trophy;
-        private final ImageView name;
-        private final ImageView fullName;
-        private final Rectangle fullNameClip = new Rectangle();
-        private final Canvas ribbons;
-        private final Rectangle oldMask = new Rectangle();
-        private final Rectangle newMask = new Rectangle();
-        private final Placed trophyPlace;
-        private final Placed namePlace;
-        private final Placed restingPlace;
-        private final double cellRight;
-        private final double width;
-        private final double height;
-        private final Color oldGlow;
-        private final Color newGlow;
-
-        AwardRow(Player player, Image oldImage, Image newImage, Placed foreground, Placed trophyPlace,
-            Placed namePlace, Placed restingPlace, double cellRight)
-        {
-            this.player = player;
-            this.trophyPlace = trophyPlace;
-            this.namePlace = namePlace;
-            this.restingPlace = restingPlace;
-            this.cellRight = cellRight;
-            width = foreground.bounds().getWidth();
-            height = foreground.bounds().getHeight();
-            oldGlow = player.getColour().interpolate(Color.WHITE, 0.22);
-            newGlow = MEDAL_LIGHT[player.getPlacement()];
-            Rectangle surface = new Rectangle(width, height, TABLE_SURFACE);
-            oldLight = view(oldImage, width, height);
-            newLight = view(newImage, width, height);
-            ImageView text = view(foreground.image(), width, height);
-            trophy = view(trophyPlace.image(), trophyPlace.bounds().getWidth(), trophyPlace.bounds().getHeight());
-            name = view(namePlace.image(), namePlace.bounds().getWidth(), namePlace.bounds().getHeight());
-            trophy.setLayoutY(trophyPlace.bounds().getMinY());
-            name.setLayoutX(namePlace.bounds().getMinX());
-            name.setLayoutY(namePlace.bounds().getMinY());
-            fullName = view(restingPlace.image(), restingPlace.bounds().getWidth(), restingPlace.bounds().getHeight());
-            fullName.setLayoutY(restingPlace.bounds().getMinY());
-            fullNameClip.setHeight(restingPlace.bounds().getHeight());
-            fullName.setClip(fullNameClip);
-            ribbons = new Canvas(width, height);
-            oldMask.setWidth(width);
-            oldMask.setHeight(height);
-            newMask.setWidth(width);
-            newMask.setHeight(height);
-            layer.setAutoSizeChildren(false);
-            layer.setClip(viewportClip);
-            layer.getChildren().addAll(surface, oldLight, newLight, text, trophy, fullName, name, ribbons);
-        }
-
-        @Override public Group layer() { return layer; }
-
-        @Override public Player player() { return player; }
-
-        @Override public boolean paint(double time)
-        {
-            TableRow<?> row = visibleRow(player);
-            if(row == null || time >= AWARD_MILLIS) return false;
-            place(layer, viewportClip, row);
-            GraphicsContext art = ribbons.getGraphicsContext2D();
-            art.clearRect(0, 0, width, height);
-
-            double unload = Math.clamp(time / UNLOAD_MILLIS, 0, 1);
-            double load = Math.clamp((time - UNLOAD_MILLIS - BETWEEN_MILLIS) / LOAD_MILLIS, 0, 1);
-            double revealed = ease(load);
-            double head = -18 + (width + 36) * revealed;
-
-            oldLight.setVisible(unload < 1);
-            if(unload < 1)
-            {
-                double retreat = 1 - ease(unload);
-                double oldHead = -18 + (width + 36) * retreat;
-                mask(oldLight, oldMask, oldHead + 18);
-                if(unload > 0) ribbon(art, oldHead, retreat, oldGlow);
-            }
-            newLight.setVisible(load > 0);
-            if(load > 0)
-            {
-                mask(newLight, newMask, head + 18);
-                if(load < 1) ribbon(art, head, revealed, newGlow);
-            }
-            placeTrophyAndName(load, head);
-            return true;
-        }
-
-        /** The trophy rides in on the light, then shoves the name over when it reaches it. */
-        private void placeTrophyAndName(double load, double head)
-        {
-            double trophyWidth = trophyPlace.bounds().getWidth();
-            double finalTrophy = trophyPlace.bounds().getMinX();
-            double finalName = namePlace.bounds().getMinX();
-            double restingName = restingPlace.bounds().getMinX();
-            double gap = finalName - (finalTrophy + trophyWidth);
-            double travel = 1 - Math.pow(1 - Math.min(1, load / 0.84), 3);
-            double x = -trophyWidth - 8 + (finalTrophy + trophyWidth + 8) * travel;
-            x = Math.min(x, head - trophyWidth + 6);
-            trophy.setVisible(load > 0);
-            trophy.setLayoutX(x);
-            double nameX = Math.min(Math.max(finalName, restingName), Math.max(restingName, x + trophyWidth + gap));
-            fullName.setLayoutX(nameX);
-            fullNameClip.setWidth(Math.max(0, cellRight - nameX));
-            // A long name settles into its shortened form as it reaches its final spot.
-            double settle = ease(Math.clamp((load - 0.8) / 0.2, 0, 1));
-            fullName.setOpacity(1 - settle);
-            name.setOpacity(settle);
-            double landing = Math.clamp((load - 0.66) / 0.34, 0, 1);
-            double pop = 1 + 0.14 * Math.sin(Math.PI * landing);
-            trophy.setScaleX(pop);
-            trophy.setScaleY(pop);
-        }
-
-        private void ribbon(GraphicsContext art, double head, double revealed, Color glow)
-        {
-            art.save();
-            LightRibbons.draw(art, width, height, head, revealed, glow, glow.interpolate(Color.WHITE, 0.65), RIBBON_SCALE);
-            art.restore();
-        }
-    }
+    /** A picture of part of a row, and where it sits in that row. */
+    record Placed(Image image, Bounds bounds) {}
 }

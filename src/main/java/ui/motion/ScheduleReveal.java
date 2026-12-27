@@ -191,11 +191,6 @@ public final class ScheduleReveal
         start(false, -1);
     }
 
-    public void playRemaining(int firstPendingRow)
-    {
-        playRemaining(firstPendingRow, null);
-    }
-
     /**
      * Reveals the unfinished games, waiting with them hidden until something else has finished
      * @param ready Reports when the reveal may begin, or null to begin at once

@@ -1,11 +1,11 @@
 package ui.cutscene;
 
-import ui.bracket.BracketController;
+import ui.bracket.BracketDiagram;
 import ui.motion.ViewerPortal;
 import ui.style.LightRibbons;
 import java.util.ArrayList;
 import java.util.List;
-import ui.bracket.BracketController.RevealSlot;
+import ui.bracket.BracketDiagram.RevealSlot;
 import model.Schedule;
 import javafx.animation.AnimationTimer;
 import javafx.animation.Interpolator;
@@ -92,11 +92,11 @@ public final class PlayoffIntro extends BorderPane implements Cutscene
     {
         this.onFinished = onFinished;
         // A large bracket only shows the rounds left once enough players are out.
-        int rounds = BracketController.shownRoundCount(schedule);
+        int rounds = BracketDiagram.shownRoundCount(schedule);
         int openingMatches = 1 << Math.max(0, rounds - 1);
         double logicalWidth = Math.max(680, rounds * 220 + 20);
         double logicalHeight = Math.max(380, openingMatches * (openingMatches >= 16 ? 44 : 56) + 98);
-        var reveal = BracketController.createRevealDiagram(schedule, schedule.getGamesInRound(completedRound),
+        var reveal = BracketDiagram.createReveal(schedule, schedule.getGamesInRound(completedRound),
             logicalWidth, logicalHeight);
         diagram = reveal.pane();
         slots = reveal.slots();
@@ -169,7 +169,7 @@ public final class PlayoffIntro extends BorderPane implements Cutscene
         card.setCacheHint(CacheHint.SPEED);
         Color colour = reveal.player().getColour();
         // The light and name float without an outline. The slot's frame surrounds them when they land.
-        BracketController.setCardColour(card, Color.color(colour.getRed(), colour.getGreen(), colour.getBlue()));
+        BracketDiagram.setCardColour(card, Color.color(colour.getRed(), colour.getGreen(), colour.getBlue()));
         card.resizeRelocate(slot.getMinX(), slot.getMinY(), slot.getWidth(), slot.getHeight());
         Canvas light = new Canvas(slot.getWidth(), slot.getHeight());
         light.setMouseTransparent(true);
@@ -251,7 +251,7 @@ public final class PlayoffIntro extends BorderPane implements Cutscene
         Label target = reveal.label();
         if(target.getPseudoClassStates().contains(PLACED)) return;
         target.setText(reveal.player().getName());
-        BracketController.setCardColour(target, reveal.player().getColour());
+        BracketDiagram.setCardColour(target, reveal.player().getColour());
         target.pseudoClassStateChanged(PLACED, true);
     }
 

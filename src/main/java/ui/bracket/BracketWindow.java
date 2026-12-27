@@ -22,7 +22,7 @@ public final class BracketWindow
 {
     private final Supplier<Schedule> schedule;
     private Stage stage;
-    private BracketController view;
+    private BracketView view;
 
     public BracketWindow(Supplier<Schedule> schedule)
     {
@@ -55,7 +55,7 @@ public final class BracketWindow
 
     private void show(Stage owner)
     {
-        if(!BracketController.isShowable(schedule.get())) return;
+        if(!BracketDiagram.isShowable(schedule.get())) return;
         try
         {
             if(stage == null) create(owner);
@@ -89,7 +89,7 @@ public final class BracketWindow
         Rectangle2D screen = Screen.getScreensForRectangle(owner.getX(), owner.getY(),
             owner.getWidth(), owner.getHeight()).getFirst().getVisualBounds();
         // A large bracket opens sized for only the rounds it shows.
-        int rounds = BracketController.shownRoundCount(schedule.get());
+        int rounds = BracketDiagram.shownRoundCount(schedule.get());
         int capacity = 1 << rounds;
         window.setWidth(Math.min(screen.getWidth() * 0.92, Math.max(760, rounds * 240 + 80)));
         double minimumHeight = schedule.get().getThirdPlaceGame() == null ? 500 : 540;

@@ -13,6 +13,7 @@ import javafx.scene.input.ScrollEvent;
 import model.Schedule;
 import model.Tournament;
 import ui.help.HelpDatapad;
+import ui.help.HelpTopic;
 import ui.input.PlayoffSpotsFactory;
 import ui.motion.SpinnerMotion;
 import ui.motion.TextMotion;
@@ -110,12 +111,12 @@ public final class ScheduleSettings
 
     @FXML private void viewGamesEachHelp()
     {
-        HelpDatapad.show(root.getScene().getWindow(), HelpDatapad.Topic.ROUND_ROBIN);
+        HelpDatapad.show(root.getScene().getWindow(), HelpTopic.ROUND_ROBIN);
     }
 
     @FXML private void viewPlayoffSpotsHelp()
     {
-        HelpDatapad.show(root.getScene().getWindow(), HelpDatapad.Topic.PLAYOFFS);
+        HelpDatapad.show(root.getScene().getWindow(), HelpTopic.PLAYOFFS);
     }
 
     // ===== Values =====

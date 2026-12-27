@@ -29,7 +29,7 @@ import javafx.util.Duration;
 import model.Game;
 import model.Schedule;
 import model.Tournament;
-import ui.bracket.BracketController;
+import ui.bracket.BracketDiagram;
 import ui.input.ClickAway;
 import ui.motion.FloatingNotice;
 import ui.motion.PageMarker;
@@ -162,7 +162,7 @@ public final class SchedulePanel
     /** Explains a bracket too large to show, with the same notice as a locked game, when its button is pressed. */
     private void explainDisabledBracket()
     {
-        bracketLimitNotice = new FloatingNotice(root, BracketController.LIMIT_MESSAGE);
+        bracketLimitNotice = new FloatingNotice(root, BracketDiagram.LIMIT_MESSAGE);
         // A disabled button takes no presses of its own, so they are watched for from the screen.
         root.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
             if(!viewBracketButton.isDisabled() || !viewBracketButton.isVisible() || !isBracketTooLarge()) return;
@@ -175,7 +175,7 @@ public final class SchedulePanel
     private boolean isBracketTooLarge()
     {
         Schedule schedule = tournament.getSchedule();
-        return schedule.getPlayoffPlayerCount() > BracketController.MAX_PLAYERS && !BracketController.isShowable(schedule);
+        return schedule.getPlayoffPlayerCount() > BracketDiagram.MAX_PLAYERS && !BracketDiagram.isShowable(schedule);
     }
 
     @FXML private void viewGameHistory() { actions.viewGameLog().run(); }
@@ -199,7 +199,7 @@ public final class SchedulePanel
         editScheduleToggle.setDisable(reorderLocked);
         boolean tooLarge = isBracketTooLarge();
         viewBracketButton.setDisable(schedule.getPlayoffPlayerCount() < 2 || tooLarge);
-        viewBracketButton.getTooltip().setText(tooLarge ? BracketController.LIMIT_MESSAGE : "View Bracket");
+        viewBracketButton.getTooltip().setText(tooLarge ? BracketDiagram.LIMIT_MESSAGE : "View Bracket");
     }
 
     /** Keeps the controls that wait for a reveal consistent with it. */

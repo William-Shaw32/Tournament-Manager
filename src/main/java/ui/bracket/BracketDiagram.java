@@ -5,22 +5,10 @@ import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-
-import model.Game;
-import model.Player;
-import model.Schedule;
-import javafx.animation.Interpolator;
-import javafx.animation.KeyFrame;
-import javafx.animation.KeyValue;
-import javafx.animation.Timeline;
-import javafx.fxml.FXML;
-import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.geometry.Point2D;
 import javafx.scene.control.Label;
-import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.Background;
-import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.BackgroundFill;
 import javafx.scene.layout.CornerRadii;
 import javafx.scene.layout.Pane;
@@ -31,18 +19,16 @@ import javafx.scene.shape.HLineTo;
 import javafx.scene.shape.MoveTo;
 import javafx.scene.shape.Path;
 import javafx.scene.shape.VLineTo;
-import javafx.util.Duration;
+import model.Game;
+import model.Player;
+import model.Schedule;
 import ui.style.PlayerBackgrounds;
-import ui.style.ViewerHeading;
-import ui.motion.ScrollBarFade;
-import ui.motion.TextMotion;
 
 /**
- * This class displays the existing playoff games in a separate read-only window
- * It follows winner connections rather than the editable schedule order
- * @author William Shaw
+ * Draws a playoff bracket: a card for each game, joined to the game its winner goes on to. It follows those
+ * connections rather than the editable schedule order.
  */
-public class BracketController
+public final class BracketDiagram
 {
     public static final int MAX_PLAYERS = 32;
     /** Said while a bracket is too large to show, until enough players have been knocked out. */
@@ -50,36 +36,16 @@ public class BracketController
     private static final double MIN_CARD_WIDTH = 148;
     private static final double MIN_CARD_HEIGHT = 38;
     private static final double MIN_MATCH_GAP = 6;
-    /** A new shape fades the old bracket out completely before the new one fades in. */
-    private static final Duration FADE_OUT = Duration.millis(200);
-    private static final Duration FADE_IN = Duration.millis(300);
-    private static final Background PLACEHOLDER_BACKGROUND = new Background(
+    static final Background PLACEHOLDER_BACKGROUND = new Background(
         new BackgroundFill(Color.web("#243847"), new CornerRadii(4), Insets.EMPTY));
-
-    @FXML private BorderPane bracketRoot;
-    @FXML private ScrollPane bracketScrollPane;
-    @FXML private Pane bracketPane;
-    @FXML private VBox bracketHeader;
-    @FXML private Label bracketStatusLabel;
-
-    private BracketGames games;
-    private boolean showable;
-    private TextMotion textMotion;
-    private BracketAdvance advance;
-    /** The shape last shown, and the fade between shapes while it plays. */
-    private String shownShape;
-    private Timeline reshape;
-    private boolean fadingOut;
-    private Schedule pending;
-    private int numPlayers;
 
     /**
      * The playoff games the bracket shows. A bracket larger than {@link #MAX_PLAYERS} leaves out its opening
      * rounds, so it looks as though it began with only the players still in it.
      */
-    private record BracketGames(List<Schedule.Round> rounds, Game championship, Game thirdPlace)
+    record Games(List<Schedule.Round> rounds, Game championship, Game thirdPlace)
     {
-        private BracketGames(Schedule schedule)
+        Games(Schedule schedule)
         {
             this(shownRounds(schedule), schedule.getChampionshipGame(), schedule.getThirdPlaceGame());
         }
@@ -110,7 +76,7 @@ public class BracketController
 
     public record RevealSlot(int order, Player player, Label label) { }
 
-    public record RevealDiagram(Pane pane, List<RevealSlot> slots) { }
+    public record Reveal(Pane pane, List<RevealSlot> slots) { }
 
     /**
      * Which slots a round animation fills, and in what order
@@ -150,138 +116,25 @@ public class BracketController
     }
 
     /** Leaves only the slots needed for the current reveal empty. */
-    public static RevealDiagram createRevealDiagram(Schedule schedule, List<Game> completedGames, double width, double height)
+    public static Reveal createReveal(Schedule schedule, List<Game> completedGames, double width, double height)
     {
         Pane pane = new Pane();
         pane.getStyleClass().add("bracket-diagram");
         List<RevealSlot> slots = new ArrayList<>();
-        BracketGames games = new BracketGames(schedule);
+        Games games = new Games(schedule);
         // The round that leaves a large bracket small enough to show places everyone, byes included.
         int firstShown = schedule.firstShownPlayoffRound(MAX_PLAYERS);
         List<Game> openingGames = firstShown > 0 && !completedGames.isEmpty()
             && schedule.getPlayoffRounds().get(firstShown - 1).getGames().contains(completedGames.get(0))
             ? games.rounds().get(0).getGames() : List.of();
         if(games.championship() != null)
-            drawDiagram(pane, games, width, height, new RoundReveal(completedGames, openingGames, slots));
+            draw(pane, games, width, height, new RoundReveal(completedGames, openingGames, slots));
         slots.sort(Comparator.comparingInt(RevealSlot::order));
-        return new RevealDiagram(pane, List.copyOf(slots));
-    }
-
-    /**
-     * This function redraws the bracket when the available window space changes
-     */
-    @FXML
-    private void initialize()
-    {
-        bracketHeader.getChildren().addFirst(new ViewerHeading("Playoffs"));
-        textMotion = new TextMotion(bracketRoot);
-        ScrollBarFade.install(bracketScrollPane);
-        advance = new BracketAdvance(bracketPane, label -> label.getBackground() == PLACEHOLDER_BACKGROUND, PLACEHOLDER_BACKGROUND);
-        bracketScrollPane.viewportBoundsProperty().addListener((obs, oldBounds, newBounds) -> {
-            // Resizing moves every card, so any slot still loading simply shows its player.
-            if(oldBounds == null || oldBounds.getWidth() != newBounds.getWidth() || oldBounds.getHeight() != newBounds.getHeight())
-                advance.finish();
-            drawBracket();
-        });
-    }
-
-    /**
-     * This function refreshes the bracket from the same games used by the main schedule
-     * @param schedule The current tournament schedule
-     */
-    public void refreshBracket(Schedule schedule)
-    {
-        String shape = shapeOf(schedule);
-        boolean reshaped = shownShape != null && !shape.equals(shownShape);
-        shownShape = shape;
-        if(reshape != null)
-        {
-            // Mid fade, the newest schedule is the one shown once the old bracket has gone.
-            pending = schedule;
-            if(!fadingOut) show(schedule);
-            return;
-        }
-        if(reshaped && bracketPane.getScene() != null && bracketPane.getScene().getWindow() != null
-            && bracketPane.getScene().getWindow().isShowing())
-        {
-            fadeOutThenIn(schedule);
-            return;
-        }
-        show(schedule);
-    }
-
-    /**
-     * The bracket's shape: how many advance, the rounds and their games, and whether there is a
-     * third place game. Results filling in do not change it.
-     */
-    private static String shapeOf(Schedule schedule)
-    {
-        StringBuilder shape = new StringBuilder().append(schedule.getPlayoffPlayerCount())
-            .append(isShowable(schedule) ? ":from" + schedule.firstShownPlayoffRound(MAX_PLAYERS) : ":hidden");
-        for(Schedule.Round round : schedule.getPlayoffRounds()) shape.append(':').append(round.getGames().size());
-        return shape.append(schedule.getThirdPlaceGame() == null ? "" : ":bronze").toString();
-    }
-
-    /**
-     * Fades the whole bracket out, redraws it in its new shape, then fades it back in. A bracket that
-     * has gone entirely just fades out, leaving its status message to fade in.
-     */
-    private void fadeOutThenIn(Schedule schedule)
-    {
-        pending = schedule;
-        fadingOut = true;
-        reshape = new Timeline(new KeyFrame(FADE_OUT,
-            new KeyValue(bracketPane.opacityProperty(), 0, Interpolator.EASE_IN),
-            new KeyValue(bracketStatusLabel.opacityProperty(), 0, Interpolator.EASE_IN)));
-        reshape.setOnFinished(event -> {
-            fadingOut = false;
-            show(pending);
-            reshape = new Timeline(new KeyFrame(FADE_IN,
-                new KeyValue(bracketPane.opacityProperty(), 1, Interpolator.EASE_OUT),
-                new KeyValue(bracketStatusLabel.opacityProperty(), 1, Interpolator.EASE_OUT)));
-            reshape.setOnFinished(done -> {
-                reshape = null;
-                pending = null;
-            });
-            reshape.play();
-        });
-        reshape.play();
-    }
-
-    /** Draws the bracket for this schedule straight away. */
-    private void show(Schedule schedule)
-    {
-        // A change of shape fades the whole bracket rather than loading single slots.
-        if(reshape != null) advance.finish();
-        games = new BracketGames(schedule);
-        numPlayers = schedule.getPlayoffPlayerCount();
-        showable = isShowable(schedule);
-        if(numPlayers == 0)
-            bracketStatusLabel.setText("No playoff bracket");
-        else if(!showable)
-            bracketStatusLabel.setText(LIMIT_MESSAGE);
-        else
-        {
-            Player champion = games.championship().getWinner();
-            bracketStatusLabel.setText(champion == null ? "" : "Champion: " + champion.getName());
-        }
-        boolean appearing = !bracketStatusLabel.isVisible() && !bracketStatusLabel.getText().isEmpty();
-        bracketStatusLabel.setVisible(!bracketStatusLabel.getText().isEmpty());
-        bracketStatusLabel.setManaged(bracketStatusLabel.isVisible());
-        // The champion line fades in when the final ends. A change of shape already fades it with the bracket.
-        if(appearing && reshape == null && bracketStatusLabel.getScene() != null)
-            textMotion.fadeIn(bracketStatusLabel);
-        drawBracket();
-    }
-
-    /** Whether players are still loading into their slots, which the round animation waits for. */
-    public boolean isAdvancing()
-    {
-        return advance.isPlaying();
+        return new Reveal(pane, List.copyOf(slots));
     }
 
     /** The colour of the player shown in a slot. */
-    private static Color colourInSlot(Label label)
+    static Color colourInSlot(Label label)
     {
         if(!(label.getParent() instanceof VBox card) || !(card.getUserData() instanceof Game game)) return null;
         Game.Slot slot = card.getChildren().indexOf(label) == 0 ? game.getSlotA() : game.getSlotB();
@@ -289,38 +142,10 @@ public class BracketController
     }
 
     /**
-     * Crossfades a renamed player's name in the bracket, the same way the schedule does.
-     * Call it once the bracket has been refreshed with the new name.
+     * Draws the games as large as the space allows
+     * @param reveal The slots to leave empty for an animation to fill, or null to show every player
      */
-    public void renamed(String before, String after)
-    {
-        textMotion.fadeText(bracketPane, before, after);
-    }
-
-    /**
-     * This function lays out actual matches without drawing empty bye games
-     * It reduces card sizes for larger brackets and preserves readable minimum sizes when the window is small
-     */
-    private void drawBracket()
-    {
-        bracketPane.getChildren().clear();
-        if(numPlayers < 2 || !showable)
-        {
-            bracketPane.setMinSize(0, 0);
-            bracketPane.setPrefSize(0, 0);
-            advance.finish();
-            advance.forget();
-            return;
-        }
-        Bounds viewport = bracketScrollPane.getViewportBounds();
-        if(viewport.getWidth() <= 0 || viewport.getHeight() <= 0)
-            return;
-        drawDiagram(bracketPane, games, viewport.getWidth(), viewport.getHeight(), null);
-        // Every redraw reads the live games, so whichever one shows a player who has just advanced loads them in.
-        advance.redrawn(BracketController::colourInSlot, reshape == null);
-    }
-
-    private static void drawDiagram(Pane bracketPane, BracketGames games, double viewportWidth,
+    static void draw(Pane bracketPane, Games games, double viewportWidth,
         double viewportHeight, RoundReveal reveal)
     {
         List<Schedule.Round> rounds = games.rounds();
@@ -416,7 +241,7 @@ public class BracketController
     }
 
     /**
-     * This function draws a read-only match card using the same styling for championship and bronze games
+     * Draws a read-only match card using the same styling for championship and bronze games
      * @param bracketPane The diagram receiving the card
      * @param game The game to display
      * @param position The card's horizontal position and vertical center
@@ -440,7 +265,7 @@ public class BracketController
     }
 
     /**
-     * This function recursively places each game in its original bracket position
+     * Places each game in its original bracket position
      * A seeded bye starts directly in its later match without creating an earlier card
      * @param game The game being positioned
      * @param roundIndex The original elimination round
@@ -465,7 +290,7 @@ public class BracketController
     }
 
     /**
-     * This function connects an earlier match to the correct player slot using horizontal and vertical segments
+     * Connects an earlier match to the correct player slot using horizontal and vertical segments
      * @param bracketPane The diagram receiving the path
      * @param slot The destination slot
      * @param destination The center of the destination match
@@ -494,7 +319,7 @@ public class BracketController
     }
 
     /**
-     * This function creates a coloured player rectangle or a generic seed or TBD rectangle
+     * Creates a coloured player rectangle or a generic seed or TBD rectangle
      * @param game The match containing the player position
      * @param slot The player position
      * @param cardHeight The combined height of both player rows
@@ -530,6 +355,7 @@ public class BracketController
         return label;
     }
 
+    /** Lights a player's slot in their colour. */
     public static void setCardColour(Label card, Color colour)
     {
         card.setBackground(PlayerBackgrounds.bracketCardBackground(colour));
@@ -546,4 +372,6 @@ public class BracketController
     {
         return Math.max(minimum, Math.min(maximum, value));
     }
+
+    private BracketDiagram() {}
 }
