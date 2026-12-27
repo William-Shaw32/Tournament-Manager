@@ -55,6 +55,9 @@ public final class Tournament
     /** Whether the schedule is a playoff bracket with no round robin before it. */
     public boolean isBracketOnly() { return schedule.hasPlayoffs() && schedule.getRoundRobinRounds().isEmpty(); }
 
+    /** Whether the championship is the only game in the whole tournament. */
+    public boolean isFinalOnly() { return isBracketOnly() && schedule.getNumGamesRemaining() == 1; }
+
     /** Whether the round robin is over and the playoffs are waiting to be started. */
     public boolean isAwaitingPlayoffs()
     {

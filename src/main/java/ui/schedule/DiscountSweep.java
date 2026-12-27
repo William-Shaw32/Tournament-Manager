@@ -1,4 +1,4 @@
-package ui.main;
+package ui.schedule;
 
 import model.Game;
 import java.util.ArrayList;

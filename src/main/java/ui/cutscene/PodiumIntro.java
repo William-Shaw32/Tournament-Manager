@@ -41,7 +41,7 @@ import javafx.stage.Stage;
 import javafx.util.Duration;
 
 /** The award ceremony and interactive musician lineup. Coordinates are in a 16:9 stage. */
-public final class PodiumIntro extends Pane
+public final class PodiumIntro extends Pane implements Cutscene
 {
     private static final double WIDTH = 1280;
     private static final double HEIGHT = 720;
@@ -267,7 +267,7 @@ public final class PodiumIntro extends Pane
     }
 
     /** Reveals the arena before the lift and crowd audio begin. */
-    public void show(Stage window)
+    @Override public void show(Stage window)
     {
         if(playRequested || dismissed) return;
         playRequested = true;
@@ -301,7 +301,7 @@ public final class PodiumIntro extends Pane
     }
 
     /** Releases the ceremony after the closing sweep or when its owner closes. */
-    public void dismiss()
+    @Override public void dismiss()
     {
         if(dismissed) return;
         dismissed = true;

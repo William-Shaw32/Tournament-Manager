@@ -1,4 +1,4 @@
-package ui.main;
+package ui.input;
 
 import java.util.function.IntSupplier;
 import javafx.scene.Node;

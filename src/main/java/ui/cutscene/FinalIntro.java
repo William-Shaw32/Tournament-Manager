@@ -7,7 +7,7 @@ import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 
 /** Hosts the championship entrance and returns control to the scoreboard after Continue. */
-public final class FinalIntro extends StackPane
+public final class FinalIntro extends StackPane implements Cutscene
 {
     private final Button continueButton = new Button("Continue");
     private final ChampionshipEntrance championshipEntrance;
@@ -34,7 +34,7 @@ public final class FinalIntro extends StackPane
     }
 
     /** Reveals the arena before starting the entrance and crowd audio. */
-    public void show(Stage window)
+    @Override public void show(Stage window)
     {
         if(started || finished) return;
         started = true;
@@ -60,7 +60,7 @@ public final class FinalIntro extends StackPane
     }
 
     /** Releases the ceremony after the closing sweep or when its owner closes. */
-    public void dismiss()
+    @Override public void dismiss()
     {
         if(finished) return;
         finished = true;

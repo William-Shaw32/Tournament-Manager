@@ -40,17 +40,18 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
-import ui.main.MainControllerUtilities;
+import ui.schedule.ScheduleRows;
+import ui.style.ViewerHeading;
 import ui.motion.ScrollBarFade;
 import ui.motion.TextMotion;
 
 /** Read-only, live view of one schedule round at a time. */
-public final class GameHistoryView extends VBox
+public final class GameLogView extends VBox
 {
     /** Matches the crossfade on text. */
     private static final Duration ICON_FADE = Duration.millis(360);
     private final Label roundTitle = new Label();
-    private final HBox heading = MainControllerUtilities.createViewerHeading("Game Log");
+    private final HBox heading = new ViewerHeading("Game Log");
     private final TableView<Game> table = new TableView<>();
     private final Label emptyMessage = new Label("No games in this round");
     private final Pagination pages = new Pagination(1, 0);
@@ -69,10 +70,10 @@ public final class GameHistoryView extends VBox
 
     private record StatusLook(String text, Paint fill, String icon, Paint iconStroke) {}
 
-    public GameHistoryView()
+    public GameLogView()
     {
         getStylesheets().add(getClass().getResource("/css/main-view.css").toExternalForm());
-        getStylesheets().add(getClass().getResource("/css/game-history.css").toExternalForm());
+        getStylesheets().add(getClass().getResource("/css/game-log.css").toExternalForm());
         getStyleClass().add("history-root");
         setPadding(new Insets(14, 22, 18, 22));
         setSpacing(12);
@@ -103,11 +104,11 @@ public final class GameHistoryView extends VBox
         });
         TableColumn<Game, String> a = column("Player A", 230, game -> playerName(game, true));
         a.getStyleClass().addAll("history-player", "history-player-a");
-        TableColumn<Game, String> score = column("Score", 110, GameHistoryView::score);
+        TableColumn<Game, String> score = column("Score", 110, GameLogView::score);
         score.getStyleClass().add("history-score");
         TableColumn<Game, String> b = column("Player B", 230, game -> playerName(game, false));
         b.getStyleClass().add("history-player");
-        TableColumn<Game, String> status = column("Status", 160, GameHistoryView::status);
+        TableColumn<Game, String> status = column("Status", 160, GameLogView::status);
         status.setCellFactory(ignored -> new TableCell<>()
         {
             @Override protected void updateItem(String item, boolean empty)
@@ -199,7 +200,7 @@ public final class GameHistoryView extends VBox
     @Override protected void layoutChildren()
     {
         double minimum = minimumTableHeight();
-        int additionalRows = Math.max(0, table.getItems().size() - MainControllerUtilities.MIN_GAME_ROWS);
+        int additionalRows = Math.max(0, table.getItems().size() - ScheduleRows.MINIMUM_SHOWN);
         double contentHeight = minimum + table.getFixedCellSize() * additionalRows;
         double available = Math.max(minimum, getHeight() - surroundingHeight());
         double height = Math.min(contentHeight, available);
@@ -257,7 +258,7 @@ public final class GameHistoryView extends VBox
     private double minimumTableHeight()
     {
         double headerHeight = table.lookup(".column-header-background") instanceof Region header ? header.prefHeight(-1) : 32;
-        return headerHeight + table.getFixedCellSize() * MainControllerUtilities.MIN_GAME_ROWS
+        return headerHeight + table.getFixedCellSize() * ScheduleRows.MINIMUM_SHOWN
             + table.getInsets().getTop() + table.getInsets().getBottom();
     }
 

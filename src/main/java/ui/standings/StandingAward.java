@@ -1,4 +1,4 @@
-package ui.main;
+package ui.standings;
 
 import ui.style.LightRibbons;
 import java.util.ArrayList;
@@ -38,7 +38,7 @@ import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Text;
 import javafx.scene.transform.Transform;
 import javafx.util.Duration;
-import ui.style.DynamicColouringUtilities;
+import ui.style.PlayerBackgrounds;
 
 /**
  * Plays standing changes on the player table. An award swaps the player's light for a medal light and trophy,
@@ -350,7 +350,7 @@ final class StandingAward
 
         double width = row.getWidth();
         double height = row.getHeight();
-        Image oldLight = render(DynamicColouringUtilities.standingsBackground(player.getColour()), width, height);
+        Image oldLight = render(PlayerBackgrounds.standingsBackground(player.getColour()), width, height);
         Image newLight = render(medal, width, height);
         if(restingName == null)
         {

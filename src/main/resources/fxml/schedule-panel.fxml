@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- The right panel: the schedule settings, and the schedule one round at a time -->
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ListView?>
+<?import javafx.scene.control.Pagination?>
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.shape.SVGPath?>
+
+<VBox fx:id="schedulePanel" alignment="TOP_CENTER" prefHeight="1044.0" prefWidth="400.0" styleClass="schedule-panel" xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1" fx:controller="ui.schedule.SchedulePanel">
+   <children>
+      <VBox fx:id="scheduleHeader" minHeight="-Infinity" prefHeight="-1.0" prefWidth="376.0">
+         <children>
+            <Region minHeight="40.0" prefHeight="40.0" prefWidth="321.0" />
+            <HBox alignment="CENTER" minHeight="35.0" prefHeight="35.0" maxHeight="35.0" prefWidth="376.0">
+               <children>
+                  <Region minWidth="43.0" prefHeight="35.0" prefWidth="140.0" />
+                  <Label alignment="CENTER" minWidth="-Infinity" prefHeight="35.0" prefWidth="160.0" text="Schedule" styleClass="panel-title" />
+                  <Region minWidth="15.0" prefHeight="35.0" prefWidth="91.0" />
+                  <ToggleButton fx:id="hideScheduleToggle" alignment="CENTER" contentDisplay="GRAPHIC_ONLY" graphicTextGap="0" maxHeight="22" maxWidth="28" minHeight="22" minWidth="28" onAction="#toggleHideSchedule" prefHeight="22" prefWidth="28" styleClass="schedule-visibility" text="">
+                     <graphic>
+                        <StackPane alignment="CENTER" maxHeight="22" maxWidth="28" minHeight="22" minWidth="28" prefHeight="22" prefWidth="28">
+                              <Region maxHeight="2" maxWidth="12" minHeight="2" minWidth="12" prefHeight="2" prefWidth="12" styleClass="dash-horizontal" />
+                              <Region maxHeight="12" maxWidth="2" minHeight="12" minWidth="2" prefHeight="12" prefWidth="2" styleClass="dash-vertical" />
+                        </StackPane>
+                     </graphic>
+                  </ToggleButton>
+               </children>
+            </HBox>
+            <Region minHeight="20.0" prefHeight="20.0" prefWidth="321.0" />
+            <fx:include fx:id="settings" source="schedule-settings.fxml" />
+            <Region minHeight="16.0" prefHeight="16.0" maxHeight="16.0" prefWidth="376.0" />
+            <StackPane fx:id="roundNavigation" alignment="CENTER" prefHeight="48.0" prefWidth="376.0">
+               <children>
+                  <Label fx:id="roundTitleLabel" alignment="CENTER" minWidth="-Infinity" text="" styleClass="round-title" mouseTransparent="true" />
+                  <HBox alignment="CENTER_LEFT" spacing="8.0" pickOnBounds="false">
+                     <children>
+                        <Button fx:id="viewGameHistoryButton" disable="true" minWidth="28.0" minHeight="22.0" maxHeight="22.0" prefHeight="22.0" prefWidth="28.0" styleClass="icon-toggle" text="" accessibleText="View Game Log" onAction="#viewGameHistory">
+                           <graphic>
+                              <SVGPath content="M2 0h10l5 5v13H2z M3.5 1.5v15h12V6h-4.5V1.5z M12.5 2.1v2.4h2.4z M5 8h8v1.3H5z M5 11h8v1.3H5z M5 14h6v1.3H5z" styleClass="history-icon" />
+                           </graphic>
+                           <tooltip>
+                              <Tooltip text="View Game Log" />
+                           </tooltip>
+                        </Button>
+                        <Button fx:id="viewBracketButton" disable="true" minWidth="28.0" minHeight="22.0" maxHeight="22.0" prefHeight="22.0" prefWidth="28.0" styleClass="icon-toggle" text="" accessibleText="View Bracket" onAction="#viewBracket">
+                           <graphic>
+                              <SVGPath content="M0 0h5v2H0z M0 4h5v2H0z M0 9h5v2H0z M0 13h5v2H0z M5 0h2v6H5z M5 9h2v6H5z M7 2h5v2H7z M7 11h5v2H7z M11 2h2v11h-2z M13 6.5h5v2h-5z" styleClass="bracket-icon" />
+                           </graphic>
+                        </Button>
+                     </children>
+                  </HBox>
+                  <HBox alignment="CENTER_RIGHT" pickOnBounds="false">
+                     <children>
+                        <ToggleButton fx:id="editScheduleToggle" minWidth="28.0" prefHeight="22.0" prefWidth="28.0" styleClass="icon-toggle" text="">
+                           <graphic>
+                              <SVGPath content="M3 5h18v3H3z M3 11h18v3H3z M3 17h18v3H3z" styleClass="edit-icon" />
+                           </graphic>
+                        </ToggleButton>
+                     </children>
+                  </HBox>
+               </children>
+            </StackPane>
+         </children>
+      </VBox>
+      <VBox fx:id="scheduleBody" prefWidth="341.0" VBox.vgrow="NEVER">
+         <children>
+            <ListView id="scheduleListView" fx:id="scheduleListView" maxHeight="1.7976931348623157E308" prefWidth="341.0" VBox.vgrow="ALWAYS" />
+            <Region fx:id="paginationSpacer" minHeight="24.0" prefHeight="24.0" prefWidth="321.0" />
+            <Pagination fx:id="roundsPagination" maxPageIndicatorCount="3" prefHeight="0.0" prefWidth="321.0" styleClass="gold-pagination" />
+         </children>
+      </VBox>
+   </children>
+   <padding>
+      <Insets right="24.0" />
+   </padding>
+</VBox>

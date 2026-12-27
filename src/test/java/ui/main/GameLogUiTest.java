@@ -31,7 +31,7 @@ public class GameLogUiTest extends MainScreenTest
                 button(controller, "generateScheduleButton").fire();
                 button(controller, "viewGameHistoryButton").fire();
                 letAnimationRun(1.5);
-                Object view = part(controller, "historyView");
+                Object view = part(controller, "gameLog.view");
                 java.util.Map<?, ?> changes = field(field(view, "textMotion"), "changes");
                 startTournament(stage, controller);
                 settleScoreboard();
@@ -42,7 +42,7 @@ public class GameLogUiTest extends MainScreenTest
                 button(controller, "endGameButton").fire();
                 letAnimationRun(0.05);
                 assertTrue("The score and status crossfade", changes.size() >= 2);
-                Stage viewer = part(controller, "historyStage");
+                Stage viewer = part(controller, "gameLog.stage");
                 assertTrue("The old icon fades over the new one", viewer.getScene().getRoot().lookupAll(".table-cell").stream()
                     .anyMatch(cell -> cell instanceof javafx.scene.control.TableCell<?, ?> status
                         && status.getGraphic() instanceof javafx.scene.layout.StackPane holder && holder.getChildren().size() == 2));
@@ -78,7 +78,7 @@ public class GameLogUiTest extends MainScreenTest
                 dragSchedule(controller, 4, 9);
                 button(controller, "viewGameHistoryButton").fire();
                 letAnimationRun(1.5);
-                Object view = part(controller, "historyView");
+                Object view = part(controller, "gameLog.view");
                 Pagination pages = field(view, "pages");
                 Object slide = field(view, "roundSlide");
                 java.util.Map<?, ?> titleChanges = field(field(view, "textMotion"), "changes");
@@ -91,7 +91,7 @@ public class GameLogUiTest extends MainScreenTest
                 letAnimationRun(0.5);
                 assertFalse((boolean)invoke(slide, "isPlaying"));
                 assertTrue(titleChanges.isEmpty());
-                Stage viewer = part(controller, "historyStage");
+                Stage viewer = part(controller, "gameLog.stage");
                 for(Node row : viewer.getScene().getRoot().lookupAll(".table-row-cell"))
                 {
                     assertEquals(0, row.getTranslateX(), 0.01);
@@ -121,9 +121,9 @@ public class GameLogUiTest extends MainScreenTest
                 dragSchedule(controller, 6, 5);
                 button(controller, "viewGameHistoryButton").fire();
                 letAnimationRun(1.5);
-                Object view = part(controller, "historyView");
+                Object view = part(controller, "gameLog.view");
                 Object reorder = field(view, "reorder");
-                Stage viewer = part(controller, "historyStage");
+                Stage viewer = part(controller, "gameLog.stage");
                 TableView<Game> log = (TableView<Game>)viewer.getScene().lookup("#gameHistoryTable");
                 Game moved = log.getItems().getFirst();
 
@@ -154,10 +154,10 @@ public class GameLogUiTest extends MainScreenTest
                 dragSchedule(controller, 4, 9);
                 button(controller, "viewGameHistoryButton").fire();
                 letAnimationRun(1.5);
-                Object view = part(controller, "historyView");
+                Object view = part(controller, "gameLog.view");
                 Object reveal = field(view, "reveal");
                 Pagination pages = field(view, "pages");
-                Stage viewer = part(controller, "historyStage");
+                Stage viewer = part(controller, "gameLog.stage");
                 TableView<Game> log = (TableView<Game>)viewer.getScene().lookup("#gameHistoryTable");
                 pages.setCurrentPageIndex(2);
                 letAnimationRun(0.5);
@@ -203,7 +203,7 @@ public class GameLogUiTest extends MainScreenTest
                 ((javafx.scene.control.CheckBox)node(controller, "thirdPlaceGameCheckBox")).setSelected(true);
                 button(controller, "generateScheduleButton").fire();
                 button(controller, "viewGameHistoryButton").fire();
-                Stage viewer = part(controller, "historyStage");
+                Stage viewer = part(controller, "gameLog.stage");
                 assertTrue(viewer.isShowing());
                 Parent root = viewer.getScene().getRoot();
                 TableView<Game> table = (TableView<Game>)root.lookup("#gameHistoryTable");
@@ -251,7 +251,7 @@ public class GameLogUiTest extends MainScreenTest
                 pages.setCurrentPageIndex(1);
                 assertEquals(schedule.getGamesInRound(1), table.getItems());
                 button(controller, "viewGameHistoryButton").fire();
-                assertSame(viewer, part(controller, "historyStage"));
+                assertSame(viewer, part(controller, "gameLog.stage"));
                 assertEquals(1, pages.getCurrentPageIndex());
                 pages.setCurrentPageIndex(0);
                 startTournament(stage, controller);
@@ -293,7 +293,7 @@ public class GameLogUiTest extends MainScreenTest
                 assertEquals(seedA + " VS " + seedB, matchup.toString());
                 assertEquals("", table.getColumns().get(1).getCellData(0));
                 assertEquals("Upcoming", table.getColumns().get(3).getCellData(0));
-                ((ui.gamelog.GameHistoryView)root).refresh(new Schedule());
+                ((ui.gamelog.GameLogView)root).refresh(new Schedule());
                 assertTrue(table.getItems().isEmpty());
                 double windowFrameHeight = viewer.getHeight() - viewer.getScene().getHeight();
                 double minimumSceneHeight = viewer.getMinHeight() - windowFrameHeight;
@@ -309,7 +309,7 @@ public class GameLogUiTest extends MainScreenTest
             {
                 if(controller != null)
                 {
-                    Stage viewer = part(controller, "historyStage");
+                    Stage viewer = part(controller, "gameLog.stage");
                     if(viewer != null) viewer.close();
                 }
                 stage.close();

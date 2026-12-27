@@ -192,7 +192,7 @@ public class HelpUiTest extends MainScreenTest
                     finally { ((Button)pane.lookupButton(ButtonType.CANCEL)).fire(); }
                 }, null);
                 Platform.runLater(checkAdjust);
-                invoke(controller, "showGamesEachAdjustment");
+                scheduleEditor(controller).adjustGamesEach();
                 assertTrue("Expected the Adjust Games Each dialog", checkAdjust.isDone());
                 try { checkAdjust.get(); }
                 catch(Exception failure) { throw new AssertionError(failure); }

@@ -1,7 +1,8 @@
 package ui.main;
 
 import static org.junit.Assert.*;
-import ui.dialog.AddPlayerDialog;
+import ui.dialog.GamesEachDialog;
+import ui.schedule.DiscountSweep;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalInt;
@@ -94,7 +95,7 @@ public class RosterChangeUiTest extends MainScreenTest
                 assertEquals("The schedule returns to the current round", current, pages.getCurrentPageIndex());
                 ListView<Game> list = node(controller, "scheduleListView");
                 Game discounted = list.getItems().stream().filter(Game::isDiscounted).findFirst().orElseThrow();
-                DiscountSweep sweep = part(controller, "discountSweep");
+                DiscountSweep sweep = part(controller, "schedule.discountSweep");
                 assertTrue(sweep.isPlaying());
                 letAnimationRun(0.05);
                 assertFalse("No strike shows before the sweep reaches it", struck(list, discounted));
@@ -111,7 +112,7 @@ public class RosterChangeUiTest extends MainScreenTest
                     letAnimationRun(0.03);
                     if(line.isVisible() && line.getClip() instanceof javafx.scene.shape.Rectangle reveal)
                     {
-                        assertFalse("The removal has finished first", (boolean)invoke(part(controller, "scheduleReveal"), "isPlaying"));
+                        assertFalse("The removal has finished first", (boolean)invoke(part(controller, "schedule.reveal"), "isPlaying"));
                         assertTrue("The line grows from the left", reveal.getWidth() >= widest);
                         widest = reveal.getWidth();
                         partway |= reveal.getWidth() > 0 && reveal.getWidth() < line.getWidth();
@@ -250,7 +251,7 @@ public class RosterChangeUiTest extends MainScreenTest
                     assertEquals(3, player.statistics().ralliesLost());
                 }
                 // The strike through is drawn once the removal settles. Skip to its end to check the result.
-                ((DiscountSweep)part(controller, "discountSweep")).finish();
+                ((DiscountSweep)part(controller, "schedule.discountSweep")).finish();
                 stage.getScene().getRoot().applyCss();
                 stage.getScene().getRoot().layout();
                 boolean rendered = false;
@@ -318,7 +319,7 @@ public class RosterChangeUiTest extends MainScreenTest
         onFxThread(() ->
         {
             var options = new ScheduleFeasibility.Options(OptionalInt.empty(), OptionalInt.empty(), OptionalInt.of(4));
-            AddPlayerDialog dialog = new AddPlayerDialog(options, 3, 9, 3, 5);
+            GamesEachDialog dialog = new GamesEachDialog(GamesEachDialog.Purpose.ADD_PLAYER, options, 3, 9, 3, 5);
             dialog.show();
             try
             {
@@ -534,8 +535,7 @@ public class RosterChangeUiTest extends MainScreenTest
                 assertEquals(3, schedule(controller).getPlayoffPlayerCount());
                 assertFalse(schedule(controller).playoffsStarted());
                 Game pending = currentGame(controller);
-                java.util.concurrent.atomic.AtomicInteger index = part(controller, "currentGameIndex");
-                assertSame(pending, schedule(controller).getGame(index.get()));
+                assertSame(pending, schedule(controller).getGame(currentGameIndex(controller)));
 
                 Platform.runLater(() ->
                 {

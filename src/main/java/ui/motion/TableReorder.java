@@ -1,9 +1,11 @@
 package ui.motion;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import javafx.animation.AnimationTimer;
 import javafx.application.Platform;
 import javafx.collections.ListChangeListener;
@@ -162,6 +164,49 @@ public final class TableReorder<T>
         animation.start();
         Platform.requestNextPulse();
         return endsAt();
+    }
+
+    /**
+     * Glides the table from one order to another. A row or two lift out one at a time as they do after a
+     * game, while a larger re-sort slides every row together.
+     * @param before The order shown before the change, which may include rows that have since left
+     * @param after The order now on the table, which may include new rows
+     */
+    public void glide(List<T> before, List<T> after, double delayMillis)
+    {
+        List<T> from = new ArrayList<>(before);
+        from.retainAll(after);
+        List<T> to = new ArrayList<>(after);
+        to.retainAll(from);
+        if(from.equals(to)) return;
+        List<T> movers = moversBetween(from, to);
+        if(movers.size() <= 2) play(from, to, movers, delayMillis);
+        else playTogether(from, to, delayMillis);
+    }
+
+    /** The fewest rows that need to move to turn one order into the other, in the order they arrive. */
+    private static <T> List<T> moversBetween(List<T> from, List<T> to)
+    {
+        // The longest run of rows already in the right order can stay where it is.
+        int count = from.size();
+        int[] length = new int[count];
+        int[] previous = new int[count];
+        int best = -1;
+        for(int i = 0; i < count; i++)
+        {
+            length[i] = 1;
+            previous[i] = -1;
+            for(int j = 0; j < i; j++)
+                if(to.indexOf(from.get(j)) < to.indexOf(from.get(i)) && length[j] + 1 > length[i])
+                {
+                    length[i] = length[j] + 1;
+                    previous[i] = j;
+                }
+            if(best < 0 || length[i] > length[best]) best = i;
+        }
+        Set<T> staying = Collections.newSetFromMap(new IdentityHashMap<>());
+        for(int i = best; i >= 0; i = previous[i]) staying.add(from.get(i));
+        return to.stream().filter(row -> !staying.contains(row)).toList();
     }
 
     /** Puts every row in its final place right away. */

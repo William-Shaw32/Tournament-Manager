@@ -27,7 +27,7 @@ import javafx.scene.transform.Scale;
 import javafx.stage.Stage;
 
 /** The opening matchup's paddle salute, staged in a fixed widescreen arena. */
-public final class OpeningIntro extends StackPane
+public final class OpeningIntro extends StackPane implements Cutscene
 {
     private static final double WIDTH = 1280;
     private static final double HEIGHT = 720;
@@ -113,7 +113,7 @@ public final class OpeningIntro extends StackPane
     }
 
     /** Prepares the crowd audio while the arena materializes. */
-    public void show(Stage window)
+    @Override public void show(Stage window)
     {
         if(playRequested || dismissed) return;
         playRequested = true;
@@ -145,7 +145,7 @@ public final class OpeningIntro extends StackPane
         CutsceneReveal.close((Stage)getScene().getWindow(), this::dismiss);
     }
 
-    public void dismiss()
+    @Override public void dismiss()
     {
         if(dismissed) return;
         dismissed = true;

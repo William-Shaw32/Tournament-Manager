@@ -11,7 +11,7 @@ import javafx.scene.shape.StrokeLineCap;
 import javafx.scene.shape.StrokeLineJoin;
 
 /** Draws the award icons on the player table's podium rows. */
-public class TrophyUtilities
+public class Trophies
 {
     private static final Color ORBIT = Color.web("#92dced");
     private static final Medal GOLD = new Medal("1st", Color.web("#ffda86"));

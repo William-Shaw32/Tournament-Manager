@@ -123,7 +123,7 @@ public class ScheduleEditUiTest extends MainScreenTest
                 letAnimationRun(1.2);
 
                 // Confirming with nothing changed stays quiet and leaves the schedule alone.
-                Object reveal = part(controller, "scheduleReveal");
+                Object reveal = part(controller, "schedule.reveal");
                 button(controller, "generateScheduleButton").fire();
                 button(controller, "generateScheduleButton").fire();
                 assertNull(field(reveal, "held"));

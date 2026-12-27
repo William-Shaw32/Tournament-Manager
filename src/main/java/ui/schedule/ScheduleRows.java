@@ -1,4 +1,4 @@
-package ui.main;
+package ui.schedule;
 
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ContentDisplay;
@@ -6,30 +6,28 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.layout.Background;
 import javafx.scene.layout.BackgroundFill;
+import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.CornerRadii;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
+import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.css.PseudoClass;
 import javafx.scene.Node;
 
 import model.Game;
+import model.Schedule;
 import java.util.IdentityHashMap;
 import java.util.Map;
-import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import javafx.scene.paint.Color;
 import javafx.animation.FadeTransition;
 import javafx.animation.Interpolator;
 import javafx.util.Duration;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
 
-/**
- * This class builds the schedule rows and connects them to pick-up reordering
- * @author William Shaw
- */
-public class DragDropUtilities
+/** Draws the games in the schedule: the matchup, medal markers, and the look of played and discounted games. */
+public final class ScheduleRows
 {
     private static final PseudoClass PLACEMENT_GAME = PseudoClass.getPseudoClass("placement-game");
     private static final PseudoClass DISCOUNTED_GAME = PseudoClass.getPseudoClass("discounted-game");
@@ -40,66 +38,57 @@ public class DragDropUtilities
     /** Matches the crossfade on text, so a finished game settles as its numbers do. */
     private static final Duration DIM = Duration.millis(360);
 
-    /**
-     * Functional interface for building a draggable cell node used to reorder
-     */
-    @FunctionalInterface
-    public interface CellRenderer<T>
+    /** The fewest rows a list of games makes room for, so a short round does not look cut off. */
+    public static final int MINIMUM_SHOWN = 6;
+    private static final Color CHAMPIONSHIP_ACCENT = Color.web("#c9a24d");
+    private static final Color THIRD_PLACE_ACCENT = Color.web("#bf805b");
+
+    private ScheduleRows() {}
+
+    /** The colour marking the edge of a game played for a medal, or null for an ordinary game. */
+    static Color accent(Game game, Schedule schedule)
     {
-        /**
-         * Builds a UI node representing the given item for use in drag-and-drop reordering.
-         * @param item The item to render
-         * @return A node representing the item
-         */
-        Node build(T item);
+        if(game.isThirdPlace()) return THIRD_PLACE_ACCENT;
+        return game == schedule.getChampionshipGame() ? CHAMPIONSHIP_ACCENT : null;
+    }
+
+    /** Gives each side of the matchup the same width so VS stays in the centre. */
+    static GridPane matchup(Game game)
+    {
+        Label left = new Label(game.isPlayoff() ? game.getSlotA().getName() : game.getPlayerA().getName());
+        Label right = new Label(game.isPlayoff() ? game.getSlotB().getName() : game.getPlayerB().getName());
+        Label versus = new Label("VS");
+        left.setAlignment(Pos.CENTER_RIGHT);
+        right.setAlignment(Pos.CENTER_LEFT);
+        versus.setAlignment(Pos.CENTER);
+        versus.getStyleClass().add("schedule-versus");
+        for(Label label : new Label[] {left, versus, right})
+        {
+            label.setMinWidth(0);
+            label.setMaxWidth(Double.MAX_VALUE);
+        }
+
+        GridPane matchup = new GridPane();
+        matchup.setAlignment(Pos.CENTER);
+        matchup.getStyleClass().add("schedule-matchup");
+        for(int width : new int[] {44, 12, 44})
+        {
+            ColumnConstraints column = new ColumnConstraints();
+            column.setPercentWidth(width);
+            matchup.getColumnConstraints().add(column);
+        }
+        matchup.addRow(0, left, versus, right);
+        return matchup;
     }
 
     /**
-     * Functional interface for reordering a game in the schedule list-view
+     * Builds the list's rows
+     * @param listView The schedule list
+     * @param drag Picks games up to reorder them, leaving their row open
+     * @param accentProvider The edge marker for each game, or null for ordinary games
      */
-    @FunctionalInterface
-    public interface ReorderGameHandler
+    static void install(ListView<Game> listView, ScheduleDrag drag, Function<Game, Color> accentProvider)
     {
-        /**
-         * Reorders a game in the schedule list-view
-         * @param oldIndex The old index of the game to be reordered
-         * @param newIndex The new index of the game to be reordered
-         */
-        void reorderGame(int oldIndex, int newIndex);
-    }
-
-    /**
-     * This function configures the schedule rows and their pick-up reordering
-     * @param listView              The list-view being set up for reordering
-     * @param root                  The root pane that hosts the lifted row and notices
-     * @param renderer              The functional interface for building a row's matchup
-     * @param accentProvider        The edge marker for each game, or null for ordinary games
-     * @param reorderGameHandler    Functional interface for reordering a game in the schedule list-view
-     * @param dragDropEnabled       Atomic boolean used to store whether reordering is currently enabled
-     * @param busy                  True while another schedule animation owns the list
-     * @param scoreActive           True while the current game has a score entered
-     * @param currentGameIndex      The index of the current game (atomic)
-     * @param displayedRoundStart   The first game index of the displayed round (atomic)
-     * @param slotsChanged          Called when the number of slots in the list changes
-     * @return The drag controller for the schedule
-     */
-    public static ScheduleDrag configureDragDrop(
-        ListView<Game> listView,
-        StackPane root,
-        CellRenderer<Game> renderer,
-        Function<Game, Color> accentProvider,
-        ReorderGameHandler reorderGameHandler,
-        AtomicBoolean dragDropEnabled,
-        BooleanSupplier busy,
-        BooleanSupplier scoreActive,
-        AtomicInteger currentGameIndex,
-        AtomicInteger displayedRoundStart,
-        Runnable slotsChanged
-    )
-    {
-        ScheduleDrag drag = new ScheduleDrag(listView, root, renderer, accentProvider, reorderGameHandler,
-            dragDropEnabled, busy, scoreActive, currentGameIndex, displayedRoundStart, slotsChanged);
-
         // The look each game was last shown with. Rows are reused for other games, so this follows the game.
         Map<Game, Boolean> shownPlayed = new IdentityHashMap<>();
         // When each game began fading to its new look, while that fade is still running.
@@ -199,7 +188,7 @@ public class DragDropUtilities
                         // Keep the same labels while the matchup reads the same, so text changes can fade on them.
                         if(item != builtFor || !item.toString().equals(builtMatchup))
                         {
-                            content.getChildren().setAll(renderer.build(item), placementStripe);
+                            content.getChildren().setAll(matchup(item), placementStripe);
                             builtFor = item;
                             builtMatchup = item.toString();
                         }
@@ -280,6 +269,5 @@ public class DragDropUtilities
             };
             return cell;
         });
-        return drag;
     }
 }

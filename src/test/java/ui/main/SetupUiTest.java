@@ -183,7 +183,7 @@ public class SetupUiTest extends MainScreenTest
                 letAnimationRun(0.1);
                 assertTrue("Generate waits for the reveal", generate.isDisabled());
                 assertFalse("The game log is not singled out", gameLog.isFocused());
-                Object reveal = part(controller, "scheduleReveal");
+                Object reveal = part(controller, "schedule.reveal");
                 for(int wait = 0; wait < 80 && (boolean)invoke(reveal, "isPlaying"); wait++) letAnimationRun(0.05);
                 letAnimationRun(0.1);
                 assertFalse(generate.isDisabled());

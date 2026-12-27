@@ -14,7 +14,7 @@ import javafx.scene.paint.RadialGradient;
 import javafx.scene.paint.Stop;
 
 /** Lights the scoreboard, standings, and bracket surfaces in each player's colour. */
-public class DynamicColouringUtilities 
+public class PlayerBackgrounds 
 {
     private static final CornerRadii SCORE_CARD_RADIUS = new CornerRadii(11);
     private static final CornerRadii SCORE_CARD_FACE_RADIUS = new CornerRadii(10);

@@ -1,4 +1,4 @@
-package ui.main;
+package ui.standings;
 
 import ui.style.LightRibbons;
 import java.util.ArrayList;

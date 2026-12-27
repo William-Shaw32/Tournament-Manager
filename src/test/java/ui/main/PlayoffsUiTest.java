@@ -266,9 +266,9 @@ public class PlayoffsUiTest extends MainScreenTest
                 spinner(controller, "playersAdvancingSpinner").getValueFactory().setValue(8);
                 button(controller, "generateScheduleButton").fire();
                 button(controller, "viewGameHistoryButton").fire();
-                Stage log = part(controller, "historyStage");
+                Stage log = part(controller, "gameLog.stage");
                 TableView<Game> logTable = (TableView<Game>)log.getScene().lookup("#gameHistoryTable");
-                Pagination logPages = field(part(controller, "historyView"), "pages");
+                Pagination logPages = field(part(controller, "gameLog.view"), "pages");
                 startTournament(stage, controller);
                 settleScoreboard();
                 Schedule schedule = schedule(controller);

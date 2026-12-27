@@ -34,7 +34,7 @@ public class ScheduleUiTest extends MainScreenTest
                 dragSchedule(controller, 4, 3);
                 letAnimationRun(0.3);
                 ToggleButton hide = node(controller, "hideScheduleToggle");
-                Node schedule = node(controller, "rightCenterVBox");
+                Node schedule = node(controller, "scheduleBody");
 
                 hide.fire();
                 letAnimationRun(0.08);
@@ -64,7 +64,7 @@ public class ScheduleUiTest extends MainScreenTest
                 dragSchedule(controller, 4, 9);
                 letAnimationRun(0.3);
                 Pagination pages = node(controller, "roundsPagination");
-                Object marker = part(controller, "pageMarker");
+                Object marker = part(controller, "schedule.pageMarker");
                 Node first = pages.lookupAll(".number-button").stream()
                     .filter(node -> "1".equals(((ToggleButton)node).getText())).findFirst().orElseThrow();
                 Node third = pages.lookupAll(".number-button").stream()
@@ -157,7 +157,7 @@ public class ScheduleUiTest extends MainScreenTest
                 MainController controller = main(stage);
                 ListView<Game> list = dragSchedule(controller, 4, 9);
                 Schedule schedule = schedule(controller);
-                Object slide = part(controller, "scheduleSlide");
+                Object slide = part(controller, "schedule.slide");
                 Pagination pages = node(controller, "roundsPagination");
                 assertFalse("A new schedule uses its own reveal", (boolean)invoke(slide, "isPlaying"));
 
@@ -204,7 +204,7 @@ public class ScheduleUiTest extends MainScreenTest
                 Object motion = part(controller, "textMotion");
                 java.util.Map<?, ?> changes = field(motion, "changes");
                 TableView<Player> table = node(controller, "playersTableView");
-                Player renamed = part(controller, "playerA");
+                Player renamed = part(controller, "scoreboard.first");
                 var nameColumn = (javafx.scene.control.TableColumn<Player, String>)table.getColumns().getFirst();
                 var position = new javafx.scene.control.TablePosition<>(table, table.getItems().indexOf(renamed), nameColumn);
                 var commit = new javafx.scene.control.TableColumn.CellEditEvent<>(table, position,
@@ -262,7 +262,7 @@ public class ScheduleUiTest extends MainScreenTest
                 // The game log's empty-round message fades in once a clear has swept the games away.
                 button(controller, "viewGameHistoryButton").fire();
                 letAnimationRun(1.5);
-                Object view = part(controller, "historyView");
+                Object view = part(controller, "gameLog.view");
                 Label empty = field(view, "emptyMessage");
                 double[] faintest = {1};
                 empty.opacityProperty().addListener((property, was, now) -> faintest[0] = Math.min(faintest[0], now.doubleValue()));
@@ -305,7 +305,7 @@ public class ScheduleUiTest extends MainScreenTest
                 for(int i = 0; i < 20; i++) button(controller, "addPlayerButton").fire();
                 letAnimationRun(0.5);
                 ListView<Game> list = node(controller, "scheduleListView");
-                Object reveal = part(controller, "scheduleReveal");
+                Object reveal = part(controller, "schedule.reveal");
                 for(String action : List.of("Generate", "Regenerate"))
                 {
                     button(controller, "generateScheduleButton").fire();

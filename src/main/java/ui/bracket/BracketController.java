@@ -32,8 +32,8 @@ import javafx.scene.shape.MoveTo;
 import javafx.scene.shape.Path;
 import javafx.scene.shape.VLineTo;
 import javafx.util.Duration;
-import ui.style.DynamicColouringUtilities;
-import ui.main.MainControllerUtilities;
+import ui.style.PlayerBackgrounds;
+import ui.style.ViewerHeading;
 import ui.motion.ScrollBarFade;
 import ui.motion.TextMotion;
 
@@ -173,7 +173,7 @@ public class BracketController
     @FXML
     private void initialize()
     {
-        bracketHeader.getChildren().addFirst(MainControllerUtilities.createViewerHeading("Playoffs"));
+        bracketHeader.getChildren().addFirst(new ViewerHeading("Playoffs"));
         textMotion = new TextMotion(bracketRoot);
         ScrollBarFade.install(bracketScrollPane);
         advance = new BracketAdvance(bracketPane, label -> label.getBackground() == PLACEHOLDER_BACKGROUND, PLACEHOLDER_BACKGROUND);
@@ -532,7 +532,7 @@ public class BracketController
 
     public static void setCardColour(Label card, Color colour)
     {
-        card.setBackground(DynamicColouringUtilities.bracketCardBackground(colour));
+        card.setBackground(PlayerBackgrounds.bracketCardBackground(colour));
     }
 
     /**

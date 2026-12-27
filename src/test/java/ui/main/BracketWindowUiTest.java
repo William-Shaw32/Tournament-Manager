@@ -44,7 +44,7 @@ public class BracketWindowUiTest extends MainScreenTest
                 skipAndContinuePlayoffIntro(stage, controller);
                 button(controller, "viewBracketButton").fire();
                 letAnimationRun(1.5);
-                Stage bracket = part(controller, "bracketStage");
+                Stage bracket = part(controller, "bracket.stage");
                 assertTrue(bracket.isShowing());
 
                 TableView<Player> table = node(controller, "playersTableView");
@@ -59,7 +59,7 @@ public class BracketWindowUiTest extends MainScreenTest
                 commitName(controller, commit);
 
                 letAnimationRun(0.05);
-                Object bracketMotion = field(part(controller, "bracketController"), "textMotion");
+                Object bracketMotion = field(part(controller, "bracket.view"), "textMotion");
                 java.util.Map<?, ?> changes = field(bracketMotion, "changes");
                 assertFalse("The bracket crossfades the new name", changes.isEmpty());
                 assertTrue(bracket.getScene().getRoot().lookupAll(".bracket-player")
@@ -71,8 +71,8 @@ public class BracketWindowUiTest extends MainScreenTest
                 Schedule schedule = schedule(controller);
                 for(Schedule.Round round : schedule.getPlayoffRounds())
                     for(Game game : round.getGames()) if(!game.getPlayed()) game.finish(11, 5);
-                invoke(controller, "refreshBracketView");
-                Label status = field(part(controller, "bracketController"), "bracketStatusLabel");
+                screen(controller).refreshViewers();
+                Label status = field(part(controller, "bracket.view"), "bracketStatusLabel");
                 assertTrue(status.getText().startsWith("Champion: "));
                 letAnimationRun(0.08);
                 assertTrue("The champion line fades in", status.getOpacity() > 0.01 && status.getOpacity() < 0.99);
@@ -98,7 +98,7 @@ public class BracketWindowUiTest extends MainScreenTest
                 letAnimationRun(1);
                 button(controller, "viewBracketButton").fire();
                 letAnimationRun(1.5);
-                Object bracket = part(controller, "bracketController");
+                Object bracket = part(controller, "bracket.view");
                 javafx.scene.layout.Pane diagram = field(bracket, "bracketPane");
                 assertFalse(diagram.getChildren().isEmpty());
                 assertEquals(1, diagram.getOpacity(), 0.01);
@@ -147,7 +147,7 @@ public class BracketWindowUiTest extends MainScreenTest
                 letAnimationRun(1);
                 button(controller, "viewBracketButton").fire();
                 letAnimationRun(1.5);
-                Object bracket = part(controller, "bracketController");
+                Object bracket = part(controller, "bracket.view");
                 javafx.scene.layout.Pane diagram = field(bracket, "bracketPane");
 
                 // Note whether players loaded into the bracket, and whether that had finished when the round animation opened.
@@ -266,7 +266,7 @@ public class BracketWindowUiTest extends MainScreenTest
                 assertFalse("The bracket can be viewed now", bracket.isDisabled());
                 bracket.fire();
                 letAnimationRun(1.5);
-                Object view = part(controller, "bracketController");
+                Object view = part(controller, "bracket.view");
                 javafx.scene.layout.Pane diagram = field(view, "bracketPane");
                 assertEquals("Only the rounds left are shown", 5, diagram.lookupAll(".bracket-round-title").size());
                 assertEquals(31, diagram.lookupAll(".bracket-match").size());
@@ -290,8 +290,8 @@ public class BracketWindowUiTest extends MainScreenTest
                 button(controller, "generateScheduleButton").fire();
                 button(controller, "viewGameHistoryButton").fire();
                 button(controller, "viewBracketButton").fire();
-                Stage history = part(controller, "historyStage");
-                Stage bracket = part(controller, "bracketStage");
+                Stage history = part(controller, "gameLog.stage");
+                Stage bracket = part(controller, "bracket.stage");
                 var animations = new ArrayList<Window>();
                 var overlayCounts = new ArrayList<Long>();
                 ListChangeListener<Window> observe = change -> {

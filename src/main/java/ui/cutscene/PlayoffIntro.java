@@ -36,10 +36,10 @@ import javafx.scene.shape.Rectangle;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 import ui.sound.ButtonSounds;
-import ui.main.MainControllerUtilities;
+import ui.style.ViewerHeading;
 
 /** Reveals qualifiers and advancing players on the playoff bracket. */
-public final class PlayoffIntro extends BorderPane
+public final class PlayoffIntro extends BorderPane implements Cutscene
 {
     private static final double VORTEX_SCALE = 0.65;
     private static final double FIRST_REVEAL = 0.36;
@@ -104,7 +104,7 @@ public final class PlayoffIntro extends BorderPane
         getStyleClass().add("bracket-root");
         setMinSize(0, 0);
 
-        setTop(MainControllerUtilities.createViewerHeading("Playoffs"));
+        setTop(new ViewerHeading("Playoffs"));
         setCenter(new BracketViewport(diagram));
 
         if(completedRound < 0)
@@ -126,7 +126,7 @@ public final class PlayoffIntro extends BorderPane
     }
 
     /** Opens the seed reveal or round recap before starting its card animations. */
-    public void show(Stage window)
+    @Override public void show(Stage window)
     {
         ViewerPortal.show(window, VORTEX_SCALE, this::play);
     }
@@ -283,7 +283,7 @@ public final class PlayoffIntro extends BorderPane
         ViewerPortal.close((Stage)getScene().getWindow(), VORTEX_SCALE, this::dismiss);
     }
 
-    public void dismiss()
+    @Override public void dismiss()
     {
         if(dismissed) return;
         dismissed = true;

@@ -9,6 +9,7 @@ import java.util.concurrent.TimeUnit;
 import model.Game;
 import model.Player;
 import model.Schedule;
+import model.Tournament;
 import javafx.animation.PauseTransition;
 import javafx.application.ConditionalFeature;
 import javafx.application.Platform;
@@ -99,33 +100,49 @@ abstract class MainScreenTest
     }
 
     /** Finds a control on the main screen by the id it has in the layout. */
-    static <T> T node(MainController controller, String id) { return field(controller, id); }
+    @SuppressWarnings("unchecked")
+    static <T> T node(MainController controller, String id)
+    {
+        Node found = ((Parent)field(controller, "root")).lookup("#" + id);
+        assertNotNull("The main screen has " + id, found);
+        return (T)found;
+    }
 
-    /** One of the working parts behind the main screen, such as an animation or a window. */
-    static <T> T part(MainController controller, String name) { return field(controller, name); }
+    /** One of the working parts behind the main screen, such as an animation or a window, by its path there. */
+    static <T> T part(MainController controller, String path)
+    {
+        Object at = screen(controller);
+        for(String step : path.split("\\.")) at = field(at, step);
+        return MainScreenTest.<T>uncheck(at);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T uncheck(Object value) { return (T)value; }
 
     static Button button(MainController controller, String id) { return node(controller, id); }
     static Spinner<Integer> spinner(MainController controller, String id) { return node(controller, id); }
 
-    static Schedule schedule(MainController controller) { return field(controller, "schedule"); }
-    static Game currentGame(MainController controller) { return field(controller, "currentGame"); }
-    static List<Player> players(MainController controller) { return field(controller, "players"); }
-    static boolean editing(MainController controller) { return MainScreenTest.<Boolean>field(controller, "editingBracket"); }
-    static int currentGameIndex(MainController controller)
-    {
-        return MainScreenTest.<java.util.concurrent.atomic.AtomicInteger>field(controller, "currentGameIndex").get();
-    }
+    static TournamentScreen screen(MainController controller) { return field(controller, "screen"); }
+    static ScheduleEditor scheduleEditor(MainController controller) { return field(controller, "scheduleEditor"); }
+    static Tournament tournament(MainController controller) { return field(controller, "tournament"); }
+    static Schedule schedule(MainController controller) { return tournament(controller).getSchedule(); }
+    static Game currentGame(MainController controller) { return tournament(controller).getCurrentGame(); }
+    static List<Player> players(MainController controller) { return tournament(controller).getPlayers(); }
+    static boolean editing(MainController controller) { return screen(controller).isEditing(); }
+    static int currentGameIndex(MainController controller) { return tournament(controller).getCurrentGameIndex(); }
 
     /** Commits a new name the way the players table does. */
     static void commitName(MainController controller, javafx.scene.control.TableColumn.CellEditEvent<Player, String> commit)
     {
-        call(controller, "onNameEditCommit", new Class<?>[] {javafx.scene.control.TableColumn.CellEditEvent.class}, commit);
+        call(part(controller, "standings"), "onNameEditCommit",
+            new Class<?>[] {javafx.scene.control.TableColumn.CellEditEvent.class}, commit);
     }
 
     /** Drops a game in a new place the way the schedule does. */
     static void moveGame(MainController controller, int oldIndex, int newIndex)
     {
-        call(controller, "reorderGame", new Class<?>[] {int.class, int.class}, oldIndex, newIndex);
+        TournamentFlow flow = field(controller, "flow");
+        flow.moveGame(oldIndex, newIndex);
     }
 
     private static void call(Object target, String method, Class<?>[] types, Object... arguments)
@@ -147,7 +164,7 @@ abstract class MainScreenTest
         if(activeController == null) return;
         try
         {
-            Object transition = part(activeController, "scoreboardTransition");
+            Object transition = part(activeController, "scoreboard.transition");
             var finish = transition.getClass().getDeclaredMethod("finish");
             finish.setAccessible(true);
             finish.invoke(transition);
@@ -159,7 +176,7 @@ abstract class MainScreenTest
     {
         try
         {
-            Object transition = part(controller, "scoreboardTransition");
+            Object transition = part(controller, "scoreboard.transition");
             var playing = transition.getClass().getDeclaredMethod("isPlaying");
             playing.setAccessible(true);
             return (boolean)playing.invoke(transition);
@@ -330,7 +347,7 @@ abstract class MainScreenTest
         for(int i = 0; i < players; i++) button(controller, "addPlayerButton").fire();
         spinner(controller, "gamesEachSpinner").getValueFactory().setValue(gamesEach);
         button(controller, "generateScheduleButton").fire();
-        Object reveal = part(controller, "scheduleReveal");
+        Object reveal = part(controller, "schedule.reveal");
         try
         {
             var playing = reveal.getClass().getDeclaredMethod("isPlaying");
@@ -349,7 +366,7 @@ abstract class MainScreenTest
     {
         try
         {
-            Object award = part(controller, "standingAward");
+            Object award = part(controller, "standings.award");
             var playing = award.getClass().getDeclaredMethod("isPlaying");
             playing.setAccessible(true);
             return (boolean)playing.invoke(award);
@@ -359,7 +376,7 @@ abstract class MainScreenTest
 
     static java.util.Map<Player, Double> standingDelays(MainController controller)
     {
-        Object award = part(controller, "standingAward");
+        Object award = part(controller, "standings.award");
         return new java.util.IdentityHashMap<>(MainScreenTest.<java.util.Map<Player, Double>>field(award, "delays"));
     }
 
@@ -367,7 +384,7 @@ abstract class MainScreenTest
     {
         try
         {
-            Object reorder = part(controller, "standingsReorder");
+            Object reorder = part(controller, "standings.reorder");
             var playing = reorder.getClass().getDeclaredMethod("isPlaying");
             playing.setAccessible(true);
             return (boolean)playing.invoke(reorder);

@@ -1,7 +1,7 @@
 package ui.main;
 
 import static org.junit.Assert.*;
-import ui.style.DynamicColouringUtilities;
+import ui.style.PlayerBackgrounds;
 import java.util.List;
 import model.Game;
 import model.Player;
@@ -92,7 +92,7 @@ public class TournamentFlowUiTest extends MainScreenTest
                 spinner(controller, "gamesEachSpinner").getValueFactory().setValue(2);
                 button(controller, "generateScheduleButton").fire();
                 button(controller, "viewGameHistoryButton").fire();
-                Stage viewer = part(controller, "historyStage");
+                Stage viewer = part(controller, "gameLog.stage");
                 TableView<Game> log = (TableView<Game>)viewer.getScene().lookup("#gameHistoryTable");
                 startTournament(stage, controller);
                 Schedule first = schedule(controller);
@@ -120,7 +120,7 @@ public class TournamentFlowUiTest extends MainScreenTest
                 assertTrue("The round title fades away", textOverlay.getChildren().stream().anyMatch(javafx.scene.image.ImageView.class::isInstance));
                 assertTrue(roster.stream().allMatch(player -> player.getPlacement() == 0));
                 letAnimationRun(0.05);
-                Object award = part(controller, "standingAward");
+                Object award = part(controller, "standings.award");
                 assertTrue("Medal rows sweep back to colour", (boolean)invoke(award, "isPlaying"));
                 letAnimationRun(0.8);
                 assertFalse((boolean)invoke(award, "isPlaying"));
@@ -152,7 +152,7 @@ public class TournamentFlowUiTest extends MainScreenTest
             {
                 if(controller != null)
                 {
-                    Stage viewer = part(controller, "historyStage");
+                    Stage viewer = part(controller, "gameLog.stage");
                     if(viewer != null) viewer.close();
                 }
                 stage.close();
@@ -260,9 +260,9 @@ public class TournamentFlowUiTest extends MainScreenTest
                         assertFalse(otherScore.isDisabled());
                         assertSame(current, currentGame(controller));
                         assertFalse(current.getPlayed());
-                        assertEquals(DynamicColouringUtilities.scoreCardBackground(current.getPlayerA().getColour()),
+                        assertEquals(PlayerBackgrounds.scoreCardBackground(current.getPlayerA().getColour()),
                             firstLabel.getBackground());
-                        assertEquals(DynamicColouringUtilities.scoreCardBackground(current.getPlayerB().getColour()),
+                        assertEquals(PlayerBackgrounds.scoreCardBackground(current.getPlayerB().getColour()),
                             secondLabel.getBackground());
                     }
                     score.getValueFactory().setValue(11);
@@ -320,7 +320,7 @@ public class TournamentFlowUiTest extends MainScreenTest
                     final int expected = position;
                     assertEquals(1, roster.stream().filter(player -> player.getPlacement() == expected).count());
                 }
-                Stage viewer = part(controller, "historyStage");
+                Stage viewer = part(controller, "gameLog.stage");
                 var pages = (javafx.scene.control.Pagination)viewer.getScene().lookup("#historyPagination");
                 pages.setCurrentPageIndex(schedule.getNumRounds() - 1);
                 TableView<Game> log = (TableView<Game>)viewer.getScene().lookup("#gameHistoryTable");
@@ -331,7 +331,7 @@ public class TournamentFlowUiTest extends MainScreenTest
             {
                 if(controller != null)
                 {
-                    Stage viewer = part(controller, "historyStage");
+                    Stage viewer = part(controller, "gameLog.stage");
                     if(viewer != null) viewer.close();
                 }
                 stage.close();
@@ -393,7 +393,7 @@ public class TournamentFlowUiTest extends MainScreenTest
                 javafx.scene.Group textOverlay = field(part(controller, "textMotion"), "overlay");
                 assertTrue("The heading fades away", textOverlay.getChildren().stream().anyMatch(javafx.scene.image.ImageView.class::isInstance));
                 assertTrue(roster.stream().noneMatch(Player::isEliminated));
-                Object award = part(controller, "standingAward");
+                Object award = part(controller, "standings.award");
                 letAnimationRun(0.05);
                 assertTrue("Eliminated rows sweep back to colour", (boolean)invoke(award, "isPlaying"));
                 letAnimationRun(0.8);
@@ -429,7 +429,7 @@ public class TournamentFlowUiTest extends MainScreenTest
                 assertEquals("Award Victors", button(controller, "endGameButton").getText());
                 button(controller, "endGameButton").fire();
                 assertTrue("Once the victors are awarded, nothing can be modified", modify.isDisabled());
-                invoke(controller, "editBracket");
+                scheduleEditor(controller).generateOrEdit();
                 assertFalse("A stale press cannot reopen the settings", editing(controller));
                 assertFalse(schedule.hasPlayoffs());
                 for(int wait = 0; wait < 80 && scoreboardPlaying(controller); wait++) letAnimationRun(0.05);

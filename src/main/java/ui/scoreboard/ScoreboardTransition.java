@@ -1,4 +1,4 @@
-package ui.main;
+package ui.scoreboard;
 
 import ui.style.LightRibbons;
 import java.util.List;
@@ -28,7 +28,7 @@ import javafx.scene.paint.LinearGradient;
 import javafx.scene.paint.Stop;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.transform.Transform;
-import ui.style.DynamicColouringUtilities;
+import ui.style.PlayerBackgrounds;
 import ui.motion.SpinnerMotion;
 
 /**
@@ -322,7 +322,7 @@ final class ScoreboardTransition
         private Image emptyCard()
         {
             Region surface = new Region();
-            surface.setBackground(DynamicColouringUtilities.emptyScoreCardBackground());
+            surface.setBackground(PlayerBackgrounds.emptyScoreCardBackground());
             double width = card.getWidth();
             double height = card.getHeight();
             surface.resize(width, height);

@@ -1,7 +1,9 @@
 package ui.dialog;
 
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.Consumer;
+import model.Schedule;
 import model.ScheduleFeasibility;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
@@ -15,28 +17,63 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.stage.Window;
+import ui.help.HelpDatapad;
+import ui.motion.ViewerPortal;
 
-/** Three stable choices, including visible unavailable options, before adding a live player. */
-public final class AddPlayerDialog extends Dialog<Integer>
+/**
+ * Asks how many round robin games each player should have after a change partway through a tournament. The
+ * three choices stay in place, with any that cannot be scheduled shown as unavailable.
+ */
+public final class GamesEachDialog extends Dialog<Integer>
 {
-    public AddPlayerDialog(ScheduleFeasibility.Options options, int currentGamesEach, int playerCount,
+    /** The change being made, named the way its button is. */
+    public enum Purpose
+    {
+        ADD_PLAYER("Add Player"), REMOVE_PLAYER("Remove Player"), ADJUST_LENGTH("Adjust Games Each");
+
+        private final String action;
+
+        Purpose(String action) { this.action = action; }
+    }
+
+    /**
+     * Shows the dialog and waits for an answer, with help on the change one click away
+     * @param options The lengths that can be scheduled
+     * @param playerCount How many players there will be
+     * @param schedule The schedule the change starts from
+     * @return The chosen length, or empty when cancelled
+     */
+    public static Optional<Integer> ask(Window owner, Purpose purpose, ScheduleFeasibility.Options options,
+        int currentGamesEach, int playerCount, Schedule schedule)
+    {
+        int playoffGames = schedule.getPlayoffRounds().stream().mapToInt(round -> round.getGames().size()).sum();
+        GamesEachDialog dialog = new GamesEachDialog(purpose, options, currentGamesEach, playerCount, playoffGames,
+            schedule.getCountedGamesPlayed());
+        dialog.initOwner(owner);
+        if(purpose == Purpose.ADJUST_LENGTH)
+            // Help opens on the Round Robin page, already down at the section on changing Games Each.
+            dialog.addInfoButton("adjustGamesEachInfoButton", "About changing Games Each", window -> {
+                HelpDatapad.close(owner);
+                HelpDatapad.show(window, HelpDatapad.Topic.ROUND_ROBIN, "Changing Games Each");
+            });
+        else
+            dialog.addInfoButton("rosterChangesInfoButton", "About roster changes", window -> {
+                HelpDatapad.close(owner);
+                HelpDatapad.show(window, HelpDatapad.Topic.ROSTER_CHANGES);
+            });
+        return ViewerPortal.showAndWait(dialog);
+    }
+
+    /**
+     * @param playoffGames How many playoff games follow the round robin
+     * @param completedGames How many games have been played and still count
+     */
+    public GamesEachDialog(Purpose purpose, ScheduleFeasibility.Options options, int currentGamesEach, int playerCount,
         int playoffGames, int completedGames)
     {
-        this(options, currentGamesEach, playerCount, playoffGames, completedGames, false);
-    }
-
-    public AddPlayerDialog(ScheduleFeasibility.Options options, int currentGamesEach, int playerCount,
-        int playoffGames, int completedGames, boolean removing)
-    {
-        this(options, currentGamesEach, playerCount, playoffGames, completedGames,
-            removing ? "Remove Player" : "Add Player");
-    }
-
-    public AddPlayerDialog(ScheduleFeasibility.Options options, int currentGamesEach, int playerCount,
-        int playoffGames, int completedGames, String action)
-    {
+        String action = purpose.action;
+        boolean adjusting = purpose == Purpose.ADJUST_LENGTH;
         setTitle(action);
-        boolean adjusting = action.equals("Adjust Games Each");
         setHeaderText(adjusting ? action : action + ": Adjust Games Each");
         DialogStyling.apply(this);
         getDialogPane().getStylesheets().add(getClass().getResource("/css/roster-dialog.css").toExternalForm());
@@ -60,18 +97,8 @@ public final class AddPlayerDialog extends Dialog<Integer>
             ? (Integer)choices.getSelectedToggle().getUserData() : null);
     }
 
-    /** Places help in the header and gives it the dialog as its owner. */
-    public void setRosterInfoAction(Consumer<Window> openInfo)
-    {
-        setInfoAction("rosterChangesInfoButton", "About roster changes", openInfo);
-    }
-
-    /**
-     * Places an info button in the header that opens help with the dialog as its owner
-     * @param id The button's id
-     * @param about What the help is about, for its tooltip and screen readers
-     */
-    public void setInfoAction(String id, String about, Consumer<Window> openInfo)
+    /** Places an info button in the header that opens help with the dialog as its owner. */
+    private void addInfoButton(String id, String about, Consumer<Window> openInfo)
     {
         Button info = new Button("i");
         info.setId(id);

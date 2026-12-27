@@ -402,8 +402,8 @@ public class StandingsUiTest extends MainScreenTest
             {
                 MainController controller = main(stage);
                 TableView<Player> table = node(controller, "playersTableView");
-                VBox panel = node(controller, "leftVBox");
-                VBox heading = node(controller, "leftTopVBox");
+                VBox panel = node(controller, "standingsPanel");
+                VBox heading = node(controller, "standingsHeader");
                 for(int i = 0; i < 30; i++) button(controller, "addPlayerButton").fire();
                 letAnimationRun(0.5);
                 // The table uses all the room in the players panel below its heading, less a small margin.

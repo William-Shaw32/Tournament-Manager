@@ -1,4 +1,4 @@
-package ui.main;
+package ui.schedule;
 
 import ui.motion.FloatingNotice;
 import ui.sound.ButtonSounds;
@@ -6,9 +6,6 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import model.Game;
 import model.Schedule;
@@ -67,19 +64,34 @@ public final class ScheduleDrag
     private static final String UNDECIDED_MESSAGE = "Players not known yet";
     private static final PseudoClass REORDERING = PseudoClass.getPseudoClass("reordering");
 
+    /** What dragging needs to know about the schedule around the list, and what it asks of it. */
+    interface Host
+    {
+        /** Whether games can be picked up at all. */
+        boolean isReordering();
+
+        /** Whether another schedule animation has the list for now. */
+        boolean isBusy();
+
+        /** Whether the game being played already has a score, which keeps it where it is. */
+        boolean isScoreEntered();
+
+        /** The row of the game being played, which is outside the list when another round is showing. */
+        int currentRow();
+
+        /** Moves a game to an insertion point in the order before it is removed. */
+        void moveRow(int oldRow, int newRow);
+
+        /** Follows the list gaining or losing an open slot. */
+        void slotsChanged();
+    }
+
     private enum State { IDLE, ARMED, HELD, SETTLING }
 
     private final ListView<Game> list;
     private final StackPane root;
-    private final DragDropUtilities.CellRenderer<Game> renderer;
     private final Function<Game, Color> accent;
-    private final DragDropUtilities.ReorderGameHandler reorder;
-    private final AtomicBoolean enabled;
-    private final BooleanSupplier busy;
-    private final BooleanSupplier scoreActive;
-    private final AtomicInteger currentGameIndex;
-    private final AtomicInteger displayedRoundStart;
-    private final Runnable slotsChanged;
+    private final Host host;
 
     private final ObjectProperty<Game> held = new SimpleObjectProperty<>();
     private final Group overlay = new Group();
@@ -129,22 +141,12 @@ public final class ScheduleDrag
     private double settleFromWidth;
     private double settleLift;
 
-    ScheduleDrag(ListView<Game> list, StackPane root, DragDropUtilities.CellRenderer<Game> renderer,
-        Function<Game, Color> accent, DragDropUtilities.ReorderGameHandler reorder, AtomicBoolean enabled,
-        BooleanSupplier busy, BooleanSupplier scoreActive, AtomicInteger currentGameIndex,
-        AtomicInteger displayedRoundStart, Runnable slotsChanged)
+    ScheduleDrag(ListView<Game> list, StackPane root, Function<Game, Color> accent, Host host)
     {
         this.list = list;
         this.root = root;
-        this.renderer = renderer;
         this.accent = accent;
-        this.reorder = reorder;
-        this.enabled = enabled;
-        this.busy = busy;
-        this.scoreActive = scoreActive;
-        this.currentGameIndex = currentGameIndex;
-        this.displayedRoundStart = displayedRoundStart;
-        this.slotsChanged = slotsChanged;
+        this.host = host;
         overlay.setManaged(false);
         overlay.setAutoSizeChildren(false);
         overlay.setMouseTransparent(true);
@@ -169,7 +171,7 @@ public final class ScheduleDrag
         {
             list.getItems().setAll(originalOrder);
             finish();
-            slotsChanged.run();
+            host.slotsChanged();
         }
         else if(state == State.SETTLING) finish();
     }
@@ -184,7 +186,7 @@ public final class ScheduleDrag
     private void pressed(MouseEvent event)
     {
         if(state == State.SETTLING) finish();
-        if(state != State.IDLE || event.getButton() != MouseButton.PRIMARY || !enabled.get() || busy.getAsBoolean())
+        if(state != State.IDLE || event.getButton() != MouseButton.PRIMARY || !host.isReordering() || host.isBusy())
             return;
         for(Node node = event.getTarget() instanceof Node target ? target : null; node != null && node != list;
             node = node.getParent())
@@ -212,7 +214,7 @@ public final class ScheduleDrag
         ListCell<?> cell = armedCell;
         disarm();
         event.consume();
-        if(enabled.get() && !busy.getAsBoolean()) pickUp(game, cell, event);
+        if(host.isReordering() && !host.isBusy()) pickUp(game, cell, event);
     }
 
     private void pickUp(Game game, ListCell<?> cell, MouseEvent event)
@@ -226,8 +228,8 @@ public final class ScheduleDrag
             showBlocked(index, undecidedNotice);
             return;
         }
-        int current = currentGameIndex.get() - displayedRoundStart.get();
-        boolean locked = current >= 0 && current < list.getItems().size() && scoreActive.getAsBoolean();
+        int current = host.currentRow();
+        boolean locked = current >= 0 && current < list.getItems().size() && host.isScoreEntered();
         if(locked && index == current)
         {
             showScoreLocked(current);
@@ -276,7 +278,7 @@ public final class ScheduleDrag
 
     private StackPane createFloater(Game game, Bounds row)
     {
-        StackPane card = new StackPane(renderer.build(game));
+        StackPane card = new StackPane(ScheduleRows.matchup(game));
         card.getStyleClass().add("schedule-drag-row");
         card.setManaged(false);
         Color edge = accent.apply(game);
@@ -324,12 +326,11 @@ public final class ScheduleDrag
         if(slot < 0) moveSlot(origin);
         else if(slot != origin)
         {
-            int base = displayedRoundStart.get();
             committing = true;
             try
             {
                 // The schedule takes an insertion point in the order before the game is removed.
-                reorder.reorderGame(base + origin, base + (slot > origin ? slot + 1 : slot));
+                host.moveRow(origin, slot > origin ? slot + 1 : slot);
             }
             finally { committing = false; }
         }
@@ -359,7 +360,7 @@ public final class ScheduleDrag
         lastFrame = now;
         if(state == State.HELD)
         {
-            if(!enabled.get())
+            if(!host.isReordering())
             {
                 interrupt();
                 return;
@@ -489,7 +490,7 @@ public final class ScheduleDrag
             if(row == game || previous == null || previous == index) continue;
             rowOffsets.merge(row, (previous - index) * rowHeight, Double::sum);
         }
-        if(items.size() != oldSize) slotsChanged.run();
+        if(items.size() != oldSize) host.slotsChanged();
     }
 
     private void paintRows()
