@@ -1,0 +1,83 @@
+# Builds the Windows installer on GitHub, and publishes it when a version is released.
+#
+# To release a version, set revision in pom.xml, push it, then push a tag such as v1.0.1. Installed copies offer
+# the new version the next time they open. Ordinary pushes do not run this.
+#
+# "Run workflow" on the Actions page is a practice build. It does everything except publish, and keeps its files
+# on the page of that run for a week.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build the installer
+    runs-on: windows-latest # Comes with Inno Setup 6
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Read the version
+        id: app
+        run: |
+          $version = ([xml](Get-Content pom.xml -Raw)).project.properties.revision
+          if ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF_NAME -cne "v$version")
+          {
+              throw "The tag is $env:GITHUB_REF_NAME, but the version in pom.xml is $version."
+          }
+          Add-Content $env:GITHUB_OUTPUT "version=$version"
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Run the tests
+        run: .\mvnw.cmd -B test
+
+      - name: Build the installer
+        run: .\packaging\build-installer.ps1
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer
+          path: |
+            target/installer/${{ steps.app.outputs.version }}/TournamentMasterSetup.exe
+            target/installer/${{ steps.app.outputs.version }}/update.properties
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  publish:
+    name: Publish the version
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: installer
+
+      # The release stays hidden until both files are up, and a version that is already out is never replaced
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" TournamentMasterSetup.exe update.properties \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
+            --title "Tournament Master 2, version ${GITHUB_REF_NAME#v}" \
+            --notes "To install, download TournamentMasterSetup.exe below and open it. If you already have the app, it will offer you this version when you open it."

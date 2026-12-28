@@ -38,6 +38,8 @@ powershell -ExecutionPolicy Bypass -File packaging\build-installer.ps1 # Build t
 - `packaging`: the Windows installer. `build-installer.ps1` bundles the app with Java and runs `installer.iss`,
   leaving the result in `target/installer/<version>`. A release on GitHub is tagged `v<version>` and carries both
   files from there: the installer, and the `update.properties` that tells installed copies about it.
+- `.github/workflows/release.yml`: has GitHub test, build, and publish a version when its tag is pushed. Running it by
+  hand from the Actions page is a practice build that publishes nothing.
 - `src/test/java`: JUnit 4 tests. Scheduling tests are extensive. Live UI tests are in `ui/main`, one class
   per feature, sharing `MainScreenTest`.
 - `BACKEND_SCHEDULING.md`: scheduling rules and their verification.
@@ -70,5 +72,6 @@ powershell -ExecutionPolicy Bypass -File packaging\build-installer.ps1 # Build t
   agent should work in this checkout at a time.
 - Before starting, check `git status`, `git diff`, and recent commits. Uncommitted
   changes may be the other agent's unfinished work, so never discard them.
-- Commit or push only when the user asks.
+- Commit or push only when the user asks. Pushing a `v` tag releases that version to everyone, so never push one
+  unless the user asks for a release.
 - Commit messages are a short, plain description of the user-visible change.
