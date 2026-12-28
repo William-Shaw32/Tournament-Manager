@@ -2,11 +2,16 @@ package ui.main;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Locale;
 import java.util.Optional;
+import javafx.animation.PauseTransition;
 import javafx.application.Platform;
+import javafx.geometry.Bounds;
+import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
+import javafx.util.Duration;
 import model.Tournament;
 import ui.dialog.Alerts;
 import ui.motion.ViewerPortal;
@@ -22,6 +27,8 @@ final class UpdateFlow
 {
     /** The strip the schedule leaves for the button: its height, the margin under it, and a gap above. */
     private static final double BUTTON_SPACE = 56;
+    /** Long enough for the button to have faded in and settled where it belongs. */
+    private static final Duration SETTLED = Duration.seconds(2);
 
     private final Tournament tournament;
     private final TournamentScreen screen;
@@ -32,6 +39,8 @@ final class UpdateFlow
     private Release release;
     /** The download under way, or null while there is none. */
     private Updater.Download download;
+    /** Whether the button was last told to show, for noting only the changes. */
+    private boolean offered;
 
     /** @param closeApp Closes the app so that the installer can replace it */
     UpdateFlow(Tournament tournament, TournamentScreen screen, UpdateButton button, Updater updater, Runnable closeApp)
@@ -50,6 +59,7 @@ final class UpdateFlow
     private void offer(Release found)
     {
         release = found;
+        if(tournament.isActive()) updater.note("The button waits for the tournament to end");
         refresh();
     }
 
@@ -60,6 +70,29 @@ final class UpdateFlow
         if(download == null) button.showAvailable();
         screen.schedule().keepClearBelow(offering ? BUTTON_SPACE : 0);
         button.show(offering);
+        if(offering != offered) noteButton(offering);
+        offered = offering;
+    }
+
+    /** Writes down how the button really ended up on the screen, in case someone cannot see it. */
+    private void noteButton(boolean offering)
+    {
+        if(!offering)
+        {
+            updater.note("The button hides during a tournament");
+            return;
+        }
+        PauseTransition settle = new PauseTransition(SETTLED);
+        settle.setOnFinished(event -> {
+            Scene scene = button.getScene();
+            Bounds place = button.localToScene(button.getLayoutBounds());
+            updater.note(String.format(Locale.ROOT,
+                "The button is %s from %.0f,%.0f to %.0f,%.0f in a window of %.0f by %.0f, scaled %.0f%%",
+                button.isVisible() && button.getOpacity() > 0 ? "showing" : "not showing", place.getMinX(), place.getMinY(),
+                place.getMaxX(), place.getMaxY(), scene.getWidth(), scene.getHeight(),
+                scene.getWindow() == null ? 0 : scene.getWindow().getOutputScaleX() * 100));
+        });
+        settle.play();
     }
 
     /** Starts the update, or cancels it while it is still downloading. */

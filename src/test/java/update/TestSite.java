@@ -8,7 +8,9 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.time.Duration;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Random;
@@ -48,6 +50,14 @@ public final class TestSite implements AutoCloseable
     }
 
     public URI address() { return URI.create("http://127.0.0.1:" + socket.getLocalPort() + "/releases"); }
+
+    /** An updater for version 1.0.0 that visits this site, keeps a log, and barely waits before trying again. */
+    public Updater impatientUpdater(Path log)
+    {
+        Version version = Version.parse("1.0.0");
+        return new Updater(address(), version, installer -> {}, new UpdateLog(log, version),
+            Duration.ofMillis(20), Duration.ofMillis(40));
+    }
 
     public byte[] installer() { return installer.clone(); }
 

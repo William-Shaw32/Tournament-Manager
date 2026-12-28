@@ -55,6 +55,11 @@ Name: "desktopicon"; Description: "Put a shortcut on the desktop"
 Type: filesandordirs; Name: "{app}\app"
 Type: filesandordirs; Name: "{app}\runtime"
 
+[UninstallDelete]
+; The record of update checks, which the app keeps apart from its own files so that updating leaves it alone
+Type: files; Name: "{localappdata}\{#AppName}\updates.log"
+Type: dirifempty; Name: "{localappdata}\{#AppName}"
+
 [Files]
 Source: "{#AppImage}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 

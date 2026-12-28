@@ -24,6 +24,8 @@ powershell -ExecutionPolicy Bypass -File packaging\build-installer.ps1 # Build t
   rebuilding, playoffs, and standings.
 - `src/main/java/update`: finds, downloads, and checks new versions of the app, with no JavaFX. Only an
   installed copy looks for them.
+  Failed checks are retried. Each step goes in `%LOCALAPPDATA%\Tournament Master 2\updates.log`, which is the first
+  place to look when someone is not offered an update. Never put players or tournaments in it.
 - `src/main/java/ui`: everything on screen, one package per part of the app.
   - `main`: connects the screen. `TournamentFlow` moves between games, playoffs, final, and podium,
     `RosterEditor` changes players, `ScheduleEditor` changes the schedule, and `TournamentScreen` holds

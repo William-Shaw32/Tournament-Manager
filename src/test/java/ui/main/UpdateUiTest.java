@@ -50,13 +50,17 @@ public class UpdateUiTest extends MainScreenTest
         boolean refuseInstaller;
         int closed;
 
-        Trial(String newest) throws Exception
+        Trial(String newest) throws Exception { this(newest, null); }
+
+        /** @param log Where to keep a log, or null for none */
+        Trial(String newest, Path log) throws Exception
         {
             site = new TestSite(newest);
-            Updater updater = new Updater(site.address(), Version.parse("1.0.0"), installer -> {
-                if(refuseInstaller) throw new IOException("Blocked");
-                installed.add(installer);
-            });
+            Updater updater = log != null ? site.impatientUpdater(log)
+                : new Updater(site.address(), Version.parse("1.0.0"), installer -> {
+                    if(refuseInstaller) throw new IOException("Blocked");
+                    installed.add(installer);
+                });
             FXMLLoader loader = new FXMLLoader(MainScreenTest.class.getResource("/fxml/main-view.fxml"));
             loader.setControllerFactory(type -> {
                 if(type == MainController.class) return new MainController(updater, () -> closed++);
@@ -198,6 +202,33 @@ public class UpdateUiTest extends MainScreenTest
             letAnimationRun(1.5);
             assertTrue(trial.gap() >= 4);
         });
+    }
+
+    private static void awaitLogged(Path log, String pattern)
+    {
+        await("The log ends with " + pattern, () -> {
+            try { return Files.exists(log) && Files.readAllLines(log).getLast().matches(".*  " + pattern); }
+            catch(IOException problem) { throw new AssertionError(problem); }
+        });
+    }
+
+    @Test public void theLogSaysWhereTheButtonIs() throws Exception
+    {
+        Path log = Files.createTempDirectory("update-log-test").resolve("updates.log");
+        onFxThread(45, () -> {
+            try(Trial trial = new Trial("1.0.1", log))
+            {
+                awaitLogged(log, "The button is showing from \\d+,\\d+ to 13\\d\\d,8\\d\\d in a window of 1400 by 820, scaled \\d+%");
+                trial.addPlayers(4);
+                button(trial.controller, "generateScheduleButton").fire();
+                startTournament(trial.stage, trial.controller);
+                awaitLogged(log, "The button hides during a tournament");
+            }
+            catch(Exception problem) { throw new AssertionError(problem); }
+        });
+        assertEquals("Only what changed is noted", 3, Files.readAllLines(log).size());
+        Files.delete(log);
+        Files.delete(log.getParent());
     }
 
     @Test public void onASmallLaptopTheButtonStaysOffThePageButtons() throws Exception

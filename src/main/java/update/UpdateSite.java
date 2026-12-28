@@ -27,6 +27,18 @@ final class UpdateSite
     private static final int PATIENCE_MILLIS = 20_000;
     private static final int LARGEST_DESCRIPTION = 16_384;
 
+    /** A failure that remembers which computer it was with, since GitHub hands its visitors on to another one. */
+    static final class SiteException extends IOException
+    {
+        final String host;
+
+        SiteException(HttpURLConnection connection, String message, Throwable cause)
+        {
+            super(message, cause);
+            host = connection.getURL().getHost();
+        }
+    }
+
     private final URI releases;
 
     /** @param releases The address of the releases page, with no slash at the end */
@@ -46,7 +58,13 @@ final class UpdateSite
                 StandardCharsets.UTF_8));
             return Release.read(description);
         }
-        catch(IllegalArgumentException problem) { throw new IOException("The release has a faulty description", problem); }
+        catch(IllegalArgumentException problem)
+        {
+            // A network that wants a sign-in answers with a page of its own, which its type gives away.
+            throw new SiteException(connection, "The release has a faulty description", new IOException(
+                "Not a description of a release, but " + connection.getContentType(), problem));
+        }
+        catch(IOException problem) { throw new SiteException(connection, "The answer was cut off", problem); }
         finally { connection.disconnect(); }
     }
 
@@ -80,6 +98,7 @@ final class UpdateSite
             }
             if(arrived < release.size()) throw new IOException("The download ended early");
         }
+        catch(IOException problem) { throw new SiteException(connection, "The download did not finish", problem); }
         finally { connection.disconnect(); }
         if(!HexFormat.of().formatHex(fingerprint.digest()).equals(release.sha256()))
             throw new IOException("The installer is not the one that was published");
@@ -92,10 +111,12 @@ final class UpdateSite
         connection.setConnectTimeout(PATIENCE_MILLIS);
         connection.setReadTimeout(PATIENCE_MILLIS);
         connection.setUseCaches(false);
-        int answer = connection.getResponseCode();
+        int answer;
+        try { answer = connection.getResponseCode(); }
+        catch(IOException problem) { throw new SiteException(connection, "The site cannot be reached", problem); }
         if(answer == HttpURLConnection.HTTP_OK) return connection;
         connection.disconnect();
-        throw new IOException("The releases page answered " + answer);
+        throw new SiteException(connection, "It answered " + answer, null);
     }
 
     private static MessageDigest sha256()
