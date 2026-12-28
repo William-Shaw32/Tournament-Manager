@@ -15,16 +15,6 @@ public class PlayoffBuilder
     private boolean thirdPlaceGame;
 
     /**
-     * Constructor
-     * @param numAdvancing The number of qualifying players
-     * @param rankings The shared seed assignments filled when playoffs start
-     */
-    public PlayoffBuilder(int numAdvancing, List<Player> rankings)
-    {
-        this(numAdvancing, rankings, false);
-    }
-
-    /**
      * Constructor for a bracket with an optional third place game
      * @param numAdvancing The number of qualifying players
      * @param rankings The shared seed assignments filled when playoffs start

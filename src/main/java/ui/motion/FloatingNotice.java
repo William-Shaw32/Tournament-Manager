@@ -82,10 +82,4 @@ public final class FloatingNotice
         timeline.setOnFinished(event -> layer.getChildren().remove(box));
         timeline.play();
     }
-
-    /** Whether the notice is showing. */
-    public boolean isShowing()
-    {
-        return layer.getChildren().contains(box);
-    }
 }

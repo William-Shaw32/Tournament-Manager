@@ -576,16 +576,6 @@ public class Schedule
     }
 
     /**
-     * Clears the schedule and assigned seeds
-     */
-    public void clear()
-    {
-        rounds.clear();
-        rankings.clear();
-        playoffsStarted = false;
-    }
-
-    /**
      * Checks whether there are any rounds
      * @return True if there are no rounds
      */
