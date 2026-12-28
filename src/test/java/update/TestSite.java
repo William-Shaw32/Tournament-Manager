@@ -55,8 +55,7 @@ public final class TestSite implements AutoCloseable
     public Updater impatientUpdater(Path log)
     {
         Version version = Version.parse("1.0.0");
-        return new Updater(address(), version, installer -> {}, new UpdateLog(log, version),
-            Duration.ofMillis(20), Duration.ofMillis(40));
+        return new Updater(address(), version, installer -> {}, new UpdateLog(log, version), Duration.ofMillis(30));
     }
 
     public byte[] installer() { return installer.clone(); }

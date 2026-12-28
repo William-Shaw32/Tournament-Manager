@@ -55,16 +55,14 @@ public final class Updater
     /** Old enough that no open copy of the app can still be about to use it. */
     private static final Duration LEFTOVER_AGE = Duration.ofHours(1);
 
-    /** How long to wait before looking again after a failure: once soon, in case it was a hiccup, then now and then. */
-    private static final Duration FIRST_WAIT = Duration.ofSeconds(30);
-    private static final Duration LATER_WAITS = Duration.ofMinutes(5);
+    /** How long to wait before looking again after a failure. */
+    private static final Duration RETRY_WAIT = Duration.ofSeconds(30);
 
     private final UpdateSite site;
     private final Version current;
     private final Launcher launcher;
     private final UpdateLog log;
-    private final Duration firstWait;
-    private final Duration laterWaits;
+    private final Duration retryWait;
 
     /**
      * Creates an updater that keeps no log
@@ -73,17 +71,16 @@ public final class Updater
      */
     public Updater(URI releases, Version current, Launcher launcher)
     {
-        this(releases, current, launcher, new UpdateLog(null, current), FIRST_WAIT, LATER_WAITS);
+        this(releases, current, launcher, new UpdateLog(null, current), RETRY_WAIT);
     }
 
-    Updater(URI releases, Version current, Launcher launcher, UpdateLog log, Duration firstWait, Duration laterWaits)
+    Updater(URI releases, Version current, Launcher launcher, UpdateLog log, Duration retryWait)
     {
         site = releases == null ? null : new UpdateSite(releases);
         this.current = current;
         this.launcher = launcher;
         this.log = log;
-        this.firstWait = firstWait;
-        this.laterWaits = laterWaits;
+        this.retryWait = retryWait;
     }
 
     /** The updater for the running app. Only an installed copy has one that does anything, since the installer would not replace any other. */
@@ -97,7 +94,7 @@ public final class Updater
         log.add("Opened on " + System.getProperty("os.name") + " " + System.getProperty("os.version")
             + ", looking for updates at " + releases);
         Runtime.getRuntime().addShutdownHook(Thread.ofPlatform().unstarted(() -> log.add("Closed")));
-        return new Updater(releases, current, Updater::runInstaller, log, FIRST_WAIT, LATER_WAITS);
+        return new Updater(releases, current, Updater::runInstaller, log, RETRY_WAIT);
     }
 
     /** Whether this copy was put here by the installer, which leaves its uninstaller beside the app. */
@@ -169,7 +166,7 @@ public final class Updater
                         + FailureReport.surroundings(problem) + " Trying again until it works.");
                 lastReason = reason;
             }
-            try { Thread.sleep(attempt == 1 ? firstWait : laterWaits); }
+            try { Thread.sleep(retryWait); }
             catch(InterruptedException stopped) { return null; }
         }
     }
