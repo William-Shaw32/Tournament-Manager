@@ -59,7 +59,7 @@
       <Region minHeight="30.0" prefHeight="73.0" prefWidth="908.0" />
       <HBox alignment="CENTER" prefHeight="133.0" prefWidth="908.0">
          <children>
-            <Button fx:id="endGameButton" minHeight="66.0" minWidth="165.0" mnemonicParsing="false" onAction="#endGame" prefHeight="66.0" prefWidth="195.0" styleClass="main-control" text="END GAME" />
+            <Button fx:id="endGameButton" minHeight="66.0" minWidth="165.0" mnemonicParsing="false" onAction="#endGame" prefHeight="66.0" prefWidth="195.0" styleClass="main-control" text="End Game" />
             <Region prefHeight="109.0" prefWidth="60.0" />
             <Label fx:id="scoreToWinLabel" alignment="CENTER" minHeight="66.0" minWidth="-Infinity" prefHeight="66.0" text="SCORE TO WIN" styleClass="score-target-label" />
             <Region prefWidth="8.0" />

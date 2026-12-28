@@ -233,6 +233,7 @@ public class ScoreboardUiTest extends MainScreenTest
             try
             {
                 MainController controller = main(stage);
+                assertEquals("End Game", button(controller, "endGameButton").getText());
                 for(int i = 0; i < 4; i++) button(controller, "addPlayerButton").fire();
                 spinner(controller, "gamesEachSpinner").getValueFactory().setValue(2);
                 ((javafx.scene.control.TextField)node(controller, "scoreToWinTextField")).setText("11");
