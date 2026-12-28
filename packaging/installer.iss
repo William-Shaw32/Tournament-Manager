@@ -63,9 +63,51 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Run]
+; After an update the app opens again by itself. After installing by hand, the last page offers to open it.
+Filename: "{app}\{#AppExe}"; Flags: nowait skipifnotsilent
 Filename: "{app}\{#AppExe}"; Description: "Open {#AppName}"; Flags: nowait postinstall skipifsilent
 
 [Code]
+{ Leaves only a line of text and the progress bar in a small window. An update has already been agreed to in the app,
+  so it needs none of what the installer shows the first time. }
+procedure ShowOnlyProgress;
+var
+  Words: TNewStaticText;
+  Width, Height: Integer;
+begin
+  Width := WizardForm.Width;
+  Height := WizardForm.Height;
+  WizardForm.Caption := '{#AppName}';
+  WizardForm.BorderStyle := bsSingle;
+  WizardForm.ClientWidth := ScaleX(380);
+  WizardForm.ClientHeight := ScaleY(88);
+  WizardForm.Left := WizardForm.Left + (Width - WizardForm.Width) div 2;
+  WizardForm.Top := WizardForm.Top + (Height - WizardForm.Height) div 2;
+
+  Words := TNewStaticText.Create(WizardForm);
+  Words.Parent := WizardForm;
+  Words.Caption := 'Installing update...';
+  Words.Left := ScaleX(20);
+  Words.Top := ScaleY(18);
+
+  WizardForm.ProgressGauge.Parent := WizardForm;
+  WizardForm.ProgressGauge.SetBounds(ScaleX(20), ScaleY(46), WizardForm.ClientWidth - ScaleX(40), ScaleY(18));
+
+  { Setup presses its own buttons to move along, so they wait just out of sight instead of being hidden }
+  WizardForm.BackButton.Top := WizardForm.ClientHeight;
+  WizardForm.NextButton.Top := WizardForm.ClientHeight;
+  WizardForm.CancelButton.Top := WizardForm.ClientHeight;
+  WizardForm.Bevel.Visible := False;
+  WizardForm.OuterNotebook.Visible := False;
+end;
+
+{ Only the app runs the installer silently, to update itself }
+procedure InitializeWizard;
+begin
+  if WizardSilent then
+    ShowOnlyProgress;
+end;
+
 { The shortcut page is the last one before installing, so its button says so }
 procedure CurPageChanged(CurPageID: Integer);
 begin

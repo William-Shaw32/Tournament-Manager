@@ -22,17 +22,22 @@ powershell -ExecutionPolicy Bypass -File packaging\build-installer.ps1 # Build t
 - `src/main/java/model`: UI-free tournament logic. `Tournament` holds the players, schedule, current
   game, and stage, and is the only way the UI changes them. The rest covers scheduling, feasibility,
   rebuilding, playoffs, and standings.
+- `src/main/java/update`: finds, downloads, and checks new versions of the app, with no JavaFX. Only an
+  installed copy looks for them.
 - `src/main/java/ui`: everything on screen, one package per part of the app.
   - `main`: connects the screen. `TournamentFlow` moves between games, playoffs, final, and podium,
     `RosterEditor` changes players, `ScheduleEditor` changes the schedule, and `TournamentScreen` holds
-    the updates that involve several panels. `MainController` only puts these together.
+    the updates that involve several panels. `UpdateFlow` offers a new version of the app between
+    tournaments. `MainController` only puts these together.
   - `standings`, `scoreboard`, `schedule`: the three panels, each with its own FXML and controller.
   - `bracket`, `gamelog`, `help`, `cutscene`, `dialog`: the other windows.
+  - `update`: the button that offers a new version and fills as it downloads.
   - `motion`, `style`, `sound`, `input`: animations, looks, sounds, and controls shared by the rest.
 - `src/main/resources`: FXML, CSS, images, and audio. `css/main-view.css` imports one file per area from
   `css/main`. Image paths in those are relative to `main-view.css`, not to the imported file.
 - `packaging`: the Windows installer. `build-installer.ps1` bundles the app with Java and runs `installer.iss`,
-  leaving the result in `target/installer/<version>`.
+  leaving the result in `target/installer/<version>`. A release on GitHub is tagged `v<version>` and carries both
+  files from there: the installer, and the `update.properties` that tells installed copies about it.
 - `src/test/java`: JUnit 4 tests. Scheduling tests are extensive. Live UI tests are in `ui/main`, one class
   per feature, sharing `MainScreenTest`.
 - `BACKEND_SCHEDULING.md`: scheduling rules and their verification.
@@ -52,6 +57,9 @@ powershell -ExecutionPolicy Bypass -File packaging\build-installer.ps1 # Build t
 - Run `.\mvnw.cmd test` after logic changes. Run the UI tests after changes to
   flows they cover. Say plainly when a visual change has not been seen running.
 - The version is written only in `pom.xml`, as `revision`. The app reads it through `AppVersion`.
+- To try an update without publishing, serve those files the way GitHub lays them out on `127.0.0.1`, and start
+  the installed app with `JAVA_TOOL_OPTIONS=-Dtournament.updateSite=http://127.0.0.1:<port>/releases`.
+- Never change the file names, tag format, or `releases` address, since copies already installed rely on them.
 - Never change `AppId` in `installer.iss`. Windows uses it to recognize an installed copy when updating.
 - Package and folder names must match exactly, including case.
 - Maven builds to `target/maven`. VS Code's Java tooling owns `target/classes`, so keep them separate.

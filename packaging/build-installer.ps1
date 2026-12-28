@@ -2,7 +2,8 @@
 Builds the Windows installer for Tournament Master 2.
 
 The result is target\installer\<version>\TournamentMasterSetup.exe. It contains the app and its own
-copy of Java, so the people who install it need nothing else. Nothing is published.
+copy of Java, so the people who install it need nothing else. The update.properties beside it tells
+installed copies about the version. Nothing is published.
 
 Requires JDK 25 or newer and Inno Setup 6 (winget install JRSoftware.InnoSetup).
 
@@ -103,4 +104,9 @@ Write-Host 'Making the installer'
 Assert-Success 'Making the installer'
 
 $installer = Get-Item (Join-Path $output 'TournamentMasterSetup.exe')
+
+# Published beside the installer, so that installed copies can find it and check what they download
+$description = "version=$Version", "size=$($installer.Length)",
+    "sha256=$((Get-FileHash $installer.FullName -Algorithm SHA256).Hash.ToLower())"
+Set-Content (Join-Path $output 'update.properties') $description -Encoding Ascii
 Write-Host ('Done: {0} ({1:N0} MB)' -f $installer.FullName, ($installer.Length / 1MB))

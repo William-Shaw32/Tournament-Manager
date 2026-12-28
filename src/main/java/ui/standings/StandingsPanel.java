@@ -127,16 +127,17 @@ public final class StandingsPanel
      * Keeps the controls consistent with the stage of the tournament
      * @param editing Whether play is paused to edit the schedule
      * @param introducing Whether a cutscene that leads into a game is showing
+     * @param locked Whether nothing may change because the app is about to restart into an update
      */
-    public void refresh(boolean editing, boolean introducing)
+    public void refresh(boolean editing, boolean introducing, boolean locked)
     {
         boolean active = tournament.isActive();
-        boolean locked = active && (editing || tournament.isEntryClosed());
+        boolean rosterLocked = locked || (active && (editing || tournament.isEntryClosed()));
         playersTableView.pseudoClassStateChanged(STATS_FROZEN, tournament.getSchedule().playoffsStarted());
-        addPlayerButton.setDisable(locked);
-        removePlayerButton.setDisable(playersTableView.getSelectionModel().getSelectedItem() == null || locked
+        addPlayerButton.setDisable(rosterLocked);
+        removePlayerButton.setDisable(playersTableView.getSelectionModel().getSelectedItem() == null || rosterLocked
             || (active && tournament.getPlayers().size() <= 2));
-        playersTableView.setEditable(!editing && !introducing);
+        playersTableView.setEditable(!editing && !introducing && !locked);
     }
 
     /** Notes a tournament starting or ending. */

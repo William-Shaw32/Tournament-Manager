@@ -10,4 +10,5 @@ module com.example.tournament_master
    opens ui.standings to javafx.fxml;
    opens ui.scoreboard to javafx.fxml;
    opens ui.schedule to javafx.fxml;
+   opens ui.update to javafx.fxml;
 }

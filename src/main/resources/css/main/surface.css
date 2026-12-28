@@ -1,8 +1,9 @@
 /* The main screen's backdrop, shared colours and headings. */
 
-/* Gold controls shared by the main screen and Game Log. */
+/* Gold controls shared by the main screen, its update button, and Game Log. */
 .tournament-main,
-.gold-pagination {
+.gold-pagination,
+.update-button {
     -screen-gold: linear-gradient(to bottom, #ead18b, #d7b360 52%, #b88b39);
     -screen-gold-hover: linear-gradient(to bottom, #ffe6a1, #e4c372 52%, #c79b49);
     -screen-gold-ink: #2b2518;

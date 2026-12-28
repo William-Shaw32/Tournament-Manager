@@ -237,25 +237,27 @@ public final class ScheduleSettings
     /**
      * Keeps the settings consistent with the stage of the tournament
      * @param editing Whether play is paused to edit the schedule
+     * @param locked Whether nothing may change because the app is about to restart into an update
      */
-    void refresh(boolean editing)
+    void refresh(boolean editing, boolean locked)
     {
         updateGamesEachStep();
         boolean active = tournament.isActive();
-        boolean schedulable = tournament.getPlayers().size() >= 2;
+        boolean schedulable = !locked && tournament.getPlayers().size() >= 2;
         gamesEachSpinner.setDisable(!schedulable || (active && (!editing || tournament.isEntryClosed())));
         playersAdvancingSpinner.setDisable(!schedulable || (active && !editing));
         boolean thirdPlaceEditable = isThirdPlaceGameOffered() && (!active || editing);
         VisibilityFade.show(thirdPlaceGameCheckBox, thirdPlaceEditable);
-        thirdPlaceGameCheckBox.setDisable(!thirdPlaceEditable);
+        thirdPlaceGameCheckBox.setDisable(locked || !thirdPlaceEditable);
     }
 
     /**
      * Keeps the generate button consistent with the schedule
      * @param editing Whether play is paused to edit the schedule
      * @param revealing Whether a new schedule is still being revealed
+     * @param locked Whether nothing may change because the app is about to restart into an update
      */
-    void refreshGenerate(boolean editing, boolean revealing)
+    void refreshGenerate(boolean editing, boolean revealing, boolean locked)
     {
         if(tournament.isActive())
         {
@@ -265,7 +267,7 @@ public final class ScheduleSettings
             return;
         }
         generateScheduleButton.setText(tournament.getSchedule().isEmpty() ? "Generate" : "Regenerate");
-        boolean disable = revealing || tournament.getPlayers().size() < 2
+        boolean disable = locked || revealing || tournament.getPlayers().size() < 2
             || (getGamesEach() == 0 && getPlayoffSpots() == 0);
         if(disable && generateScheduleButton.isFocused() && !generateScheduleButton.isDisabled())
         {

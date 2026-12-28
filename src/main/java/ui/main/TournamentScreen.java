@@ -35,6 +35,8 @@ final class TournamentScreen
     private final TextMotion textMotion;
     /** Whether play is paused while the schedule is being edited. */
     private boolean editing;
+    /** Whether nothing may change because the app is about to restart into an update. */
+    private boolean locked;
 
     TournamentScreen(Tournament tournament, Parent root, StandingsPanel standings, ScoreboardPanel scoreboard,
         SchedulePanel schedule, CutscenePlayer cutscenes, TextMotion textMotion)
@@ -65,19 +67,26 @@ final class TournamentScreen
 
     void setEditing(boolean editing) { this.editing = editing; }
 
+    /** Locks everything that changes the tournament, or gives it back. */
+    void setLocked(boolean locked)
+    {
+        this.locked = locked;
+        refreshControls();
+    }
+
     /** Keeps every control consistent with the stage of the tournament, without touching the game or its score. */
     void refreshControls()
     {
         boolean introducing = cutscenes.isIntroducing();
-        standings.refresh(editing, introducing);
-        scoreboard.refresh(editing, introducing);
-        schedule.refresh(editing);
+        standings.refresh(editing, introducing, locked);
+        scoreboard.refresh(editing, introducing, locked);
+        schedule.refresh(editing, locked);
         refreshViewers();
         refreshRevealControls();
     }
 
     /** Keeps the controls that wait for the schedule's reveal consistent with it. */
-    void refreshRevealControls() { schedule.refreshRevealControls(editing); }
+    void refreshRevealControls() { schedule.refreshRevealControls(editing, locked); }
 
     /** Updates the game log and bracket, if they have been opened. */
     void refreshViewers()

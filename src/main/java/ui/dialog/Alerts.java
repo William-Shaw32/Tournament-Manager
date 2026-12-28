@@ -53,6 +53,16 @@ public final class Alerts
             "Shuffle", "Preserve");
     }
 
+    /** Asks before restarting into a new version. Update is the only answer that is not a cancel. */
+    public static Alert confirmUpdate()
+    {
+        Alert alert = message(Alert.AlertType.WARNING, "Update", null,
+            "The app will restart, and your players and schedule won't be saved.");
+        alert.getButtonTypes().setAll(new ButtonType("Update", ButtonBar.ButtonData.YES),
+            new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE));
+        return alert;
+    }
+
     private static Alert choice(String title, String header, String content, String yes, String no)
     {
         Alert alert = message(Alert.AlertType.CONFIRMATION, title, header, content);

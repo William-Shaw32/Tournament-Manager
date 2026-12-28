@@ -1,0 +1,61 @@
+/* The button that offers a new version, which fills with gold as the version downloads. */
+
+.update-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+    -fx-effect: dropshadow(gaussian, rgba(234,209,139,0.42), 12, 0.2, 0, 0);
+}
+
+.update-button:disabled,
+.update-button:disabled .label {
+    -fx-opacity: 1;
+}
+
+.update-layer {
+    -fx-alignment: center;
+    -fx-spacing: 8px;
+    -fx-padding: 0 13px;
+    -fx-min-width: 160px;
+    -fx-pref-height: 28px;
+    -fx-background-radius: 7px;
+}
+
+.update-layer .label {
+    -fx-font-family: "Segoe UI Black";
+    -fx-font-size: 13px;
+}
+
+.update-empty {
+    -fx-background-color: #b88b39, #1a2540;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 7px, 6px;
+}
+
+.update-empty .label {
+    -fx-text-fill: #ead18b;
+}
+
+.update-empty .update-icon {
+    -fx-fill: #ead18b;
+}
+
+.update-gold {
+    -fx-background-color: -screen-gold;
+}
+
+.update-gold .label {
+    -fx-text-fill: -screen-gold-ink;
+}
+
+.update-gold .update-icon {
+    -fx-fill: -screen-gold-ink;
+}
+
+.update-button:hover .update-gold,
+.update-button:focused .update-gold {
+    -fx-background-color: -screen-gold-hover;
+}
+
+.update-button:pressed .update-gold {
+    -fx-background-color: #b88b39;
+}

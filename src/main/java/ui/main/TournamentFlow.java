@@ -40,11 +40,13 @@ final class TournamentFlow
     private final StandingsPanel standings;
     private final ScoreboardPanel scoreboard;
     private final CutscenePlayer cutscenes;
+    private final UpdateFlow updates;
 
-    TournamentFlow(Tournament tournament, TournamentScreen screen)
+    TournamentFlow(Tournament tournament, TournamentScreen screen, UpdateFlow updates)
     {
         this.tournament = tournament;
         this.screen = screen;
+        this.updates = updates;
         standings = screen.standings();
         scoreboard = screen.scoreboard();
         cutscenes = screen.cutscenes();
@@ -68,6 +70,7 @@ final class TournamentFlow
         if(tournament.isBracketOnly() && !chooseSeeds()) return;
         screen.schedule().stopReveal();
         tournament.start();
+        updates.refresh();
         standings.showActive(true);
         scoreboard.showActive(true);
         // A tick left behind by an option that is no longer offered ends with setup.
@@ -144,6 +147,7 @@ final class TournamentFlow
             .filter(player -> player.isEliminated() || player.getPlacement() > 0).toList());
         screen.sweepScheduleAway();
         tournament.end(clearStatistics == ButtonBar.ButtonData.YES);
+        updates.refresh();
         standings.showActive(false);
         standings.refreshRows();
         standings.playRestore();

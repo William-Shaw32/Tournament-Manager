@@ -167,6 +167,12 @@ public final class ScheduleReveal
         resizeHeight(height, true, SLOT_MILLIS);
     }
 
+    /** Glides to a height that changed for a reason outside the list, whether it is taller or shorter. */
+    public void glideTo(double height)
+    {
+        resizeHeight(height, true);
+    }
+
     private void resizeHeight(double height, boolean easeGrowth)
     {
         resizeHeight(height, easeGrowth, ROW_MILLIS);

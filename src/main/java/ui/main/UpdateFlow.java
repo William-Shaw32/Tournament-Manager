@@ -1,0 +1,143 @@
+package ui.main;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.Optional;
+import javafx.application.Platform;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
+import model.Tournament;
+import ui.dialog.Alerts;
+import ui.motion.ViewerPortal;
+import ui.update.UpdateButton;
+import update.Release;
+import update.Updater;
+
+/**
+ * Offers a new version of the app between tournaments, and restarts into it when asked. An update never
+ * interrupts a tournament, and never discards players without asking first.
+ */
+final class UpdateFlow
+{
+    /** The strip the schedule leaves for the button: its height, the margin under it, and a gap above. */
+    private static final double BUTTON_SPACE = 56;
+
+    private final Tournament tournament;
+    private final TournamentScreen screen;
+    private final UpdateButton button;
+    private final Updater updater;
+    private final Runnable closeApp;
+    /** The version on offer, or null while there is none. */
+    private Release release;
+    /** The download under way, or null while there is none. */
+    private Updater.Download download;
+
+    /** @param closeApp Closes the app so that the installer can replace it */
+    UpdateFlow(Tournament tournament, TournamentScreen screen, UpdateButton button, Updater updater, Runnable closeApp)
+    {
+        this.tournament = tournament;
+        this.screen = screen;
+        this.button = button;
+        this.updater = updater;
+        this.closeApp = closeApp;
+        button.setOnAction(event -> press());
+    }
+
+    /** Looks for a new version in the background. */
+    void check() { updater.check(found -> Platform.runLater(() -> offer(found))); }
+
+    private void offer(Release found)
+    {
+        release = found;
+        refresh();
+    }
+
+    /** Shows the button only between tournaments. */
+    void refresh()
+    {
+        boolean offering = release != null && !tournament.isActive();
+        if(download == null) button.showAvailable();
+        screen.schedule().keepClearBelow(offering ? BUTTON_SPACE : 0);
+        button.show(offering);
+    }
+
+    /** Starts the update, or cancels it while it is still downloading. */
+    private void press()
+    {
+        if(download != null)
+        {
+            if(button.isCancelReady()) stop();
+        }
+        else if(release != null && !tournament.isActive() && mayRestart()) startDownload();
+    }
+
+    /** Asks before players and their schedule are lost, if there are any. */
+    private boolean mayRestart()
+    {
+        if(tournament.getPlayers().isEmpty()) return true;
+        Alert warning = Alerts.confirmUpdate();
+        warning.initOwner(screen.window());
+        Optional<ButtonType> answer = ViewerPortal.showAndWait(warning);
+        return answer.isPresent() && answer.get().getButtonData() == ButtonBar.ButtonData.YES;
+    }
+
+    /** Downloads the update. Nothing can be changed meanwhile, since the restart would lose it. */
+    private void startDownload()
+    {
+        button.showDownloading();
+        Updater.Download[] started = new Updater.Download[1];
+        started[0] = updater.download(release, new Updater.Listener()
+        {
+            @Override public void progressed(double portion) { ifWanted(() -> button.showProgress(portion)); }
+
+            @Override public void finished(Path arrived) { ifWanted(() -> install(arrived)); }
+
+            @Override public void failed()
+            {
+                ifWanted(() -> giveUp("The update couldn't be downloaded. Check your internet connection and try again."));
+            }
+
+            /** Leaves out news of a download that was cancelled while the news was on its way. */
+            private void ifWanted(Runnable news)
+            {
+                Platform.runLater(() -> { if(download != null && download == started[0]) news.run(); });
+            }
+        });
+        download = started[0];
+        screen.setLocked(true);
+    }
+
+    /** Hands over to the installer and closes the app, which the installer opens again. */
+    private void install(Path installer)
+    {
+        // The button stops taking presses, and focus should not jump to whatever comes after it.
+        button.getScene().getRoot().requestFocus();
+        button.showInstalling();
+        try { updater.install(installer); }
+        catch(IOException problem)
+        {
+            giveUp("The update couldn't be installed. Please try again.");
+            return;
+        }
+        closeApp.run();
+    }
+
+    /** Drops the download, gives the controls back and offers the update again. */
+    private void stop()
+    {
+        download.cancel();
+        download = null;
+        screen.setLocked(false);
+        refresh();
+    }
+
+    /** Offers the update again after explaining what went wrong. */
+    private void giveUp(String reason)
+    {
+        stop();
+        Alert explanation = Alerts.blocked(reason);
+        explanation.initOwner(screen.window());
+        ViewerPortal.showAndWait(explanation);
+    }
+}

@@ -94,6 +94,8 @@ public final class SchedulePanel
     private int shownRound = -1;
     private int shownRoundStart;
     private boolean reorderLocked = true;
+    /** The strip at the bottom of the panel that the list stays out of. */
+    private double clearBelow;
 
     /** Sets the panel up as it looks before there are any players. */
     @FXML private void initialize()
@@ -188,15 +190,16 @@ public final class SchedulePanel
     /**
      * Keeps the controls consistent with the stage of the tournament
      * @param editing Whether play is paused to edit the schedule
+     * @param locked Whether nothing may change because the app is about to restart into an update
      */
-    public void refresh(boolean editing)
+    public void refresh(boolean editing, boolean locked)
     {
-        settingsController.refresh(editing);
+        settingsController.refresh(editing, locked);
         Schedule schedule = tournament.getSchedule();
         viewGameHistoryButton.setDisable(schedule.isEmpty());
         // Leaves reorder mode when there is nothing to reorder.
         if(schedule.isEmpty()) editScheduleToggle.setSelected(false);
-        reorderLocked = editing || schedule.isEmpty();
+        reorderLocked = locked || editing || schedule.isEmpty();
         editScheduleToggle.setDisable(reorderLocked);
         boolean tooLarge = isBracketTooLarge();
         viewBracketButton.setDisable(schedule.getPlayoffPlayerCount() < 2 || tooLarge);
@@ -204,10 +207,10 @@ public final class SchedulePanel
     }
 
     /** Keeps the controls that wait for a reveal consistent with it. */
-    public void refreshRevealControls(boolean editing)
+    public void refreshRevealControls(boolean editing, boolean locked)
     {
         roundsPagination.setDisable(tournament.getSchedule().isEmpty() || reveal.isPlaying());
-        settingsController.refreshGenerate(editing, isRevealing());
+        settingsController.refreshGenerate(editing, isRevealing(), locked);
     }
 
     // ===== Rounds =====
@@ -294,11 +297,24 @@ public final class SchedulePanel
 
     private void fitList() { if(reveal != null) reveal.resizeTo(preferredListHeight()); }
 
+    /**
+     * Keeps a strip clear at the bottom of the panel for something shown there. A list long enough to reach it
+     * glides to its new height.
+     * @param height The height of the strip, or 0 to give the list all the room there is
+     */
+    public void keepClearBelow(double height)
+    {
+        if(height == clearBelow) return;
+        clearBelow = height;
+        if(reveal.isPlaying()) fitList();
+        else reveal.glideTo(preferredListHeight());
+    }
+
     /** The height that fits the round's games, up to the room there is for them. */
     private double preferredListHeight()
     {
         double available = schedulePanel.getHeight() - scheduleHeader.getHeight() - paginationSpacer.getHeight()
-            - roundsPagination.getHeight() - schedulePanel.getSpacing() * 2 - LIST_BORDERS;
+            - roundsPagination.getHeight() - schedulePanel.getSpacing() * 2 - LIST_BORDERS - clearBelow;
         double content = ROW_HEIGHT * scheduleListView.getItems().size() + LIST_BORDERS;
         return Math.max(scheduleListView.getMinHeight(), Math.min(content, available));
     }

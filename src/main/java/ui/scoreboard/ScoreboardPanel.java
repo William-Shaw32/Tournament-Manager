@@ -147,8 +147,9 @@ public final class ScoreboardPanel
      * Keeps the controls consistent with the stage of the tournament, leaving any score entered so far
      * @param editing Whether play is paused to edit the schedule
      * @param introducing Whether a cutscene that leads into a game is showing
+     * @param locked Whether nothing may change because the app is about to restart into an update
      */
-    public void refresh(boolean editing, boolean introducing)
+    public void refresh(boolean editing, boolean introducing, boolean locked)
     {
         boolean active = tournament.isActive();
         boolean playoffsNext = tournament.isAwaitingPlayoffs();
@@ -158,7 +159,7 @@ public final class ScoreboardPanel
         Game game = tournament.getCurrentGame();
         boolean playing = active && game != null && game.isReady() && !editing && !waiting;
 
-        startEndTournamentButton.setDisable(editing || (!active && tournament.getSchedule().isEmpty()));
+        startEndTournamentButton.setDisable(locked || editing || (!active && tournament.getSchedule().isEmpty()));
         endGameButton.setText(finalNext ? "Start Final" : playoffsNext ? "Start Playoffs"
             : victorsNext ? "Award Victors" : "End Game");
         // Award Victors is a step the players take, styled like Start Playoffs.
@@ -168,7 +169,7 @@ public final class ScoreboardPanel
         updateEndGameButton();
         player1Spinner.setDisable(!playing);
         player2Spinner.setDisable(!playing);
-        scoreToWinTextField.setDisable(active && (game == null || waiting));
+        scoreToWinTextField.setDisable(locked || (active && (game == null || waiting)));
     }
 
     /**
