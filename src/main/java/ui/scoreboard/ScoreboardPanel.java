@@ -12,6 +12,7 @@ import javafx.scene.control.TextField;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import model.Game;
 import model.Player;
 import model.Schedule;
@@ -46,8 +47,12 @@ public final class ScoreboardPanel
     private static final PseudoClass AWAITING_PLAYOFFS = PseudoClass.getPseudoClass("awaiting-playoffs");
     /** Windows shorter than this shrink the header art to keep the controls below it visible. */
     private static final double FULL_ART_HEIGHT = 700;
+    /** Windows shorter than this have less empty room above the playoff heading. */
+    private static final double FULL_BANNER_HEIGHT = 720;
 
     @FXML private ImageView bannerImage;
+    /** The room above the scoreboard for the playoff heading, which sits at the bottom of it. */
+    @FXML private VBox roundBannerSpace;
     @FXML private HBox scoreboardRoundBanner;
     @FXML private Label scoreboardRoundLabel;
     @FXML private Label player1ScoreLabel;
@@ -109,6 +114,11 @@ public final class ScoreboardPanel
         this.actions = actions;
         transition = new ScoreboardTransition(root, player1ScoreLabel, player1Spinner,
             player2ScoreLabel, player2Spinner, endGameButton);
+        // On a short screen, the empty room above the playoff heading closes up first and then the picture shrinks.
+        double bannerSpace = roundBannerSpace.getPrefHeight();
+        roundBannerSpace.prefHeightProperty().bind(Bindings.createDoubleBinding(
+            () -> bannerSpace - Math.clamp(FULL_BANNER_HEIGHT - root.getHeight(), 0, FULL_BANNER_HEIGHT - FULL_ART_HEIGHT),
+            root.heightProperty()));
         double artHeight = bannerImage.getFitHeight();
         double artAspect = bannerImage.getFitWidth() / artHeight;
         bannerImage.fitHeightProperty().bind(Bindings.createDoubleBinding(

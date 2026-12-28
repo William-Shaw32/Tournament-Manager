@@ -200,6 +200,29 @@ public class UpdateUiTest extends MainScreenTest
         });
     }
 
+    @Test public void onASmallLaptopTheButtonStaysOffThePageButtons() throws Exception
+    {
+        with("1.0.1", trial -> {
+            // The button is already there as the window shrinks, which once left the list endlessly resizing itself.
+            awaitButton(trial);
+            letAnimationRun(0.3);
+            resize(trial.stage, 1280, 649);
+            await("An empty schedule keeps clear too", () -> trial.gap() >= 4);
+            trial.addPlayers(8);
+            button(trial.controller, "generateScheduleButton").fire();
+            letAnimationRun(2.5);
+            assertTrue("The page buttons stay above the button, not at " + trial.gap(), trial.gap() >= 4);
+            assertTrue("Several games still show", trial.list().getHeight() >= 4 * 36);
+            assertTrue("The list only shrinks for the button", trial.list().getHeight() < 6 * 36);
+
+            startTournament(trial.stage, trial.controller);
+            letAnimationRun(0.8);
+            assertTrue("Six games show again", trial.list().getHeight() >= 6 * 36);
+            Node nextPage = MainScreenTest.<Node>node(trial.controller, "roundsPagination").lookup(".right-arrow-button");
+            assertTrue("The page buttons stay on the screen", bottom(nextPage) < trial.stage.getScene().getHeight() - 8);
+        });
+    }
+
     @Test public void withNoPlayersItDownloadsAndRestartsWithoutAsking() throws Exception
     {
         with("1.0.1", trial -> {

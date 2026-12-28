@@ -59,8 +59,12 @@ public final class SchedulePanel
 
     private static final PseudoClass EDIT_MODE = PseudoClass.getPseudoClass("edit-mode");
     private static final double ROW_HEIGHT = 36;
-    /** The room the list's borders take above and below its rows. */
-    private static final double LIST_BORDERS = 4;
+    /** The room the list's borders take above and below its rows, and a pixel over since some display scales round them up. */
+    private static final double LIST_BORDERS = 5;
+    /** The list is this tall even with fewer games in it. */
+    private static final double SHORTEST_LIST = ROW_HEIGHT * ScheduleRows.MINIMUM_SHOWN + LIST_BORDERS;
+    /** The least it shrinks to on a small screen to keep clear of something below it. */
+    private static final double CROWDED_LIST = ROW_HEIGHT * 4 + LIST_BORDERS;
     /** Hiding the schedule is a rare, small change, so it fades as quickly as the controls do. */
     private static final Duration FADE = Duration.millis(220);
 
@@ -104,10 +108,12 @@ public final class SchedulePanel
         editScheduleToggle.setDisable(true);
         viewBracketButton.setDisable(true);
         viewBracketButton.setTooltip(new Tooltip("View Bracket"));
-        double emptyHeight = ROW_HEIGHT * ScheduleRows.MINIMUM_SHOWN + LIST_BORDERS;
         scheduleListView.setFixedCellSize(ROW_HEIGHT);
-        scheduleListView.setMinHeight(emptyHeight);
-        scheduleListView.setPrefHeight(emptyHeight);
+        scheduleListView.setMinHeight(SHORTEST_LIST);
+        scheduleListView.setPrefHeight(SHORTEST_LIST);
+        // The list can only be shorter than usual while it is keeping clear of something below it.
+        scheduleListView.prefHeightProperty().addListener((property, before, after) ->
+            scheduleListView.setMinHeight(Math.min(SHORTEST_LIST, after.doubleValue())));
         scheduleListView.setMaxHeight(Region.USE_PREF_SIZE);
         VBox.setVgrow(scheduleListView, Priority.NEVER);
         editScheduleToggle.selectedProperty().addListener((property, before, after) ->
@@ -130,6 +136,7 @@ public final class SchedulePanel
         BooleanSupplier rosterAnimating)
     {
         this.root = root;
+        root.heightProperty().addListener((property, before, after) -> fitList());
         this.tournament = tournament;
         this.actions = actions;
         // The bright marker slides from the page that was shown to the new one.
@@ -313,10 +320,13 @@ public final class SchedulePanel
     /** The height that fits the round's games, up to the room there is for them. */
     private double preferredListHeight()
     {
-        double available = schedulePanel.getHeight() - scheduleHeader.getHeight() - paginationSpacer.getHeight()
+        // On a small screen the panel can be a little taller than the window, by an amount that depends on this list.
+        double shown = Math.min(schedulePanel.getHeight(), root.getHeight());
+        double available = shown - scheduleHeader.getHeight() - paginationSpacer.getHeight()
             - roundsPagination.getHeight() - schedulePanel.getSpacing() * 2 - LIST_BORDERS - clearBelow;
         double content = ROW_HEIGHT * scheduleListView.getItems().size() + LIST_BORDERS;
-        return Math.max(scheduleListView.getMinHeight(), Math.min(content, available));
+        double shortest = clearBelow == 0 ? SHORTEST_LIST : Math.clamp(available, CROWDED_LIST, SHORTEST_LIST);
+        return Math.max(shortest, Math.min(content, available));
     }
 
     // ===== Revealing and hiding =====

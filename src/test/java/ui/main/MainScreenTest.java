@@ -99,6 +99,16 @@ abstract class MainScreenTest
         catch(Exception exception) { throw new AssertionError(exception); }
     }
 
+    /** Gives the area inside a window's frame the size it has when maximized on a certain screen. */
+    static void resize(Stage stage, double width, double height)
+    {
+        stage.setWidth(width + stage.getWidth() - stage.getScene().getWidth());
+        stage.setHeight(height + stage.getHeight() - stage.getScene().getHeight());
+        letAnimationRun(0.3);
+        assertEquals(width, stage.getScene().getWidth(), 1);
+        assertEquals(height, stage.getScene().getHeight(), 1);
+    }
+
     /** Finds a control on the main screen by the id it has in the layout. */
     @SuppressWarnings("unchecked")
     static <T> T node(MainController controller, String id)

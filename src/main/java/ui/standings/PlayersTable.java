@@ -89,7 +89,8 @@ final class PlayersTable
         if(table.getItems().isEmpty() || table.getFixedCellSize() <= 0) return;
         Node header = table.lookup(".column-header-background");
         double headerHeight = header == null ? 0 : header.getBoundsInLocal().getHeight();
-        double borders = 4;
+        // A pixel over the borders, which some display scales round up, or a scroll bar would appear for it.
+        double borders = 5;
         double contentHeight = headerHeight + table.getFixedCellSize() * table.getItems().size() + borders;
         table.setPrefHeight(Math.min(contentHeight, availableHeight));
     }
@@ -189,7 +190,7 @@ final class PlayersTable
                 trophy = Trophies.createTrophy(placement);
                 trophyPlacement = placement;
             }
-            setGraphicTextGap(7);
+            setGraphicTextGap(5);
             setGraphic(trophy);
         }
     }

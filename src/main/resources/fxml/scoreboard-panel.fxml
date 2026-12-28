@@ -17,7 +17,7 @@
 <VBox fx:id="scoreboardPanel" alignment="CENTER" prefHeight="1044.0" prefWidth="876.0" styleClass="tournament-center" xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1" fx:controller="ui.scoreboard.ScoreboardPanel">
    <children>
       <Region minHeight="8.0" prefHeight="50.0" prefWidth="876.0" />
-      <Label fx:id="bannerLabel" alignment="CENTER" minWidth="-Infinity" prefHeight="0.0" prefWidth="545.0" text="Tournament Master 2" styleClass="tournament-title" />
+      <Label fx:id="bannerLabel" alignment="CENTER" minWidth="516.0" prefHeight="0.0" prefWidth="545.0" text="Tournament Master 2" styleClass="tournament-title" />
       <Region minHeight="8.0" prefHeight="20.0" maxHeight="20.0" />
       <ImageView fx:id="bannerImage" fitHeight="91.0" fitWidth="200.0" pickOnBounds="true" visible="true" styleClass="tournament-art">
          <image>
@@ -27,7 +27,7 @@
               <Rectangle arcHeight="30.0" arcWidth="30.0" height="${bannerImage.fitHeight}" width="${bannerImage.fitWidth}" />
          </clip>
       </ImageView>
-      <VBox alignment="BOTTOM_CENTER" minHeight="-Infinity" prefHeight="134.0" maxHeight="-Infinity" prefWidth="876.0">
+      <VBox fx:id="roundBannerSpace" alignment="BOTTOM_CENTER" minHeight="-Infinity" prefHeight="134.0" maxHeight="-Infinity" prefWidth="876.0">
          <children>
             <HBox fx:id="scoreboardRoundBanner" alignment="CENTER" fillHeight="false" spacing="16.0" managed="false" visible="false" mouseTransparent="true" styleClass="scoreboard-round-banner">
                <VBox.margin>
@@ -56,7 +56,7 @@
             <Spinner fx:id="player2Spinner" minHeight="104.0" minWidth="130.0" prefHeight="104.0" prefWidth="130.0" styleClass="score-spinner" />
          </children>
       </HBox>
-      <Region minHeight="10.0" prefHeight="73.0" prefWidth="908.0" />
+      <Region minHeight="30.0" prefHeight="73.0" prefWidth="908.0" />
       <HBox alignment="CENTER" prefHeight="133.0" prefWidth="908.0">
          <children>
             <Button fx:id="endGameButton" minHeight="66.0" minWidth="165.0" mnemonicParsing="false" onAction="#endGame" prefHeight="66.0" prefWidth="195.0" styleClass="main-control" text="END GAME" />
