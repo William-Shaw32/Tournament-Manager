@@ -13,7 +13,7 @@
 
   <properties>
     <!-- The app's version. This is the only place it is written: the app, its files and the installer all read it from here -->
-    <revision>1.0.2</revision>
+    <revision>1.0.3</revision>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <maven.compiler.encoding>${project.build.sourceEncoding}</maven.compiler.encoding>
     <java.version>25</java.version>
