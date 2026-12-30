@@ -59,8 +59,8 @@ public class ScoreboardUiTest extends MainScreenTest
         });
     }
 
-    /** Only a single step to the ordered score takes over the screen. */
-    @Test public void sixSevenLocksTheScreenUntilTheBandLeaves() throws Exception
+    /** Only a single step to the ordered score takes over the screen, and everything but the scores is locked. */
+    @Test public void sixSevenLocksTheRestOfTheScreenUntilTheBandLeaves() throws Exception
     {
         onFxThread(35, () ->
         {
@@ -84,12 +84,9 @@ public class ScoreboardUiTest extends MainScreenTest
                 assertNotNull(root(stage).lookup("#sixSeven"));
                 letAnimationRun(.88);
                 assertEquals(Integer.valueOf(7), second.getValue());
-                step(first, true);
-                assertEquals(Integer.valueOf(6), first.getValue());
                 Button end = button(controller, "startEndTournamentButton");
-                javafx.event.Event.fireEvent(end, new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED,
-                    "", "", javafx.scene.input.KeyCode.SPACE, false, false, false, false));
-                assertFalse("Keyboard input is locked too", end.isArmed());
+                pressSpace(end);
+                assertFalse("The rest of the screen is locked", end.isArmed());
                 letAnimationRun(5);
                 var layers = ((javafx.scene.Group)root(stage).lookup("#sixSeven")).getChildren();
                 assertEquals("sixSevenNumber", layers.getFirst().getId());
@@ -98,11 +95,62 @@ public class ScoreboardUiTest extends MainScreenTest
                 for(int i = 0; i < 40 && root(stage).lookup("#sixSeven") != null; i++) letAnimationRun(.1);
                 assertNull(root(stage).lookup("#sixSeven"));
                 assertEquals(Integer.valueOf(7), second.getValue());
-                step(first, true);
-                assertEquals(Integer.valueOf(7), first.getValue());
+                pressSpace(end);
+                assertTrue("The screen works again afterwards", end.isArmed());
             }
             finally { stage.close(); }
         });
+    }
+
+    /** Changing either score cuts the show short, and coming back to 6–7 starts it again. */
+    @Test public void leavingSixSevenSendsTheBandAwayEarly() throws Exception
+    {
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                dragSchedule(controller, 4, 3);
+                startTournament(stage, controller);
+                settleScoreboard();
+                Spinner<Integer> first = spinner(controller, "player1Spinner");
+                Spinner<Integer> second = spinner(controller, "player2Spinner");
+                Button end = button(controller, "startEndTournamentButton");
+                first.getValueFactory().setValue(6);
+                second.getValueFactory().setValue(6);
+                step(second, true);
+                // Once the band is on, and again before it has come back in.
+                for(double wait : new double[] {2, 0.1})
+                {
+                    assertNotNull(root(stage).lookup("#sixSeven"));
+                    letAnimationRun(wait);
+                    step(first, true);
+                    assertEquals("The scores still work", Integer.valueOf(7), first.getValue());
+                    letAnimationRun(.7);
+                    assertNull("The band has left", root(stage).lookup("#sixSeven"));
+                    assertEquals("The score is left alone", Integer.valueOf(7), second.getValue());
+                    step(first, false);
+                }
+
+                // The screen is given back before the band has finished leaving.
+                letAnimationRun(.5);
+                second.getValueFactory().setValue(8);
+                assertNotNull(root(stage).lookup("#sixSeven"));
+                pressSpace(end);
+                assertTrue(end.isArmed());
+                // A new show can start while the last one is still leaving, and outlasts it.
+                step(second, false);
+                letAnimationRun(.7);
+                assertEquals(1, root(stage).lookupAll("#sixSeven").size());
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    private static void pressSpace(Button button)
+    {
+        button.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.SPACE, false, false, false, false));
     }
 
     private static void pressArrow(Node arrow)

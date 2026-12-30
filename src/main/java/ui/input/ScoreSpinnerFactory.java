@@ -1,6 +1,5 @@
 package ui.input;
 
-import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import javafx.scene.Node;
 import javafx.scene.control.Spinner;
@@ -19,7 +18,6 @@ import javafx.scene.input.MouseEvent;
 public final class ScoreSpinnerFactory extends SpinnerValueFactory.IntegerSpinnerValueFactory
 {
     private final IntSupplier scoreToWin;
-    private final BooleanSupplier locked;
     /** The score when the current hold began, or null when nothing is held. */
     private Integer heldFrom;
     private KeyCode heldKey;
@@ -28,15 +26,8 @@ public final class ScoreSpinnerFactory extends SpinnerValueFactory.IntegerSpinne
     /** @param scoreToWin The score that wins a game, or 0 when none is set */
     public ScoreSpinnerFactory(IntSupplier scoreToWin)
     {
-        this(scoreToWin, () -> false);
-    }
-
-    /** A held arrow repeats on a timer even when the screen stops accepting input. */
-    public ScoreSpinnerFactory(IntSupplier scoreToWin, BooleanSupplier locked)
-    {
         super(0, Integer.MAX_VALUE, 0);
         this.scoreToWin = scoreToWin;
-        this.locked = locked;
     }
 
     /** Reports a single step on release, once we know the press did not repeat. */
@@ -78,7 +69,6 @@ public final class ScoreSpinnerFactory extends SpinnerValueFactory.IntegerSpinne
 
     @Override public void increment(int steps)
     {
-        if(locked.getAsBoolean()) return;
         if(heldFrom != null) stepsTaken++;
         int target = scoreToWin.getAsInt();
         Integer value = getValue();
@@ -92,10 +82,9 @@ public final class ScoreSpinnerFactory extends SpinnerValueFactory.IntegerSpinne
         setValue(Math.min(target, value + steps * getAmountToStepBy()));
     }
 
-    /** Stops a held down arrow during the celebration too. */
+    /** Counts the step like the ones going up, so a held down arrow is not taken for a single step. */
     @Override public void decrement(int steps)
     {
-        if(locked.getAsBoolean()) return;
         if(heldFrom != null) stepsTaken++;
         super.decrement(steps);
     }

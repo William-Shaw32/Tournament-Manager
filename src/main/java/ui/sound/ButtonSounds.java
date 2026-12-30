@@ -5,8 +5,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.collections.ListChangeListener;
@@ -36,6 +38,10 @@ public final class ButtonSounds
 {
     private static final Object MUTE_CONDITION = new Object();
     private static final EventType<SoundRequest> PLAY_SOUND = new EventType<>(Event.ANY, "PLAY_SOUND");
+    /** A sound cut short gets quieter over this many steps, since stopping it at full volume would click. */
+    private static final int FADE_STEPS = 10;
+    private static final int FADE_STEP_MILLIS = 20;
+    private static final float FADE_STEP_DECIBELS = 4f;
 
     /** Every sound and its recording, with any change to its volume. */
     private enum Sound
@@ -88,11 +94,19 @@ public final class ButtonSounds
     private static final class SoundRequest extends Event
     {
         private final Sound sound;
+        private final boolean stop;
 
         SoundRequest(Sound sound)
         {
+            this(sound, false);
+        }
+
+        /** @param stop Whether to fade the sound out if it is still playing, rather than play it */
+        SoundRequest(Sound sound, boolean stop)
+        {
             super(PLAY_SOUND);
             this.sound = sound;
+            this.stop = stop;
         }
     }
 
@@ -115,6 +129,8 @@ public final class ButtonSounds
     private final TransitionAudio transitionAudio = new TransitionAudio();
     private final AudioWake wake = new AudioWake();
     private Cue scheduleCue;
+    /** Counts the long sounds started and cut short, so an old fade never quietens a new sound. */
+    private int fade;
 
     private final EventHandler<ActionEvent> buttonAction = event -> {
         if(event.getTarget() instanceof ButtonBase button && !button.isDisabled())
@@ -127,7 +143,10 @@ public final class ButtonSounds
     private final EventHandler<InputEvent> activity = event -> wake.activity();
     private final EventHandler<MouseEvent> spinnerPress = this::playSpinnerPress;
     private final EventHandler<KeyEvent> navigationKey = this::playNavigationKey;
-    private final EventHandler<SoundRequest> soundRequested = event -> playRequestedSound(event.sound);
+    private final EventHandler<SoundRequest> soundRequested = event -> {
+        if(event.stop) playback.execute(() -> fadeOut(event.sound, ++fade, 1));
+        else playRequestedSound(event.sound);
+    };
     private final ListChangeListener<Window> windowsChanged = change -> {
         while(change.next())
         {
@@ -204,6 +223,12 @@ public final class ButtonSounds
     public static void playSixSeven(Node source)
     {
         Event.fireEvent(source, new SoundRequest(Sound.SIX_SEVEN));
+    }
+
+    /** Fades the bass away when the celebration is cut short. */
+    public static void stopSixSeven(Node source)
+    {
+        Event.fireEvent(source, new SoundRequest(Sound.SIX_SEVEN, true));
     }
 
     public static void playPlayoffCardFall(Node source)
@@ -371,8 +396,39 @@ public final class ButtonSounds
         if(voices == null || voices.isEmpty()) return;
         Clip clip = voices.stream().filter(voice -> !voice.isRunning()).findFirst().orElse(voices.getFirst());
         if(clip.isRunning()) clip.stop();
+        if(sound == Sound.SIX_SEVEN)
+        {
+            fade++;
+            setGain(clip, sound.gainDecibels);
+        }
         clip.setFramePosition(0);
         clip.start();
+    }
+
+    /**
+     * Quietens a sound one step at a time and then stops it, leaving other sounds free to play in between
+     * @param started The fade this step belongs to, which ends if the sound is played again
+     */
+    private void fadeOut(Sound sound, int started, int step)
+    {
+        List<Clip> voices = clips.get(sound);
+        if(started != fade || voices == null) return;
+        for(Clip clip : voices)
+        {
+            if(step > FADE_STEPS) clip.stop();
+            else setGain(clip, sound.gainDecibels - step * FADE_STEP_DECIBELS);
+        }
+        if(step <= FADE_STEPS)
+            CompletableFuture.delayedExecutor(FADE_STEP_MILLIS, TimeUnit.MILLISECONDS, playback)
+                .execute(() -> fadeOut(sound, started, step + 1));
+    }
+
+    /** Sets how loud a voice is, if the audio device allows it. */
+    private static void setGain(Clip clip, float decibels)
+    {
+        if(!clip.isControlSupported(FloatControl.Type.MASTER_GAIN)) return;
+        FloatControl gain = (FloatControl)clip.getControl(FloatControl.Type.MASTER_GAIN);
+        gain.setValue(Math.clamp(decibels, gain.getMinimum(), gain.getMaximum()));
     }
 
     private void load()
@@ -394,11 +450,7 @@ public final class ButtonSounds
         {
             clip = AudioSystem.getClip();
             clip.open(sample);
-            if(sound.gainDecibels != 0 && clip.isControlSupported(FloatControl.Type.MASTER_GAIN))
-            {
-                FloatControl gain = (FloatControl)clip.getControl(FloatControl.Type.MASTER_GAIN);
-                gain.setValue(Math.clamp(sound.gainDecibels, gain.getMinimum(), gain.getMaximum()));
-            }
+            if(sound.gainDecibels != 0) setGain(clip, sound.gainDecibels);
             clips.computeIfAbsent(sound, key -> new ArrayList<>(2)).add(clip);
         }
         catch(IOException | LineUnavailableException | UnsupportedAudioFileException | IllegalArgumentException exception)

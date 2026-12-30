@@ -55,10 +55,13 @@ final class DiscoBall extends Group
         return beam;
     }
 
-    /** Shares the band's clock so the ball leaves with the last dancer. */
-    void frame(double seconds, double width, double height)
+    /**
+     * Shares the band's clock so the ball leaves with the last dancer
+     * @param stay How much of the show remains, from 1 down to 0 as it is cut short
+     */
+    void frame(double seconds, double stay, double width, double height)
     {
-        double slide = Math.clamp(Math.min(seconds / .85, (SixSevenOverlay.SECONDS - seconds) / .72), 0, 1);
+        double slide = stay * Math.clamp(Math.min(seconds / .85, (SixSevenOverlay.SECONDS - seconds) / .72), 0, 1);
         double size = Math.min(width / 1280, height / 720);
         setLayoutX(width * .455);
         setLayoutY(-105 * size + (height * .17 + 105 * size) * slide * slide * (3 - 2 * slide));

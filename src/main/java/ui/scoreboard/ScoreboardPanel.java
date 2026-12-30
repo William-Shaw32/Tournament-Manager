@@ -89,16 +89,19 @@ public final class ScoreboardPanel
             card.setBackground(PlayerBackgrounds.emptyScoreCardBackground());
         for(Spinner<Integer> spinner : List.of(player1Spinner, player2Spinner))
         {
-            ScoreSpinnerFactory scores = new ScoreSpinnerFactory(() -> scoreToWin, celebration::isPlaying);
+            ScoreSpinnerFactory scores = new ScoreSpinnerFactory(() -> scoreToWin);
             spinner.setValueFactory(scores);
             scores.install(spinner, () -> {
-                if(hasGame() && !spinner.isDisabled() && Integer.valueOf(6).equals(player1Spinner.getValue())
-                    && Integer.valueOf(7).equals(player2Spinner.getValue())) celebration.playOver(root);
+                if(hasGame() && !spinner.isDisabled() && isSixSeven())
+                    celebration.playOver(root, List.of(player1Spinner, player2Spinner));
             });
             SpinnerMotion.install(spinner);
             spinner.setDisable(true);
             // End Game lights up only once the score could end the game.
-            spinner.valueProperty().addListener((property, before, after) -> updateEndGameButton());
+            spinner.valueProperty().addListener((property, before, after) -> {
+                updateEndGameButton();
+                if(!isSixSeven()) celebration.leave();
+            });
         }
         scoreToWinTextField.setTextFormatter(new WholeNumberFormatter());
         scoreToWinTextField.textProperty().addListener((property, before, after) -> {
@@ -310,6 +313,13 @@ public final class ScoreboardPanel
         Integer secondScore = player2Spinner.getValue();
         return firstScore != null && secondScore != null
             && Tournament.isWinningScore(firstScore, secondScore, scoreToWin);
+    }
+
+    /** Whether the score reads 6–7 from top to bottom, which the band celebrates. */
+    private boolean isSixSeven()
+    {
+        return Integer.valueOf(6).equals(player1Spinner.getValue())
+            && Integer.valueOf(7).equals(player2Spinner.getValue());
     }
 
     // ===== Changing games =====

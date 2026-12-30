@@ -57,14 +57,17 @@ final class SixSevenPerformer
         layer.getChildren().add(actor);
     }
 
-    /** Slides from the nearest side, dips, tosses, then alternates the palms until sliding away. */
-    void frame(double seconds, double width, double height)
+    /**
+     * Slides from the nearest side, dips, tosses, then alternates the palms until sliding away
+     * @param stay How much of the show remains, from 1 down to 0 as it is cut short
+     */
+    void frame(double seconds, double stay, double width, double height)
     {
         double t = seconds - part.delay;
         double size = 272 * Math.min(width / 1280, height / 720);
         double zoom = size / 512;
         double side = part.x < .5 ? -1 : 1;
-        double slide = smooth(t / .57) - smooth((t - 6.72) / .58);
+        double slide = stay * (smooth(t / .57) - smooth((t - 6.72) / .58));
         double x = side < 0 ? -size : width;
         actor.setLayoutX(x + (width * part.x - size / 2 - x) * slide);
         actor.setLayoutY(height * part.y - size / 2);
