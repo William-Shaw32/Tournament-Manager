@@ -68,6 +68,7 @@ public final class ScoreboardPanel
     private Tournament tournament;
     private Actions actions;
     private ScoreboardTransition transition;
+    private final SixSevenOverlay celebration = new SixSevenOverlay();
     private TextMotion textMotion;
     /** The players shown on the scoreboard, or null while it is empty. */
     private Player first;
@@ -88,9 +89,12 @@ public final class ScoreboardPanel
             card.setBackground(PlayerBackgrounds.emptyScoreCardBackground());
         for(Spinner<Integer> spinner : List.of(player1Spinner, player2Spinner))
         {
-            ScoreSpinnerFactory scores = new ScoreSpinnerFactory(() -> scoreToWin);
+            ScoreSpinnerFactory scores = new ScoreSpinnerFactory(() -> scoreToWin, celebration::isPlaying);
             spinner.setValueFactory(scores);
-            scores.install(spinner);
+            scores.install(spinner, () -> {
+                if(hasGame() && !spinner.isDisabled() && Integer.valueOf(6).equals(player1Spinner.getValue())
+                    && Integer.valueOf(7).equals(player2Spinner.getValue())) celebration.playOver(root);
+            });
             SpinnerMotion.install(spinner);
             spinner.setDisable(true);
             // End Game lights up only once the score could end the game.

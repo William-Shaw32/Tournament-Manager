@@ -49,6 +49,7 @@ public final class ButtonSounds
         CUTSCENE_CLOSE("/audio/cutscene-reveal-reverse.wav"),
         SCHEDULE_COMPLETE("/audio/schedule-generated.wav"),
         GAME_ENDED("/audio/game-ended.wav"),
+        SIX_SEVEN("/audio/six-seven.wav"),
         PLAYOFF_CARD_FALL("/audio/playoff-card-fall.wav"),
         PLAYOFF_CARD_LAND("/audio/playoff-card-land.wav"),
         WARNING_ALERT("/audio/warning-alert.wav"),
@@ -197,6 +198,12 @@ public final class ButtonSounds
     public static void playGameEnded(Node source)
     {
         Event.fireEvent(source, new SoundRequest(Sound.GAME_ENDED));
+    }
+
+    /** Starts the bass rise with the band's entrance so the first blast lands on the reveal. */
+    public static void playSixSeven(Node source)
+    {
+        Event.fireEvent(source, new SoundRequest(Sound.SIX_SEVEN));
     }
 
     public static void playPlayoffCardFall(Node source)

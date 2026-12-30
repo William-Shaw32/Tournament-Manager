@@ -6,6 +6,8 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.Spinner;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.text.Text;
@@ -17,6 +19,92 @@ import org.junit.Test;
 /** Entering scores and moving between games on the scoreboard. */
 public class ScoreboardUiTest extends MainScreenTest
 {
+    /** Passing through 6–7 or holding until it stops there never starts the celebration. */
+    @Test public void holdingScoreArrowsSkipsSixSeven() throws Exception
+    {
+        onFxThread(30, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                dragSchedule(controller, 4, 3);
+                startTournament(stage, controller);
+                settleScoreboard();
+                Spinner<Integer> first = spinner(controller, "player1Spinner");
+                Spinner<Integer> second = spinner(controller, "player2Spinner");
+                first.getValueFactory().setValue(6);
+                second.getValueFactory().setValue(6);
+                Node arrow = second.lookup(".increment-arrow-button");
+                pressArrow(arrow);
+                assertNull(root(stage).lookup("#sixSeven"));
+                letAnimationRun(.95);
+                releaseArrow(arrow);
+                assertTrue(second.getValue() > 7);
+                assertNull(root(stage).lookup("#sixSeven"));
+
+                second.getValueFactory().setValue(9);
+                for(int i = 0; i < 2; i++)
+                    second.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.DOWN, false, false, false, false));
+                second.fireEvent(new KeyEvent(KeyEvent.KEY_RELEASED, "", "", KeyCode.DOWN, false, false, false, false));
+                assertEquals(Integer.valueOf(7), second.getValue());
+                assertNull(root(stage).lookup("#sixSeven"));
+                first.getValueFactory().setValue(5);
+                first.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.UP, false, false, false, false));
+                assertNull(root(stage).lookup("#sixSeven"));
+                first.fireEvent(new KeyEvent(KeyEvent.KEY_RELEASED, "", "", KeyCode.UP, false, false, false, false));
+                assertNotNull(root(stage).lookup("#sixSeven"));
+            }
+            finally { stage.close(); }
+        });
+    }
+
+    /** Only a single step to the ordered score takes over the screen. */
+    @Test public void sixSevenLocksTheScreenUntilTheBandLeaves() throws Exception
+    {
+        onFxThread(35, () ->
+        {
+            Stage stage = new Stage();
+            try
+            {
+                MainController controller = main(stage);
+                dragSchedule(controller, 4, 3);
+                startTournament(stage, controller);
+                settleScoreboard();
+                Spinner<Integer> first = spinner(controller, "player1Spinner");
+                Spinner<Integer> second = spinner(controller, "player2Spinner");
+                first.getValueFactory().setValue(7);
+                second.getValueFactory().setValue(6);
+                assertNull(root(stage).lookup("#sixSeven"));
+                first.getValueFactory().setValue(6);
+                Node arrow = second.lookup(".increment-arrow-button");
+                pressArrow(arrow);
+                assertNull(root(stage).lookup("#sixSeven"));
+                releaseArrow(arrow);
+                assertNotNull(root(stage).lookup("#sixSeven"));
+                letAnimationRun(.88);
+                assertEquals(Integer.valueOf(7), second.getValue());
+                step(first, true);
+                assertEquals(Integer.valueOf(6), first.getValue());
+                Button end = button(controller, "startEndTournamentButton");
+                javafx.event.Event.fireEvent(end, new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED,
+                    "", "", javafx.scene.input.KeyCode.SPACE, false, false, false, false));
+                assertFalse("Keyboard input is locked too", end.isArmed());
+                letAnimationRun(5);
+                var layers = ((javafx.scene.Group)root(stage).lookup("#sixSeven")).getChildren();
+                assertEquals("sixSevenNumber", layers.getFirst().getId());
+                assertEquals("discoBall", layers.get(1).getId());
+                assertNotNull(root(stage).lookup("#sixSeven"));
+                for(int i = 0; i < 40 && root(stage).lookup("#sixSeven") != null; i++) letAnimationRun(.1);
+                assertNull(root(stage).lookup("#sixSeven"));
+                assertEquals(Integer.valueOf(7), second.getValue());
+                step(first, true);
+                assertEquals(Integer.valueOf(7), first.getValue());
+            }
+            finally { stage.close(); }
+        });
+    }
+
     private static void pressArrow(Node arrow)
     {
         javafx.event.Event.fireEvent(arrow, new MouseEvent(MouseEvent.MOUSE_PRESSED, 1, 1, 1, 1, MouseButton.PRIMARY, 1,
