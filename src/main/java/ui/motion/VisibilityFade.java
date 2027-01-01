@@ -11,7 +11,9 @@ import javafx.util.Duration;
  */
 public final class VisibilityFade
 {
-    private static final Duration FADE = Duration.millis(220);
+    /** How long a fade takes, for anything that should wait for it. */
+    public static final double FADE_MILLIS = 220;
+    private static final Duration FADE = Duration.millis(FADE_MILLIS);
     private static final Object FADING = new Object();
 
     private VisibilityFade() {}

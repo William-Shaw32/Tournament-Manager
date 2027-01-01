@@ -5,6 +5,7 @@ import javafx.scene.Parent;
 import javafx.scene.control.Alert;
 import javafx.stage.Window;
 import model.Game;
+import model.PlayoffLineup;
 import model.Schedule;
 import model.Tournament;
 import ui.bracket.BracketWindow;
@@ -33,8 +34,8 @@ final class TournamentScreen
     private final BracketWindow bracket;
     private final GameLogWindow gameLog;
     private final TextMotion textMotion;
-    /** Whether play is paused while the schedule is being edited. */
-    private boolean editing;
+    /** The playoffs as they are being edited, or null unless play is paused to edit the schedule. */
+    private PlayoffLineup draft;
     /** Whether nothing may change because the app is about to restart into an update. */
     private boolean locked;
 
@@ -63,9 +64,16 @@ final class TournamentScreen
 
     Window window() { return root.getScene().getWindow(); }
 
-    boolean isEditing() { return editing; }
+    /** Whether play is paused while the schedule is being edited. */
+    boolean isEditing() { return draft != null; }
 
-    void setEditing(boolean editing) { this.editing = editing; }
+    /** Pauses play to edit the schedule, starting from the playoffs as they are. */
+    void beginEditing() { draft = tournament.previewLineup(); }
+
+    void endEditing() { draft = null; }
+
+    /** The playoffs as they will be once the edit is confirmed, or null when nothing is being edited. */
+    PlayoffLineup draftLineup() { return draft; }
 
     /** Locks everything that changes the tournament, or gives it back. */
     void setLocked(boolean locked)
@@ -78,15 +86,25 @@ final class TournamentScreen
     void refreshControls()
     {
         boolean introducing = cutscenes.isIntroducing();
+        boolean editing = isEditing();
         standings.refresh(editing, introducing, locked);
+        refreshLineup();
         scoreboard.refresh(editing, introducing, locked);
         schedule.refresh(editing, locked);
         refreshViewers();
         refreshRevealControls();
     }
 
+    /** Shows who is in the playoffs while that can be chosen, following the settings during an edit. */
+    void refreshLineup()
+    {
+        PlayoffLineup lineup = !tournament.canChooseLineup() ? null
+            : isEditing() ? draft : tournament.previewLineup();
+        standings.showLineup(lineup, isEditing() || locked || cutscenes.isIntroducing());
+    }
+
     /** Keeps the controls that wait for the schedule's reveal consistent with it. */
-    void refreshRevealControls() { schedule.refreshRevealControls(editing, locked); }
+    void refreshRevealControls() { schedule.refreshRevealControls(isEditing(), locked); }
 
     /** Updates the game log and bracket, if they have been opened. */
     void refreshViewers()

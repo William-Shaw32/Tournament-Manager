@@ -19,7 +19,7 @@ public final class Tournament
     /** The two players introduced before the first game. */
     public record Matchup(Player first, Player second) {}
 
-    /** The roster in standings order, which is also the seed order once the playoffs start. */
+    /** The roster in standings order, which is also the seed order unless players opted in or out. */
     private final List<Player> players = new ArrayList<>();
     private final Map<Player, Player.Statistics> standingsBaseline = new IdentityHashMap<>();
     private Schedule schedule = new Schedule();
@@ -32,6 +32,8 @@ public final class Tournament
      */
     private boolean victorsAwarded;
     private boolean finalStarted;
+    /** Who plays in the playoffs, or null while that is still simply the top of the standings. */
+    private PlayoffLineup lineup;
 
     /** The roster in standings order. It cannot be changed directly. */
     public List<Player> getPlayers() { return Collections.unmodifiableList(players); }
@@ -189,6 +191,7 @@ public final class Tournament
         active = true;
         victorsAwarded = false;
         finalStarted = false;
+        lineup = null;
         standingsBaseline.clear();
         for(Player player : players) standingsBaseline.put(player, player.statistics());
         clearResults();
@@ -238,10 +241,23 @@ public final class Tournament
         selectNextUnplayed(currentGameIndex + 1);
     }
 
-    /** Seeds the bracket from the standings and eliminates anyone who did not qualify. */
+    /** Whether the round robin is over and the playoffs have not started, so players can opt in or out. */
+    public boolean canChooseLineup()
+    {
+        return isAwaitingVictors() || (isAwaitingPlayoffs() && !isBracketOnly());
+    }
+
+    /** A copy of who is in the playoffs, to change and then apply with {@link #applyEdit}. */
+    public PlayoffLineup previewLineup()
+    {
+        return lineup != null ? lineup.copy()
+            : new PlayoffLineup(players, schedule.getPlayoffPlayerCount(), schedule.getThirdPlaceGame() != null);
+    }
+
+    /** Seeds the bracket with everyone who is in, by the standings, and eliminates anyone who is not. */
     public void startPlayoffs()
     {
-        schedule.startPlayoffs(new ArrayList<>(players));
+        schedule.startPlayoffs(previewLineup().getSeeds());
         currentGame = schedule.getGame(currentGameIndex);
         // Anyone playing for third place still has a game, even without a playoff spot.
         for(Player player : players) player.setEliminated(!schedule.hasRemainingPlayoffGame(player));
@@ -278,6 +294,7 @@ public final class Tournament
         if(clearStatistics) for(Player player : players) player.clearStats();
         active = false;
         victorsAwarded = false;
+        lineup = null;
         clearResults();
         clearSchedule();
     }
@@ -338,6 +355,8 @@ public final class Tournament
         }
         players.sort(null);
         schedule = rebuilt;
+        // The standings have moved, so the spots are filled from the top of them again.
+        lineup = null;
         clearResults();
         selectNextUnplayed(0);
         updatePlacements();
@@ -356,17 +375,20 @@ public final class Tournament
     }
 
     /**
-     * Applies a confirmed schedule edit
+     * Applies a confirmed schedule edit. Who opted in or out is only kept while the round robin stays over,
+     * since more games can change the standings.
      * @param edited A schedule from {@link #previewLength}, or the current one when the length is unchanged
+     * @param playoffs Who plays in the playoffs, from {@link #previewLineup}
      */
-    public void applyEdit(Schedule edited, int playoffSpots, boolean thirdPlaceGame)
+    public void applyEdit(Schedule edited, PlayoffLineup playoffs)
     {
         boolean rebuilt = edited != schedule;
-        edited.setPlayoffs(playoffSpots, thirdPlaceGame);
+        edited.setPlayoffs(playoffs.getSpots(), playoffs.hasThirdPlaceGame());
         schedule = edited;
         // A waiting playoff game may have been replaced or removed by this edit.
         if(rebuilt || currentGame == null || (!schedule.playoffsStarted() && currentGame.isPlayoff()))
             selectNextUnplayed(0);
+        lineup = canChooseLineup() ? playoffs.copy() : null;
         updatePlacements();
     }
 

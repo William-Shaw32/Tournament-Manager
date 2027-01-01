@@ -2,6 +2,7 @@ package ui.main;
 
 import java.util.Optional;
 import model.Game;
+import model.PlayoffLineup;
 import model.Schedule;
 import model.Tournament;
 import ui.dialog.GamesEachDialog;
@@ -37,7 +38,7 @@ final class ScheduleEditor
             if(screen.isEditing()) confirm();
             else
             {
-                screen.setEditing(true);
+                screen.beginEditing();
                 lengthChosen = false;
                 screen.refreshControls();
             }
@@ -49,6 +50,10 @@ final class ScheduleEditor
     {
         if(tournament.isActive())
         {
+            PlayoffLineup draft = screen.draftLineup();
+            if(draft == null) return;
+            draft.setSpots(screen.settings().getPlayoffSpots());
+            draft.setThirdPlaceGame(screen.settings().isThirdPlaceGameChosen());
             screen.refreshControls();
             return;
         }
@@ -91,11 +96,10 @@ final class ScheduleEditor
     private void confirm()
     {
         boolean rebuilt = lengthChosen;
-        int spots = screen.settings().getPlayoffSpots();
-        boolean thirdPlaceGame = screen.settings().isThirdPlaceGameChosen();
+        PlayoffLineup lineup = screen.draftLineup();
         Schedule current = tournament.getSchedule();
-        boolean playoffsChanged = spots != current.getPlayoffPlayerCount()
-            || thirdPlaceGame != (current.getThirdPlaceGame() != null);
+        boolean playoffsChanged = lineup.getSpots() != current.getPlayoffPlayerCount()
+            || lineup.hasThirdPlaceGame() != (current.getThirdPlaceGame() != null);
         // A confirmed change is acknowledged with a soft pop before anything else moves.
         ButtonSounds.Cue confirmed = rebuilt || playoffsChanged
             ? ButtonSounds.playChangesApplied(screen.window().getScene()) : null;
@@ -106,10 +110,10 @@ final class ScheduleEditor
         // A waiting playoff game may be replaced or removed by this edit.
         Game waiting = tournament.getCurrentGame();
         boolean gameReplaced = rebuilt || waiting == null || waiting.isPlayoff();
-        tournament.applyEdit(edited, spots, thirdPlaceGame);
+        tournament.applyEdit(edited, lineup);
 
-        screen.settings().setThirdPlaceGame(thirdPlaceGame);
-        screen.setEditing(false);
+        screen.settings().setThirdPlaceGame(lineup.hasThirdPlaceGame());
+        screen.endEditing();
         lengthChosen = false;
         if(rebuilt) screen.scoreboard().clear();
         screen.standings().refreshRows();

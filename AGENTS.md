@@ -28,7 +28,8 @@ powershell -ExecutionPolicy Bypass -File packaging\build-installer.ps1 # Build t
   place to look when someone is not offered an update. Never put players or tournaments in it.
 - `src/main/java/ui`: everything on screen, one package per part of the app.
   - `main`: connects the screen. `TournamentFlow` moves between games, playoffs, final, and podium,
-    `RosterEditor` changes players, `ScheduleEditor` changes the schedule, and `TournamentScreen` holds
+    `RosterEditor` changes players, `ScheduleEditor` changes the schedule, `LineupEditor` opts players in and
+    out of the playoffs, and `TournamentScreen` holds
     the updates that involve several panels. `UpdateFlow` offers a new version of the app between
     tournaments. `MainController` only puts these together.
   - `standings`, `scoreboard`, `schedule`: the three panels, each with its own FXML and controller.

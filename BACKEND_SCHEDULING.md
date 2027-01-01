@@ -110,6 +110,29 @@ round is not reordered, so third place stays before the final by default. The
 first round of a tournament with no round robin has no history to use and stays
 in bracket order.
 
+## Opting in and out
+
+Once every round robin game is played, and until the playoffs start, players can
+opt in or out. `PlayoffLineup` holds who is in, and `Tournament.previewLineup`
+gives a copy to change and apply with `applyEdit`. It is not offered when there
+is no round robin.
+
+- Seeds go to whoever is in, in standings order. Nobody is eliminated, and no
+  statistics change, until the playoffs start.
+- Opting in adds a spot and opting out takes one away. With 2 spots, the best
+  player who missed the cut moves up instead, since a bracket cannot be smaller.
+- Raising the spots adds the best player who missed the cut, then the best who
+  opted out. Lowering them drops the lowest player who is in, who has then only
+  missed the cut.
+- The only thing remembered is that a player who is out opted out. It is
+  forgotten as soon as they are back in, whether by choice or by the spots.
+- A third place game needs 4 players, so nobody can opt out below that. With 2
+  spots it is played by the best two outside the final who have not opted out.
+  Anyone else opting in then joins all four in a bracket of 5, as 3 spots cannot
+  have the game.
+- If the round robin reopens, or a player is added or removed, the choices are
+  forgotten and the spots are filled from the top of the standings again.
+
 ## Third place
 
 Playoff spots count the players who can still win the tournament.
@@ -118,8 +141,9 @@ Playoff spots count the players who can still win the tournament.
 - With 4 or more spots, the semifinal losers play it.
 - With 2 spots, third and fourth in the round robin standings play it, with no
   semifinals. This needs at least 4 players. With no round robin, seeds 3 and 4
-  play it. Without the game, third in the standings takes third place when the
-  playoffs start, and with no round robin nobody does.
+  play it. Without the game, the best player outside the final takes third place
+  when the playoffs start, even if they opted out, and with no round robin nobody
+  does.
 - With 3 spots there is no game, since the semifinal loser is already third.
 
 `Schedule.fitPlayoffsTo` drops the game if removing players leaves nobody to

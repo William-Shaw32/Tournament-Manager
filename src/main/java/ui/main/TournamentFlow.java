@@ -14,6 +14,7 @@ import ui.bracket.BracketDiagram;
 import ui.cutscene.CutscenePlayer;
 import ui.dialog.Alerts;
 import ui.motion.ViewerPortal;
+import ui.motion.VisibilityFade;
 import ui.scoreboard.ScoreboardPanel;
 import ui.sound.ButtonSounds;
 import ui.standings.StandingsPanel;
@@ -299,7 +300,10 @@ final class TournamentFlow
         CutscenePlayer.preloadFinal();
         standings.finishChanges();
         StandingsSnapshot before = new StandingsSnapshot(tournament.getPlayers());
+        // Any tags for opting in and out are gone before the first player goes grey.
+        double tagsGone = standings.tagsShowingProperty().get() ? VisibilityFade.FADE_MILLIS : 0;
         tournament.startPlayoffs();
+        screen.refreshLineup();
         // The first round is ordered here, while the schedule still shows the round robin.
         screen.orderUpcomingPlayoffRound();
         // A seed shuffle may still be settling, which redrawing the same order would cut short.
@@ -316,7 +320,7 @@ final class TournamentFlow
         scoreboard.waitBefore(() -> {
             standings.finishChanges();
             next.run();
-        }, standings.revealBeforeCutscene(0));
+        }, standings.revealBeforeCutscene(tagsGone));
     }
 
     /**

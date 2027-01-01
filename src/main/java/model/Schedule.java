@@ -231,7 +231,7 @@ public class Schedule
 
     /**
      * Assigns seeds once and locks the bracket when playoffs begin
-     * @param players Players in qualifying order
+     * @param players Everyone in seed order: those in the bracket first, and then the rest by their standing
      */
     public void startPlayoffs(List<Player> players)
     {
@@ -563,7 +563,8 @@ public class Schedule
 
     /**
      * Gets the player the round robin already placed third. With 2 playoff spots and no third place game,
-     * nobody outside the final plays again, so the standings decide it once playoffs start.
+     * nobody outside the final plays again, so the standings decide it once playoffs start. That is the best
+     * player outside the final, even if they opted out of it.
      * @return The third place player, or null when a playoff game decides it or there are no standings
      */
     public Player getThirdFromStandings()

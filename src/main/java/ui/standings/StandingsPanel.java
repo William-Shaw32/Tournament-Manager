@@ -6,8 +6,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.ReadOnlyBooleanProperty;
+import javafx.beans.property.ReadOnlyDoubleProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
@@ -18,6 +21,7 @@ import javafx.scene.control.TableView;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import model.Player;
+import model.PlayoffLineup;
 import model.StandingsSnapshot;
 import model.Tournament;
 import ui.input.ClickAway;
@@ -36,9 +40,10 @@ public final class StandingsPanel
      * @param remove Removes the selected player
      * @param rename Gives a player a new name
      * @param selectionChanged Another row, or none, is now selected
+     * @param optInOrOut Opts a player into the playoffs, or out if they are in
      */
     public record Actions(Runnable add, Consumer<Player> remove, BiConsumer<Player, String> rename,
-        Runnable selectionChanged) {}
+        Runnable selectionChanged, Consumer<Player> optInOrOut) {}
 
     /** How long a removed player's row takes to go out, which the rows around it wait for. */
     public static final double DEPARTURE_MILLIS = PlayerRowAnimation.DEPARTURE_MILLIS;
@@ -66,6 +71,7 @@ public final class StandingsPanel
     private PlayerRowAnimation rowAnimation;
     private StandingAward award;
     private TableReorder<Player> reorder;
+    private PlayoffTags tags;
 
     /** Sets the table up hidden, before there are any players. */
     @FXML private void initialize()
@@ -90,11 +96,15 @@ public final class StandingsPanel
     /**
      * Joins the panel to the rest of the screen
      * @param root The main screen, which animations are drawn over
+     * @param scoreboardMoving Whether a game is still moving on or off the scoreboard
      */
-    public void connect(StackPane root, Tournament tournament, Actions actions)
+    public void connect(StackPane root, Tournament tournament, Actions actions, BooleanSupplier scoreboardMoving)
     {
         this.tournament = tournament;
         this.actions = actions;
+        // Created first, so that rows in motion are drawn over the tags.
+        tags = new PlayoffTags(root, playersTableView, actions.optInOrOut(), () -> scoreboardMoving.getAsBoolean()
+            || reorder.isPlaying() || award.isPlaying() || rowAnimation.isPlaying());
         rowAnimation = new PlayerRowAnimation(root, playersTableView);
         award = new StandingAward(root, playersTableView, nameColumn);
         reorder = new TableReorder<>(root, playersTableView);
@@ -150,6 +160,29 @@ public final class StandingsPanel
             rowAnimation.clear();
         }
     }
+
+    // ===== Opting in and out =====
+
+    /**
+     * Shows a tag beside each player to opt them in or out of the playoffs
+     * @param lineup Who is in the playoffs, or null when that cannot be chosen
+     * @param disabled Whether nobody can be opted in or out for now
+     */
+    public void showLineup(PlayoffLineup lineup, boolean disabled)
+    {
+        // With no bracket there is nothing to opt into.
+        if(lineup == null || lineup.getSpots() == 0) tags.hide();
+        else tags.show(lineup, disabled);
+    }
+
+    /** Explains beside a player's tag why they cannot opt out. */
+    public void explainOptOut(Player player, String reason) { tags.explain(player, reason); }
+
+    /** Whether the tags are on screen. */
+    public ReadOnlyBooleanProperty tagsShowingProperty() { return tags.showingProperty(); }
+
+    /** How far across the window the tags reach, in scene coordinates. */
+    public ReadOnlyDoubleProperty tagsRightEdgeProperty() { return tags.rightEdgeProperty(); }
 
     // ===== Rows =====
 

@@ -3,6 +3,8 @@ package ui.scoreboard;
 import java.util.List;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
+import javafx.beans.value.ObservableBooleanValue;
+import javafx.beans.value.ObservableDoubleValue;
 import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
@@ -59,8 +61,10 @@ public final class ScoreboardPanel
     @FXML private Label player2ScoreLabel;
     @FXML private Spinner<Integer> player1Spinner;
     @FXML private Spinner<Integer> player2Spinner;
+    @FXML private HBox endGameRow;
     @FXML private Button endGameButton;
     @FXML private TextField scoreToWinTextField;
+    @FXML private HBox startEndRow;
     @FXML private Button startEndTournamentButton;
     @FXML private Label numGamesRemainingLabel;
 
@@ -148,6 +152,19 @@ public final class ScoreboardPanel
                 textMotion.fadeIn(scoreboardRoundBanner);
         });
     }
+
+    /**
+     * Keeps the panel's buttons clear of something that reaches over its left side
+     * @param present Whether it is there
+     * @param edge How far across the window it reaches, in scene coordinates
+     */
+    public void keepButtonsClearOf(ObservableBooleanValue present, ObservableDoubleValue edge)
+    {
+        new ButtonClearance(List.of(endGameRow, startEndRow), present, edge);
+    }
+
+    /** Whether a game is still moving on or off the scoreboard. */
+    public boolean isMoving() { return transition.isPlaying(); }
 
     @FXML private void endGame() { actions.endGame().run(); }
 

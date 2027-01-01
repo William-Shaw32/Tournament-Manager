@@ -145,3 +145,69 @@
 .tournament-main .table-view .table-row-cell:selected .table-cell#ratioColumn {
     -fx-border-color: -screen-focus -screen-focus -screen-focus transparent;
 }
+
+/* The tags that opt players in and out of the playoffs, stuck to the outside of the table. Both are far from
+   the dark, vivid colours players have: a deep red with light lettering, and a pale pink with dark. */
+.playoff-tag {
+    -fx-font-family: "Segoe UI Black";
+    -fx-font-size: 13px;
+    -fx-padding: 0;
+    -fx-background-radius: 0 9px 9px 0;
+    -fx-border-radius: 0 9px 9px 0;
+    -fx-background-insets: 0;
+    -fx-background-color: #ffd0dd;
+    -fx-border-color: #fff0f4;
+    -fx-text-fill: #4b1528;
+    transition: -fx-background-color 0.16s ease, -fx-border-color 0.16s ease;
+}
+
+.playoff-tag:hover {
+    -fx-background-color: #ffe2ea;
+    -fx-opacity: 1;
+}
+
+.playoff-tag:playing {
+    -fx-background-color: #b8202d;
+    -fx-border-color: #f0717a;
+    -fx-text-fill: #fff1f2;
+}
+
+.playoff-tag:playing:hover {
+    -fx-background-color: #cf2f3d;
+}
+
+.playoff-tag:focused {
+    -fx-border-color: #91d8ff;
+}
+
+/* A press moves nothing, since the tag is stuck to its row. */
+.playoff-tag:pressed {
+    -fx-translate-y: 0;
+    -fx-background-insets: 0;
+    -fx-background-color: #f0b6c6;
+    -fx-opacity: 1;
+}
+
+.playoff-tag:playing:pressed {
+    -fx-background-color: #9a1925;
+}
+
+/* Dimmed tags use darker colours instead of fading, so the scoreboard never shows through them. */
+.playoff-tag:playing:blocked {
+    -fx-background-color: #761e2f;
+    -fx-border-color: #985060;
+    -fx-text-fill: #cdb9c2;
+}
+
+.playoff-tag:disabled {
+    -fx-background-color: #7b6b7d;
+    -fx-border-color: #8a7d90;
+    -fx-text-fill: #2c1a2f;
+    -fx-opacity: 1;
+}
+
+.playoff-tag:playing:disabled {
+    -fx-background-color: #5c1e2f;
+    -fx-border-color: #753f50;
+    -fx-text-fill: #a08a97;
+}

@@ -47,6 +47,15 @@ public class TournamentTest
             play(tournament, random.nextBoolean() ? 11 : 4, 7);
     }
 
+    /** Confirms an edit made with the schedule settings. */
+    private static void edit(Tournament tournament, Schedule schedule, int spots, boolean thirdPlaceGame)
+    {
+        PlayoffLineup lineup = tournament.previewLineup();
+        lineup.setSpots(spots);
+        lineup.setThirdPlaceGame(thirdPlaceGame);
+        tournament.applyEdit(schedule, lineup);
+    }
+
     private static List<Integer> placements(Tournament tournament)
     {
         return tournament.getPlayers().stream().map(Player::getPlacement).toList();
@@ -122,12 +131,12 @@ public class TournamentTest
     {
         Tournament tournament = started(4, 3, 0, false);
         playRoundRobin(tournament, new Random(2));
-        tournament.applyEdit(tournament.getSchedule(), 4, true);
+        edit(tournament, tournament.getSchedule(), 4, true);
         assertFalse(tournament.isAwaitingVictors());
         assertTrue(tournament.isAwaitingPlayoffs());
         assertTrue(tournament.getCurrentGame().isPlayoff());
         // Taking them away again goes back to waiting for the victors.
-        tournament.applyEdit(tournament.getSchedule(), 0, false);
+        edit(tournament, tournament.getSchedule(), 0, false);
         assertTrue(tournament.isAwaitingVictors());
         assertNull(tournament.getCurrentGame());
     }
@@ -270,7 +279,7 @@ public class TournamentTest
         Tournament tournament = started(5, 4, 0, false);
         Game played = tournament.getCurrentGame();
         play(tournament, 11, 5);
-        tournament.applyEdit(tournament.previewLength(8), 2, false);
+        edit(tournament, tournament.previewLength(8), 2, false);
         assertTrue(played.getPlayed());
         assertTrue(allGames(tournament.getSchedule()).contains(played));
         assertEquals(5 * 8 / 2 - 1 + 1, tournament.getSchedule().getNumGamesRemaining());
@@ -307,6 +316,95 @@ public class TournamentTest
                 assertEquals(clear ? 0 : 3, player.getGamesPlayed());
             }
         }
+    }
+
+    /** Plays the rest of the tournament, with the better seed winning every game. */
+    private static void playToTheEnd(Tournament tournament)
+    {
+        while(tournament.getCurrentGame() != null) play(tournament, 11, 7);
+    }
+
+    @Test public void playersCanOnlyOptInOrOutBetweenTheRoundRobinAndThePlayoffs()
+    {
+        for(int spots : new int[] {0, 4})
+        {
+            Tournament tournament = setup(6);
+            assertFalse(tournament.canChooseLineup());
+            tournament.generateSchedule(5, spots, false);
+            tournament.start();
+            assertFalse(tournament.canChooseLineup());
+            playRoundRobin(tournament, new Random(6));
+            assertTrue(tournament.canChooseLineup());
+            if(spots == 0) tournament.awardVictors();
+            else tournament.startPlayoffs();
+            assertFalse(tournament.canChooseLineup());
+        }
+        assertFalse("There are no results without a round robin", started(6, 0, 4, false).canChooseLineup());
+    }
+
+    @Test public void theBracketIsSeededWithWhoeverIsIn()
+    {
+        Tournament tournament = started(13, 12, 8, true);
+        playRoundRobin(tournament, new Random(7));
+        List<Player> standings = List.copyOf(tournament.getPlayers());
+        List<Player.Statistics> statistics = standings.stream().map(Player::statistics).toList();
+        PlayoffLineup lineup = tournament.previewLineup();
+        lineup.optIn(standings.get(9));
+        lineup.optOut(standings.get(4));
+        assertEquals("A draft changes nothing", standings.subList(0, 8), tournament.previewLineup().getSeeds().subList(0, 8));
+        tournament.applyEdit(tournament.getSchedule(), lineup);
+        assertEquals(8, tournament.getSchedule().getPlayoffPlayerCount());
+        assertTrue(standings.stream().noneMatch(Player::isEliminated));
+
+        tournament.startPlayoffs();
+        for(int i = 0; i < standings.size(); i++)
+            assertEquals("Player " + (i + 1), List.of(4, 8, 10, 11, 12).contains(i), standings.get(i).isEliminated());
+        playToTheEnd(tournament);
+        assertEquals(3, tournament.getPodium().size());
+        assertEquals("The table keeps its order", standings, tournament.getPlayers());
+        assertEquals(statistics, standings.stream().map(Player::statistics).toList());
+    }
+
+    @Test public void optingOutOfTheFinalStillEarnsThirdFromTheStandings()
+    {
+        Tournament tournament = started(5, 4, 2, false);
+        playRoundRobin(tournament, new Random(8));
+        List<Player> standings = List.copyOf(tournament.getPlayers());
+        PlayoffLineup lineup = tournament.previewLineup();
+        lineup.optOut(standings.getFirst());
+        tournament.applyEdit(tournament.getSchedule(), lineup);
+        tournament.startPlayoffs();
+        assertEquals(List.of(3, 0, 0, 0, 0), placements(tournament));
+        assertSame(standings.get(1), tournament.getCurrentGame().getPlayerA());
+        assertSame(standings.get(2), tournament.getCurrentGame().getPlayerB());
+        playToTheEnd(tournament);
+        assertEquals(List.of(standings.get(1), standings.get(2), standings.get(0)), tournament.getPodium());
+    }
+
+    @Test public void choicesLastUntilTheRoundRobinReopens()
+    {
+        Tournament tournament = started(6, 4, 4, false);
+        playRoundRobin(tournament, new Random(9));
+        List<Player> standings = List.copyOf(tournament.getPlayers());
+        PlayoffLineup lineup = tournament.previewLineup();
+        lineup.optOut(standings.getFirst());
+        tournament.applyEdit(tournament.getSchedule(), lineup);
+        edit(tournament, tournament.getSchedule(), 4, false);
+        assertFalse("Changing the spots keeps the choice", tournament.previewLineup().isPlaying(standings.getFirst()));
+
+        edit(tournament, tournament.previewLength(5), 4, false);
+        assertFalse(tournament.canChooseLineup());
+        playRoundRobin(tournament, new Random(10));
+        assertEquals(4, tournament.getSchedule().getPlayoffPlayerCount());
+        assertEquals(tournament.getPlayers(), tournament.previewLineup().getSeeds());
+
+        lineup = tournament.previewLineup();
+        lineup.optOut(tournament.getPlayers().getFirst());
+        tournament.applyEdit(tournament.getSchedule(), lineup);
+        tournament.apply(tournament.previewAddition(new Player("New", Color.BLUE)), 6);
+        assertEquals(3, tournament.getSchedule().getPlayoffPlayerCount());
+        playRoundRobin(tournament, new Random(11));
+        assertEquals(tournament.getPlayers(), tournament.previewLineup().getSeeds());
     }
 
     @Test public void aSnapshotFindsChangedStandingsFromTheBottomUp()

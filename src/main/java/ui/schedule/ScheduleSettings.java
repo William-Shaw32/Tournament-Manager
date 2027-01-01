@@ -73,12 +73,12 @@ public final class ScheduleSettings
         gamesEachSpinner.valueProperty().addListener((property, before, after) -> {
             if(!updating && !tournament.isActive()) actions.changed().run();
         });
-        // Playoff spots also decide whether a third place game is offered while editing.
+        // Playoff spots also decide whether a third place game is offered while editing, and who is in.
         playersAdvancingSpinner.valueProperty().addListener((property, before, after) -> {
             if(!updating) actions.changed().run();
         });
         thirdPlaceGameCheckBox.selectedProperty().addListener((property, before, after) -> {
-            if(!updating && !tournament.isActive()) actions.changed().run();
+            if(!updating) actions.changed().run();
         });
     }
 
@@ -139,7 +139,10 @@ public final class ScheduleSettings
         quietly(() -> gamesEachSpinner.getValueFactory().setValue(gamesEach));
     }
 
-    public void setThirdPlaceGame(boolean chosen) { thirdPlaceGameCheckBox.setSelected(chosen); }
+    public void setThirdPlaceGame(boolean chosen)
+    {
+        quietly(() -> thirdPlaceGameCheckBox.setSelected(chosen));
+    }
 
     /**
      * Starts the settings over after the roster changes during setup: a full round robin, no playoffs, and
@@ -175,7 +178,7 @@ public final class ScheduleSettings
         });
     }
 
-    /** Matches the settings to the schedule being played, after the roster changes. */
+    /** Matches the settings to the schedule being played, after the roster or the playoffs change. */
     public void showPlayed(int gamesEach)
     {
         Schedule schedule = tournament.getSchedule();

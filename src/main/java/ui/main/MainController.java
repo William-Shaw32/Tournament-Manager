@@ -16,7 +16,7 @@ import update.Updater;
 
 /**
  * Puts the main screen together. Each panel reports what the user does, and this sends it to whichever class
- * handles it: {@link RosterEditor}, {@link ScheduleEditor}, or {@link TournamentFlow}.
+ * handles it: {@link RosterEditor}, {@link ScheduleEditor}, {@link LineupEditor}, or {@link TournamentFlow}.
  */
 public final class MainController
 {
@@ -35,6 +35,7 @@ public final class MainController
     private TournamentFlow flow;
     private RosterEditor roster;
     private ScheduleEditor scheduleEditor;
+    private LineupEditor lineup;
 
     /** Creates the screen for the app itself. */
     public MainController() { this(Updater.forThisCopy(), Platform::exit); }
@@ -69,6 +70,7 @@ public final class MainController
         flow = new TournamentFlow(tournament, screen, updates);
         roster = new RosterEditor(tournament, screen, flow);
         scheduleEditor = new ScheduleEditor(tournament, screen, flow);
+        lineup = new LineupEditor(tournament, screen);
         updates.check();
     }
 
@@ -92,6 +94,9 @@ public final class MainController
             () -> roster.add(),
             player -> roster.remove(player),
             (player, name) -> roster.rename(player, name),
-            () -> screen.refreshControls()));
+            () -> screen.refreshControls(),
+            player -> lineup.toggle(player)), scoreboardController::isMoving);
+        scoreboardController.keepButtonsClearOf(standingsController.tagsShowingProperty(),
+            standingsController.tagsRightEdgeProperty());
     }
 }

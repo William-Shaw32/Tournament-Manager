@@ -78,9 +78,18 @@ public enum HelpTopic
             + "\n\nPlayoff Spots and the 3rd Place Game can still be changed during round robin play by pressing "
             + "Modify, changing the settings, then pressing Confirm. Once playoffs start, they're locked. If the "
             + "round robin finishes with no playoffs, they can still be added until Award Victors is pressed."),
+            new Section("Opting In and Out",
+                "**Once the round robin is over, each player can opt in or out of the playoffs** with the tag beside "
+                + "their row in the players table. Playoff Spots goes up by one when someone opts in and down by one "
+                + "when someone opts out. No one is eliminated until Start Playoffs is pressed, so any choice can be "
+                + "changed until then."
+                + "\n\nWith 2 Playoff Spots, the bracket can't get any smaller, so the next player in the standings "
+                + "moves up instead. Raising Playoff Spots adds the players who missed the cut first, then anyone who "
+                + "opted out. The tags don't appear with 0 Playoff Spots, or when Games Each is 0."),
             new Section("Seeding",
-                "When round robin play ends, each player in a playoff spot is given a seed from their place in the "
-                + "standings, so the top player is seed 1. **The bracket pairs high seeds against low seeds**, with "
+                "When round robin play ends, each player in a playoff spot is given a seed in the order of the "
+                + "standings, so the top player is seed 1. If someone opts out, everyone below them moves up a seed. "
+                + "**The bracket pairs high seeds against low seeds**, with "
                 + "seed 1 matched against the lowest seed, seed 2 against the second lowest, and so on. Top seeds "
                 + "are kept apart, so seeds 1 and 2 can only meet in the final."
                 + "\n\nWith Games Each set to 0, there are no standings to seed from. When the tournament starts, "
@@ -100,10 +109,11 @@ public enum HelpTopic
                 + "awarded third place."
                 + "\n- **2:** the players who finished 3rd and 4th in the round robin, or seeds 3 and 4 when Games "
                 + "Each is 0. There are no semifinals, and neither of them can win the tournament. The option needs "
-                + "at least 4 players. Without the game, whoever finished 3rd in the round robin is awarded third "
-                + "place."
+                + "at least 4 players. Without the game, the best player outside the final is awarded third place, "
+                + "even if they opted out."
                 + "\n- **3:** no game is needed, since the player knocked out in the semifinal is awarded third "
-                + "place."),
+                + "place."
+                + "\n\nWith the game, at least 4 players have to stay in, so no one can opt out past that."),
             new Section("Playoff Rounds",
                 "**A playoff round corresponds to one column of the playoff bracket.** Playoff rounds share some "
                 + "basic properties with round robin rounds, such as no repeated matchups within a round and the "
